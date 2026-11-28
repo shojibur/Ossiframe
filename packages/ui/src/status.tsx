@@ -1,35 +1,46 @@
+import { CircleAlert, CircleCheck, CircleX, Info, Loader, Minus } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
 export type Tone = "ok" | "warn" | "error" | "neutral" | "busy";
+export type StatusTone = Tone | "info";
 
-const tones: Record<Tone, string> = {
-  ok: "bg-emerald-600",
-  warn: "bg-amber-500",
-  error: "bg-red-600",
-  neutral: "bg-slate-400",
-  busy: "bg-sky-500 animate-pulse",
-};
+const icons = {
+  ok: [CircleCheck, "text-ok"],
+  warn: [CircleAlert, "text-warn"],
+  error: [CircleX, "text-danger"],
+  info: [Info, "text-info"],
+  neutral: [Minus, "text-fg-faint"],
+  busy: [Loader, "text-info animate-spin"],
+} as const;
 
-/** Status is always shown as a marker plus a text label, never color alone. */
-export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+/** Status is always an icon plus a text label, never color alone. */
+export function Status({ tone, children, className }: { tone: StatusTone; children: ReactNode; className?: string }) {
+  const [Icon, color] = icons[tone];
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs text-slate-700 dark:text-slate-300">
-      <span aria-hidden className={cn("size-2 rounded-full", tones[tone])} />
+    <span className={cn("inline-flex items-center gap-1.5 text-label text-fg", className)}>
+      <Icon aria-hidden size={14} className={cn("shrink-0", color)} />
       {children}
     </span>
   );
 }
 
+/** Existing name for `Status`. Same look. */
+export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+  return <Status tone={tone}>{children}</Status>;
+}
+
 export function Notice({ tone, children }: { tone: "error" | "warn" | "info"; children: ReactNode }) {
   const style = {
-    error: "border-red-300 bg-red-50 text-red-900 dark:border-red-900 dark:bg-red-950 dark:text-red-200",
-    warn: "border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-200",
-    info: "border-slate-300 bg-slate-50 text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200",
+    error: "border-danger/50 bg-danger/10",
+    warn: "border-warn/50 bg-warn/10",
+    info: "border-border-strong bg-hover",
   }[tone];
+  const [Icon, color] = icons[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-md border px-3 py-2 text-sm", style)}>
-      {children}
+    <div role={tone === "error" ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-md border px-3 py-2 text-body text-fg", style)}>
+      <Icon aria-hidden size={14} className={cn("mt-0.5 shrink-0", color)} />
+      <div className="min-w-0">{children}</div>
     </div>
   );
 }
@@ -37,18 +48,18 @@ export function Notice({ tone, children }: { tone: "error" | "warn" | "info"; ch
 /** Two-column key/value list. Values render as text only. */
 export function KeyValue({ rows }: { rows: [string, ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-[minmax(140px,max-content)_1fr] gap-x-6 gap-y-2 text-sm">
+    <dl className="grid grid-cols-[minmax(120px,max-content)_1fr] gap-x-6 gap-y-1.5 text-body">
       {rows.map(([k, v]) => (
         <div key={k} className="contents">
-          <dt className="text-slate-500 dark:text-slate-400">{k}</dt>
-          <dd className="text-slate-900 break-words dark:text-slate-100">{v}</dd>
+          <dt className="text-fg-muted">{k}</dt>
+          <dd className="break-words text-fg">{v}</dd>
         </div>
       ))}
     </dl>
   );
 }
 
-/** Monospace block for fingerprints and paths. */
+/** Monospace text for fingerprints, hosts and paths. */
 export function Mono({ children, className }: { children: ReactNode; className?: string }) {
-  return <code className={cn("font-mono text-[13px] break-all select-all", className)}>{children}</code>;
+  return <code className={cn("font-mono text-label break-all select-all", className)}>{children}</code>;
 }

@@ -11,12 +11,19 @@ Tokens and primitives first, then the shell and the shared operation and approva
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5_
 
 - [ ] 2. Primitives and states
+  - Development-only component gallery (`#gallery`, dev builds only).
   - `Button`, `IconButton`, `Input`, `Select`, `Checkbox`, `Field`, `Badge`, `Status`, `Kbd`, `Section`, `PageHeader`, `Toolbar`, `Tabs`, `DataTable`, `KeyValue`, `Dialog`, `ConfirmDialog`, `Notice`, `Mono`, `Code`, and the five state components. Add `lucide-react` and `@radix-ui/react-dropdown-menu` (check current versions first). Existing exports keep working.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 3.1, 3.2, 6.1, 6.2, 7.1_
 
 - [ ] 3. Shell, navigation and keyboard
-  - `AppShell` inside `ServerWorkspace` (same props): server selector, grouped collapsible page navigation from `ModuleUi.group`/`icon` (optional, additive), `PageHeader` with connection status and actions, theme menu, `⌘K` quick switcher, arrow-key sidebar navigation, shortcuts inactive in inputs and the terminal.
+  - `AppShell` inside `ServerWorkspace` (same props): server selector, grouped collapsible page navigation from `ModuleUi.group`/`section`/`icon` (optional, additive), whole-sidebar collapse, resizable sidebar and AI panel, first-time and disconnected states, `PageHeader` with connection status and actions, theme menu, `⌘K` quick switcher, arrow-key sidebar navigation, shortcuts inactive in inputs and the terminal.
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 7.2, 7.3, 7.4_
+
+- [ ] 3a. First screens and review
+  - [ ] 3a.1 Doctor Overview and Deploy Applications (list and detail header) on the new components, light and dark.
+    - _Requirements: 1.5, 3.1, 4.8_
+  - [ ] 3a.2 STOP: user visual review of the gallery and the two screens before migrating the remaining pages.
+    - _Requirements: 9.2_
 
 - [ ] 4. Shared views and recomposition
   - [ ] 4.1 Operation and approval: shared `OperationView` and `ApprovalDialog`; switch `ubuntu-provisioning/ui` and `app-deploy/ui` to them with all S04 and S05 disclosures and actions kept; replace their local `Section`, colours and states.

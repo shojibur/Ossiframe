@@ -18,7 +18,7 @@ S09 turns `@ossiframe/ui` into a compact, consistent design system and recompose
 2. Light and dark values SHALL exist for every colour Token.
 3. THE theme SHALL follow the OS by default and SHALL offer System, Light and Dark, remembered locally.
 4. Text and status colours SHALL meet WCAG AA contrast in both themes.
-5. THE base font size SHALL be 13 px with a system font stack; headings SHALL be at most 16 px.
+5. THE base font size SHALL be 13 px with a system font stack; page titles SHALL be 18 to 20 px; key metrics SHALL be 22 to 24 px with tabular figures.
 
 ### Requirement 2: Primitives
 
@@ -39,6 +39,9 @@ S09 turns `@ossiframe/ui` into a compact, consistent design system and recompose
 3. THE page header SHALL show the server name, endpoint, connection status and the connect or disconnect action.
 4. `ServerWorkspace` SHALL keep its current props and behaviour (hooks, dialogs, host key flows).
 5. THE collapsed state of groups and the selected server SHALL be remembered locally.
+6. THE whole sidebar SHALL be collapsible, and the sidebar and the AI panel SHALL be resizable by pointer and keyboard within limits, remembered locally.
+7. Pages that share a `ModuleUi.section` SHALL appear as one navigation entry with in-page tabs; Provisioning SHALL be one entry.
+8. With no servers, and for a disconnected server, THE main area SHALL show a first-time or connect state instead of empty pages.
 
 ### Requirement 5: Shared views
 
@@ -74,3 +77,4 @@ S09 turns `@ossiframe/ui` into a compact, consistent design system and recompose
 1. `pnpm typecheck`, `pnpm lint`, the production builds and the existing Rust checks SHALL pass.
 2. THE user SHALL review screenshots of each main page in light and dark mode in both apps and a generated app before S09 closes.
 3. `docs/design-system.md` SHALL describe the Tokens, components, rules and shortcuts as built.
+4. A development-only component gallery SHALL show every shared component in both themes, without new dependencies, and SHALL NOT be part of production builds.

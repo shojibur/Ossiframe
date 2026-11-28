@@ -8,14 +8,30 @@ import {
   type PlanDto,
   type ReleaseDto,
 } from "@ossiframe/client";
-import { AssistButton, Button, Field, Input, KeyValue, Mono, Notice, errorMessage, localTime } from "@ossiframe/ui";
+import {
+  AssistButton,
+  Badge,
+  Button,
+  Field,
+  Input,
+  KeyValue,
+  LoadingState,
+  Metric,
+  Mono,
+  Notice,
+  Tabs,
+  errorMessage,
+  icons,
+  localTime,
+  tabPanelId,
+} from "@ossiframe/ui";
 import { ApprovePlanDialog, type PlanSummary } from "./ApprovePlanDialog";
 import { DeployKeyCard } from "./DeployKeyCard";
 import { EnvTab } from "./EnvTab";
 import { ReleasesTab, previousRelease, rollbackSummary } from "./ReleasesTab";
 import { RemoveTab } from "./RemoveTab";
 import { RepositoryTab } from "./RepositoryTab";
-import { AppStateBadge, OperationBadge, Section, TYPE_LABEL, releaseTime } from "./parts";
+import { AppStateBadge, OperationBadge, Section, TYPE_LABEL, releaseDate, releaseTime } from "./parts";
 import { setView } from "./store";
 
 type Tab = "overview" | "deploy" | "repository" | "releases" | "environment" | "remove";
@@ -80,43 +96,59 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
       <div className="flex flex-col gap-3">
         {error && <Notice tone="error">{error}</Notice>}
         <div>
-          <Button variant="ghost" onClick={back}>
-            Back to applications
-          </Button>
+          <BackLink onClick={back} />
         </div>
-        {!error && <p className="text-sm text-slate-500">Loading…</p>}
+        {!error && <LoadingState label="Loading application…" />}
       </div>
     );
   }
 
   const onReview: Review = (dto, summary) => setReview({ dto, summary });
+  const cur = app.currentRelease;
+  const verifyFailed = isVerifyFailed(app, lastOp);
+  const needsDiagnosis = verifyFailed || lastOp?.state === "failed" || lastOp?.state === "unknownOutcome";
   return (
-    <div className="flex max-w-3xl flex-col gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="flex flex-col gap-1">
-          <h2 className="text-base font-semibold">{app.slug}</h2>
-          <AppStateBadge state={app.state} />
+    <div className="flex max-w-4xl flex-col gap-4">
+      <div className="flex flex-col gap-2">
+        <div>
+          <BackLink onClick={back} />
         </div>
-        <Button variant="ghost" onClick={back}>
-          Back to applications
-        </Button>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h2 className="text-title font-semibold text-fg">{app.slug}</h2>
+              <Badge>{TYPE_LABEL[app.appType] ?? app.appType}</Badge>
+              <AppStateBadge state={app.state} />
+            </div>
+            <Mono className="text-fg-muted">{app.domain}</Mono>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            {needsDiagnosis && (
+              <AssistButton serverId={serverId} context={{ kind: "app", appId: app.id }} label={`Application ${app.slug}`}>
+                Diagnose failure
+              </AssistButton>
+            )}
+            <AssistButton serverId={serverId} context={{ kind: "app", appId: app.id }} label={`Application ${app.slug}`}>
+              Ask about this app
+            </AssistButton>
+            <Button size="sm" onClick={() => setTab("deploy")}>
+              {cur ? "Deploy" : "Deploy…"}
+            </Button>
+          </div>
+        </div>
       </div>
       {error && <Notice tone="error">{error}</Notice>}
-      <div role="tablist" aria-label="Application" className="flex flex-wrap gap-1 border-b border-slate-200 dark:border-slate-800">
-        {TABS.map(([id, label]) => (
-          <button
-            key={id}
-            role="tab"
-            type="button"
-            aria-selected={tab === id}
-            onClick={() => setTab(id)}
-            className="-mb-px border-b-2 border-transparent px-3 py-2 text-sm text-slate-600 hover:text-slate-900 aria-selected:border-sky-600 aria-selected:font-medium aria-selected:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 dark:aria-selected:text-slate-100"
-          >
-            {label}
-          </button>
-        ))}
+      <div className="border-b border-border">
+        <Tabs
+          label="Application"
+          idPrefix="app-detail"
+          tabs={TABS.map(([id, label]) => ({ id, label }))}
+          value={tab}
+          onChange={(id) => setTab(id as Tab)}
+        />
       </div>
-      {tab === "overview" && <Overview serverId={serverId} app={app} releases={releases} lastOp={lastOp} onReview={onReview} setTab={setTab} connected={connected} />}
+      <div role="tabpanel" id={tabPanelId("app-detail", tab)} aria-labelledby={`app-detail-tab-${tab}`} className="flex flex-col gap-5">
+      {tab === "overview" && <Overview app={app} releases={releases} lastOp={lastOp} onReview={onReview} connected={connected} />}
       {tab === "deploy" && <DeployTab app={app} connected={connected} onReview={onReview} />}
       {tab === "repository" && <RepositoryTab app={app} connected={connected} onReview={onReview} onSaved={setApp} />}
       {tab === "releases" && <ReleasesTab app={app} releases={releases} connected={connected} onReview={onReview} />}
@@ -131,44 +163,45 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
           onClose={() => setReview(null)}
         />
       )}
+      </div>
     </div>
   );
 }
 
+function BackLink({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="ghost" size="sm" className="-ml-2" onClick={onClick}>
+      <icons.ArrowLeft aria-hidden size={14} />
+      Applications
+    </Button>
+  );
+}
+
+/** The switch happened, then a check failed: the new release is live and the app is marked failed. */
+function isVerifyFailed(app: AppDto, lastOp: OperationSummaryDto | null): boolean {
+  const cur = app.currentRelease;
+  return app.state === "failed" && cur !== null && lastOp?.state === "failed" && cur.operationId === lastOp.id;
+}
+
 function Overview({
-  serverId,
   app,
   releases,
   lastOp,
   onReview,
-  setTab,
   connected,
 }: {
-  serverId: string;
   app: AppDto;
   releases: ReleaseDto[];
   lastOp: OperationSummaryDto | null;
   onReview: Review;
-  setTab: (t: Tab) => void;
   connected: boolean;
 }) {
   const cur = app.currentRelease;
   const prev = previousRelease(releases, cur?.id ?? null);
-  // The switch happened, then a check failed: the new release is live and the app is marked failed.
-  const verifyFailed = app.state === "failed" && cur !== null && lastOp?.state === "failed" && cur.operationId === lastOp.id;
-  const needsDiagnosis = verifyFailed || lastOp?.state === "failed" || lastOp?.state === "unknownOutcome";
+  const verifyFailed = isVerifyFailed(app, lastOp);
+  const deployed = releaseDate(cur?.id);
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap gap-2">
-        {needsDiagnosis && (
-          <AssistButton serverId={serverId} context={{ kind: "app", appId: app.id }} label={`Application ${app.slug}`}>
-            Diagnose failure
-          </AssistButton>
-        )}
-        <AssistButton serverId={serverId} context={{ kind: "app", appId: app.id }} label={`Application ${app.slug}`}>
-          Ask about this app
-        </AssistButton>
-      </div>
       {lastOp?.state === "unknownOutcome" && (
         <Notice tone="warn">
           The last operation ({localTime(lastOp.createdAt)}) has an unknown outcome. Ossiframe lost track of it and did not retry
@@ -184,6 +217,19 @@ function Overview({
           This application needs attention. Check the last operation in the Operation tab or History tab to see what failed.
         </Notice>
       )}
+      <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
+        <Metric
+          label="Current release"
+          value={cur ? (cur.commitSha ? <span className="font-mono">{cur.commitSha.slice(0, 7)}</span> : "Unknown commit") : "None"}
+          sub={cur ? `Branch ${cur.branch}` : "Nothing deployed yet"}
+        />
+        <Metric
+          label="Last deploy"
+          value={deployed ? deployed.toLocaleDateString() : cur ? "Unknown" : "Never"}
+          sub={deployed ? deployed.toLocaleTimeString() : undefined}
+        />
+        <Metric label="Database" value={app.hasDatabase ? "Yes" : "No"} sub={app.hasDatabase ? "Included" : "Not included"} />
+      </div>
       <Section title="Application">
         <KeyValue
           rows={[
@@ -197,7 +243,7 @@ function Overview({
               lastOp ? (
                 <span key="o" className="flex flex-wrap items-center gap-2">
                   <OperationBadge state={lastOp.state} />
-                  <span className="text-xs text-slate-500">{localTime(lastOp.createdAt)}</span>
+                  <span className="text-label text-fg-muted">{localTime(lastOp.createdAt)}</span>
                 </span>
               ) : (
                 "None yet"
@@ -206,7 +252,7 @@ function Overview({
           ]}
         />
         {app.hasDatabase && (
-          <p className="text-xs text-slate-500">
+          <p className="text-label text-fg-muted">
             The database password is kept only in the application's .env file on the server. Ossiframe never shows it.
           </p>
         )}
@@ -222,13 +268,8 @@ function Overview({
             ]}
           />
         ) : (
-          <p className="text-sm text-slate-600 dark:text-slate-400">Nothing is deployed yet. Open the Deploy tab to put the site online.</p>
+          <p className="text-body text-fg-muted">Nothing is deployed yet. Open the Deploy tab to put the site online.</p>
         )}
-        <div>
-          <Button variant="secondary" size="sm" onClick={() => setTab("deploy")}>
-            Go to Deploy
-          </Button>
-        </div>
       </Section>
     </div>
   );
@@ -266,7 +307,7 @@ function RollbackPrompt({
           The new release is live but a check failed afterwards. Ossiframe does not roll back by itself. The previous release is{" "}
           <Mono>{previous.id}</Mono>.
         </span>
-        {error && <span className="text-red-800 dark:text-red-300">{error}</span>}
+        {error && <span className="text-danger">{error}</span>}
         <div>
           <Button disabled={!connected || busy} onClick={() => void go()}>
             {busy ? "Preparing plan…" : "Roll back to previous release"}
@@ -316,11 +357,11 @@ function DeployTab({ app, connected, onReview }: { app: AppDto; connected: boole
         {(p) => <Input {...p} value={branch} placeholder={app.repoBranch} onChange={(e) => setBranch(e.target.value)} />}
       </Field>
       {canMigrate && (
-        <label className="flex items-start gap-2 text-sm">
+        <label className="flex items-start gap-2 text-body">
           <input type="checkbox" className="mt-1" checked={migrate} onChange={(e) => setMigrate(e.target.checked)} />
           <span>
             Run database migrations
-            <span className="block text-xs text-amber-800 dark:text-amber-300">
+            <span className="block text-label text-warn">
               Migrations change your database and cannot be undone by a rollback. Leave this off unless you need them.
             </span>
           </span>
@@ -339,7 +380,7 @@ function DeployTab({ app, connected, onReview }: { app: AppDto; connected: boole
         </>
       ) : (
         <Section title="Deploy">
-          <p className="text-sm">
+          <p className="text-body">
             {never
               ? "The application is set up. Deploy to fetch the code from the repository and put the site online."
               : "Fetch the latest code from the repository and switch the site to the new release. The previous release is kept for rollback."}
@@ -349,7 +390,7 @@ function DeployTab({ app, connected, onReview }: { app: AppDto; connected: boole
             <Button disabled={!connected || planning} onClick={() => void deploy()}>
               {planning ? "Preparing plan…" : "Deploy now"}
             </Button>
-            {!connected && <span className="ml-3 text-sm text-slate-500">Connect to the server first.</span>}
+            {!connected && <span className="ml-3 text-body text-fg-muted">Connect to the server first.</span>}
           </div>
         </Section>
       )}

@@ -1,14 +1,15 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { appsApi, toIpcError, type AppSummaryDto } from "@ossiframe/client";
-import { Button, Notice, errorMessage } from "@ossiframe/ui";
+import { Badge, Button, DataTable, EmptyState, ErrorState, LoadingState, errorMessage, type Column } from "@ossiframe/ui";
 import { AppStateBadge, TYPE_LABEL, releaseTime } from "./parts";
 import { setView } from "./store";
+
+const DISCONNECTED_HINT = "Connect to create or deploy";
 
 export function AppList({ serverId, connected }: { serverId: string; connected: boolean }) {
   const [apps, setApps] = useState<AppSummaryDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
+  const load = useCallback(() => {
     appsApi.list(serverId).then(
       (l) => {
         setApps(l);
@@ -17,66 +18,75 @@ export function AppList({ serverId, connected }: { serverId: string; connected: 
       (e: unknown) => setError(errorMessage(toIpcError(e))),
     );
   }, [serverId]);
-
+  useEffect(load, [load]);
+  const create = () => setView(serverId, { kind: "create" });
+  const newButton = (
+    <span title={connected ? undefined : DISCONNECTED_HINT} className="inline-flex">
+      <Button disabled={!connected} onClick={create}>
+        New application
+      </Button>
+    </span>
+  );
+  const columns: Column<AppSummaryDto>[] = [
+    {
+      key: "app",
+      header: "Application",
+      cell: (a) => (
+        <span className="flex items-center gap-2">
+          <span className="font-medium text-fg">{a.slug}</span>
+          <Badge>{TYPE_LABEL[a.appType] ?? a.appType}</Badge>
+        </span>
+      ),
+    },
+    { key: "domain", header: "Domain", cell: (a) => <span className="font-mono text-label break-all">{a.domain}</span> },
+    { key: "state", header: "State", cell: (a) => <AppStateBadge state={a.state} /> },
+    {
+      key: "release",
+      header: "Current release",
+      cell: (a) => (a.currentReleaseId ? <span className="font-mono text-label">{a.currentReleaseId}</span> : <span className="text-fg-muted">None</span>),
+    },
+    { key: "deploy", header: "Last deploy", cell: (a) => <span className="text-fg-muted">{releaseTime(a.currentReleaseId)}</span> },
+  ];
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-base font-semibold">Applications</h2>
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-0.5">
+          <h2 className="text-title font-semibold text-fg">
+            Applications
+            {apps && <span className="ml-2 font-normal text-fg-muted tabular-nums">{apps.length}</span>}
+          </h2>
+          <p className="text-body text-fg-muted">Laravel, PHP and static sites deployed from Git.</p>
+        </div>
         <div className="flex items-center gap-3">
-          {!connected && <span className="text-xs text-slate-500">Connect to create an application.</span>}
-          <Button disabled={!connected} onClick={() => setView(serverId, { kind: "create" })}>
-            New application
-          </Button>
+          {!connected && <span className="text-label text-fg-muted">{DISCONNECTED_HINT}</span>}
+          {newButton}
         </div>
       </div>
-      {error && <Notice tone="error">{error}</Notice>}
+      {error && <ErrorState title="Could not load applications" message={error} onRetry={load} />}
+      {!apps && !error && <LoadingState label="Loading applications…" />}
       {apps && apps.length === 0 && (
-        <div className="flex flex-col items-start gap-2 rounded-lg border border-dashed border-slate-300 p-6 dark:border-slate-700">
-          <p className="text-sm font-medium">No applications on this server yet.</p>
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            Create one to set up a Linux user, a web site and, for Laravel, a database, then deploy your code from Git. Install the
-            software it needs on the Software tab first.
-          </p>
-        </div>
+        <EmptyState
+          title="No applications on this server yet"
+          description={
+            <>
+              <p>
+                An application here is a Laravel, PHP or static site from a Git repository, deployed with your approval.
+              </p>
+              {!connected && <p className="text-label">{DISCONNECTED_HINT}.</p>}
+            </>
+          }
+          action={newButton}
+        />
       )}
       {apps && apps.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
-          <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs text-slate-500 uppercase dark:bg-slate-900 dark:text-slate-400">
-              <tr>
-                {["Application", "Type", "Domain", "State", "Current release", "Last deploy"].map((h) => (
-                  <th key={h} className="px-3 py-1.5 font-medium">
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-              {apps.map((a) => (
-                <tr key={a.id} className="hover:bg-slate-50 dark:hover:bg-slate-900">
-                  <td className="px-3 py-2">
-                    <button
-                      type="button"
-                      className="font-medium text-sky-700 hover:underline dark:text-sky-400"
-                      onClick={() => setView(serverId, { kind: "detail", appId: a.id })}
-                    >
-                      {a.slug}
-                    </button>
-                  </td>
-                  <td className="px-3 py-2">{TYPE_LABEL[a.appType] ?? a.appType}</td>
-                  <td className="px-3 py-2 font-mono text-[13px] break-all">{a.domain}</td>
-                  <td className="px-3 py-2">
-                    <AppStateBadge state={a.state} />
-                  </td>
-                  <td className="px-3 py-2 font-mono text-[13px]">{a.currentReleaseId ?? "none"}</td>
-                  <td className="px-3 py-2">{releaseTime(a.currentReleaseId)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <DataTable
+          label="Applications"
+          columns={columns}
+          rows={apps}
+          rowKey={(a) => a.id}
+          onRowClick={(a) => setView(serverId, { kind: "detail", appId: a.id })}
+        />
       )}
-      {!apps && !error && <p className="text-sm text-slate-500">Loading…</p>}
     </div>
   );
 }

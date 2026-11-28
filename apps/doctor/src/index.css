@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../../packages/ui/src/theme.css";
 @source "../../../packages/ui/src";
 @source "../../../modules/linux-inventory/ui";
 @source "../../../modules/linux-monitoring/ui";

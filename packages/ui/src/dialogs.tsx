@@ -73,20 +73,20 @@ export function HostKeyDialog(props: {
     >
       <div className="flex flex-col gap-3 text-sm">
         <div>
-          <div className="text-xs text-slate-500">Server</div>
+          <div className="text-label text-fg-muted">Server</div>
           <Mono>
             {props.server.host}:{props.server.port}
           </Mono>
         </div>
         <div>
-          <div className="text-xs text-slate-500">Key type</div>
+          <div className="text-label text-fg-muted">Key type</div>
           <Mono>{props.keyType}</Mono>
         </div>
         <div>
-          <div className="text-xs text-slate-500">SHA-256 fingerprint</div>
-          <Mono className="block rounded bg-slate-100 p-2 dark:bg-slate-800">{props.sha256}</Mono>
+          <div className="text-label text-fg-muted">SHA-256 fingerprint</div>
+          <Mono className="block rounded-sm bg-hover p-2">{props.sha256}</Mono>
         </div>
-        <p className="text-slate-600 dark:text-slate-400">
+        <p className="text-fg-muted">
           Compare it with a source you trust, such as your provider's console or <Mono>ssh-keygen -lf /etc/ssh/ssh_host_{props.keyType.replace("ssh-", "")}_key.pub</Mono> run on the server. Trusting pins this key; future connections fail if it changes.
         </p>
       </div>
@@ -135,12 +135,12 @@ export function HostKeyChangedDialog(props: {
           This can mean the server was reinstalled, or that someone is intercepting the connection. Only replace the key if you know why it changed.
         </Notice>
         <div>
-          <div className="text-xs text-slate-500">Pinned ({props.pinned.keyType})</div>
-          <Mono className="block rounded bg-slate-100 p-2 dark:bg-slate-800">{props.pinned.sha256}</Mono>
+          <div className="text-label text-fg-muted">Pinned ({props.pinned.keyType})</div>
+          <Mono className="block rounded-sm bg-hover p-2">{props.pinned.sha256}</Mono>
         </div>
         <div>
-          <div className="text-xs text-slate-500">Presented now ({props.presented.keyType})</div>
-          <Mono className="block rounded bg-slate-100 p-2 dark:bg-slate-800">{props.presented.sha256}</Mono>
+          <div className="text-label text-fg-muted">Presented now ({props.presented.keyType})</div>
+          <Mono className="block rounded-sm bg-hover p-2">{props.presented.sha256}</Mono>
         </div>
         {reviewing && (
           <Field label={`Type the host name (${props.server.host}) to confirm`} error={props.error ?? undefined}>

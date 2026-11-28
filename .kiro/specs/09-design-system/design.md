@@ -52,3 +52,15 @@ WCAG AA contrast for text and status in both themes (checked with the token valu
 - `pnpm typecheck`, `pnpm lint` and the production builds pass; the Rust checks still pass, since no backend changes.
 - A contrast check of the token pairs (a small script or a documented table in `docs/design-system.md`).
 - The user reviews screenshots of each main page in light and dark mode in both apps, plus a generated app, before S09 closes. No automated visual or end-to-end tests (engineering rule).
+
+## Approval refinements (binding)
+
+1. **Sidebar and panel sizing.** The whole sidebar can collapse (toggle in the page header and `⌘\`) and expand again. The sidebar and the AI panel are resizable by a drag handle that also works with arrow keys; widths have a minimum and maximum and are remembered locally.
+2. **Typography.** 13 px base. Page titles 18 to 20 px semibold. Key metrics (CPU, memory, counts) 22 to 24 px with tabular figures. Section titles 13 to 14 px semibold. Labels and secondary text 12 px.
+3. **Workflow navigation.** Navigation follows what the user does, not one entry per module page. Pages that share a `ModuleUi.section` appear as one sidebar entry, and their pages become in-page tabs under the page header. Provisioning is one entry, "Provisioning", with tabs Software (default), Preflight, Plan, Operation and History, so Preflight and Plan stay reachable without filling the sidebar. Proposed sidebar for Deploy: Overview, Applications, Provisioning, Monitoring, Logs, Terminal, Assistant. For Doctor: Overview; Audit (Diagnostics, Security, Network, Services, Software, Reports); Monitoring, Logs, Assistant.
+4. **First-time experience.** With no servers, the main area explains what Ossiframe needs (host, user, SSH key, and that the host key is verified before anything runs) with one "Add server" action. A selected but disconnected server shows its endpoint, the pinned fingerprint and a Connect action instead of empty pages.
+5. **Component gallery.** A development-only gallery of every shared component in both themes, in `packages/ui`, shown by the apps only when `import.meta.env.DEV` and the URL hash is `#gallery`. Sample data in it is labelled as sample data. No Storybook, no new dependency; production builds do not include it.
+6. **Unchanged.** All existing functionality, operation disclosures and security boundaries stay as they are. No backend changes.
+
+Implementation order: tokens, primitives and the shell first; then one Doctor Overview and one Deploy Applications screen in light and dark mode; then STOP for visual review before migrating the remaining pages.
+

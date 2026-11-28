@@ -23,9 +23,9 @@ const LEFT = 64;
 const TOP = 8;
 const BOTTOM = 8;
 // Literal class names so Tailwind can see them.
-const STROKES = ["stroke-sky-500", "stroke-amber-500", "stroke-emerald-500", "stroke-fuchsia-500"];
-const FILLS = ["fill-sky-500", "fill-amber-500", "fill-emerald-500", "fill-fuchsia-500"];
-const SWATCHES = ["bg-sky-500", "bg-amber-500", "bg-emerald-500", "bg-fuchsia-500"];
+const STROKES = ["stroke-accent", "stroke-warn", "stroke-ok", "stroke-info"];
+const FILLS = ["fill-accent", "fill-warn", "fill-ok", "fill-info"];
+const SWATCHES = ["bg-accent", "bg-warn", "bg-ok", "bg-info"];
 
 /** Runs of consecutive non-null points as [index, value] pairs. */
 function segments(points: (number | null)[]): [number, number][][] {
@@ -59,7 +59,7 @@ export function MetricChart({ title, series, format, max, className }: MetricCha
   const ticks = [0, 0.5, 1];
   return (
     <figure className={cn("flex flex-col gap-1", className)}>
-      <figcaption className="text-xs font-medium text-slate-600 dark:text-slate-300">{title}</figcaption>
+      <figcaption className="text-label font-medium text-fg-muted">{title}</figcaption>
       <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-labelledby={titleId} className="h-36 w-full">
         <title id={titleId}>{title}</title>
         {ticks.map((t) => (
@@ -69,10 +69,10 @@ export function MetricChart({ title, series, format, max, className }: MetricCha
               x2={W - 4}
               y1={y(top * t)}
               y2={y(top * t)}
-              className="stroke-slate-200 dark:stroke-slate-800"
+              className="stroke-border"
               strokeWidth={1}
             />
-            <text x={LEFT - 6} y={y(top * t) + 4} textAnchor="end" className="fill-slate-500 text-[11px]">
+            <text x={LEFT - 6} y={y(top * t) + 4} textAnchor="end" className="fill-fg-muted text-[11px]">
               {format(top * t)}
             </text>
           </g>
@@ -105,7 +105,7 @@ export function MetricChart({ title, series, format, max, className }: MetricCha
         })}
       </svg>
       {series.length > 1 && (
-        <ul className="flex flex-wrap gap-x-4 text-xs text-slate-600 dark:text-slate-400">
+        <ul className="flex flex-wrap gap-x-4 text-label text-fg-muted">
           {series.map((s, si) => (
             <li key={s.label} className="flex items-center gap-1.5">
               <span aria-hidden className={cn("size-2 rounded-sm", SWATCHES[si % SWATCHES.length])} />

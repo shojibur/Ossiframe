@@ -64,7 +64,7 @@ export function ServerForm({ open, server, onClose, onSaved }: Props) {
           {(p) => <Input {...p} value={form.username} onChange={(e) => set("username", e.target.value)} spellCheck={false} autoCapitalize="off" />}
         </Field>
         <fieldset className="flex gap-4 text-sm">
-          <legend className="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300">Authentication</legend>
+          <legend className="mb-1 text-label font-medium text-fg-muted">Authentication</legend>
           {(["keyFile", "password"] as AuthKind[]).map((k) => (
             <label key={k} className="flex items-center gap-1.5">
               <input type="radio" name="auth" checked={form.authKind === k} onChange={() => set("authKind", k)} />
@@ -77,7 +77,7 @@ export function ServerForm({ open, server, onClose, onSaved }: Props) {
             {(p) => <Input {...p} value={form.keyPath ?? ""} onChange={(e) => set("keyPath", e.target.value)} spellCheck={false} className="font-mono" />}
           </Field>
         )}
-        <p className="text-xs text-slate-500">You are asked for a password or key passphrase when connecting. Saving it to the OS keychain is optional.</p>
+        <p className="text-label text-fg-muted">You are asked for a password or key passphrase when connecting. Saving it to the OS keychain is optional.</p>
         {endpointChanged && <Notice tone="warn">Changing the host or port disconnects the server and removes its pinned host key. You must verify the new fingerprint.</Notice>}
         {authChanged && server?.hasSavedSecret && <Notice tone="warn">Changing authentication deletes the saved secret for this server.</Notice>}
         {error && error.kind !== "validation" && <Notice tone="error">{errorMessage(error)}</Notice>}

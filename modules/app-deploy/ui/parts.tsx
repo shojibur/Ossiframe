@@ -1,23 +1,13 @@
-import type { ReactNode } from "react";
 import type { OperationState } from "@ossiframe/client";
 import { StatusBadge, type Tone } from "@ossiframe/ui";
 
-export function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold">{title}</h2>
-        {aside && <span className="text-xs text-slate-500">{aside}</span>}
-      </div>
-      {children}
-    </div>
-  );
-}
+/** The shared design-system section (title row and divider, not a card). */
+export { Section } from "@ossiframe/ui";
 
 export function Bullets({ items }: { items: string[] }) {
-  if (items.length === 0) return <p className="text-sm text-slate-500">None.</p>;
+  if (items.length === 0) return <p className="text-body text-fg-muted">None.</p>;
   return (
-    <ul className="list-disc space-y-1 pl-5 text-sm">
+    <ul className="list-disc space-y-1 pl-5 text-body">
       {items.map((t, i) => (
         <li key={i}>{t}</li>
       ))}
@@ -64,4 +54,14 @@ export function releaseTime(id: string | null | undefined): string {
   const [, y, mo, d, h, mi, s] = m.map(Number);
   const t = new Date(Date.UTC(y ?? 0, (mo ?? 1) - 1, d ?? 1, h ?? 0, mi ?? 0, s ?? 0));
   return Number.isNaN(t.getTime()) ? id : t.toLocaleString();
+}
+
+/** Parses a release id (UTC timestamp) into a Date, or null if it has another shape. */
+export function releaseDate(id: string | null | undefined): Date | null {
+  if (!id) return null;
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z$/.exec(id);
+  if (!m) return null;
+  const [, y, mo, d, h, mi, s] = m.map(Number);
+  const t = new Date(Date.UTC(y ?? 0, (mo ?? 1) - 1, d ?? 1, h ?? 0, mi ?? 0, s ?? 0));
+  return Number.isNaN(t.getTime()) ? null : t;
 }

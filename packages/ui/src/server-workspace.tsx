@@ -1,25 +1,60 @@
-import { useState, type ReactNode } from "react";
+import {
+  Monitor,
+  Moon,
+  MoreHorizontal,
+  PanelLeft,
+  Search,
+  Sun,
+} from "lucide-react";
+import { useCallback, useMemo, useState, type ReactNode } from "react";
 import { useServerConnections, type Server } from "@ossiframe/client";
-import { Button } from "./button";
-import { ConfirmRemoveDialog, CredentialDialog, HostKeyChangedDialog, HostKeyDialog } from "./dialogs";
+import { Kbd, Shortcut, modKey } from "./badge";
+import { Button, IconButton } from "./button";
+import {
+  ConfirmRemoveDialog,
+  CredentialDialog,
+  HostKeyChangedDialog,
+  HostKeyDialog,
+} from "./dialogs";
 import { errorMessage } from "./format";
+import { PageHeader } from "./layout";
+import {
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuLabel,
+  MenuRadioGroup,
+  MenuRadioItem,
+  MenuSeparator,
+  MenuTrigger,
+} from "./menu";
+import { buildNav, type ModuleUi, type NavEntry } from "./module-ui";
+import {
+  QuickSwitcher,
+  serverQuickItems,
+  type QuickItem,
+} from "./quick-switcher";
+import { ResizeHandle, useResizable } from "./resizable";
 import { ServerForm } from "./server-form";
+import { ServerMenu } from "./server-menu";
+import { SidebarNav } from "./sidebar-nav";
+import { useModShortcut } from "./shortcuts";
 import { StateBadge } from "./state-badge";
-import { Mono, Notice } from "./status";
+import { DisconnectedState, EmptyState } from "./states";
+import { Notice } from "./status";
+import { isBoolean, isRecord, isStringOrNull, useStored } from "./storage";
+import { focusRing } from "./styles";
+import { Tabs, tabId, tabPanelId, type TabItem } from "./tabs";
+import { useTheme, type ThemePreference } from "./theme";
 
-/** An optional module page shown as a tab. `id` equals the Rust module id. */
-export interface ModuleUi {
-  id: string;
-  title: string;
-  Page: (props: { serverId: string; connected: boolean }) => ReactNode;
-}
+export type { ModuleUi } from "./module-ui";
 
 export interface ServerWorkspaceProps {
-  /** Application name shown above the server list. */
+  /** Application name shown above the server selector. */
   title: string;
-  /** Module pages shown as tabs. The tab bar is hidden when there is at most one. */
+  /** Module pages shown in the sidebar. Pages with the same `section` share one entry and appear as tabs. */
   pages?: ModuleUi[];
-  /** Extra content rendered below the connection info and the active page. */
+  /** Extra content rendered below the active page. */
   children?: (ctx: { server: Server; connected: boolean }) => ReactNode;
   /** Data the app loaded for a server is out of date (disconnected, lost, edited). */
   onStale?: (serverId: string) => void;
@@ -29,14 +64,56 @@ export interface ServerWorkspaceProps {
   onRemoved?: (serverId: string) => void;
 }
 
+const isStringRecord = isRecord((x): x is string => typeof x === "string");
+const isBoolRecord = isRecord(isBoolean);
+
+const themeLabels: Record<ThemePreference, string> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
+const themeIcons = { system: Monitor, light: Sun, dark: Moon };
+
 /**
- * Server list, connection controls, connection info and every connection dialog.
- * Works without any module page: it then shows only profile, endpoint, state and
- * the pinned host key fingerprint.
+ * App shell: sidebar with the server selector and page navigation, a page header with the
+ * connection state, and every connection dialog. Works without any module page: it then
+ * shows only profile, endpoint, state and the pinned host key fingerprint.
  */
-export function ServerWorkspace({ title, pages = [], children, onStale, onConnected, onRemoved }: ServerWorkspaceProps) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const [tab, setTab] = useState<string | null>(null);
+export function ServerWorkspace({
+  title,
+  pages = [],
+  children,
+  onStale,
+  onConnected,
+  onRemoved,
+}: ServerWorkspaceProps) {
+  const [selected, setSelected] = useStored<string | null>(
+    "ossiframe.server.selected",
+    null,
+    isStringOrNull,
+  );
+  const [pageByServer, setPageByServer] = useStored<Record<string, string>>(
+    "ossiframe.page.selected",
+    {},
+    isStringRecord,
+  );
+  const [collapsed, setCollapsed] = useStored<boolean>(
+    "ossiframe.sidebar.collapsed",
+    false,
+    isBoolean,
+  );
+  const [collapsedGroups, setCollapsedGroups] = useStored<
+    Record<string, boolean>
+  >("ossiframe.nav.groups", {}, isBoolRecord);
+  const [switcher, setSwitcher] = useState(false);
+  const sidebar = useResizable({
+    storageKey: "ossiframe.sidebar.width",
+    min: 196,
+    max: 360,
+    default: 232,
+    side: "right",
+  });
+  const theme = useTheme();
 
   const c = useServerConnections({
     formatError: errorMessage,
@@ -47,115 +124,311 @@ export function ServerWorkspace({ title, pages = [], children, onStale, onConnec
       onRemoved?.(id);
     },
   });
-
   const { servers, dialog } = c;
-  const server = servers.find((s) => s.id === selected) ?? null;
-  const dialogServer = "serverId" in dialog ? servers.find((s) => s.id === dialog.serverId) : undefined;
+  const server = servers.find((s) => s.id === selected) ?? servers[0] ?? null;
+  const dialogServer =
+    "serverId" in dialog
+      ? servers.find((s) => s.id === dialog.serverId)
+      : undefined;
   const connected = server?.state === "connected";
-  const activePage = pages.find((p) => p.id === tab) ?? pages[0];
+  const connecting = server
+    ? Boolean(c.busy[server.id]) || server.state === "connecting"
+    : false;
+
+  const blocks = useMemo(() => buildNav(pages), [pages]);
+  const activePage =
+    (server && pages.find((p) => p.id === pageByServer[server.id])) ?? pages[0];
+  const activeEntry = activePage
+    ? blocks.flatMap((b) => b.entries).find((e) => e.pages.includes(activePage))
+    : undefined;
+
+  const setPage = useCallback(
+    (serverId: string, pageId: string) =>
+      setPageByServer((m) => ({ ...m, [serverId]: pageId })),
+    [setPageByServer],
+  );
+  const selectEntry = (entry: NavEntry) => {
+    if (!server) return;
+    const remembered = entry.pages.find(
+      (p) => p.id === pageByServer[server.id],
+    );
+    setPage(server.id, (remembered ?? entry.pages[0])!.id);
+  };
+
+  const toggleSidebar = useCallback(
+    () => setCollapsed((v) => !v),
+    [setCollapsed],
+  );
+  const openSwitcher = useCallback(() => setSwitcher(true), []);
+  useModShortcut("\\", toggleSidebar);
+  useModShortcut("k", openSwitcher);
+
+  const quickItems = useMemo<QuickItem[]>(() => {
+    const items = serverQuickItems(servers, setSelected);
+    if (server) {
+      for (const p of pages) {
+        items.push({
+          id: `page:${p.id}`,
+          kind: "Page",
+          label: p.section ? `${p.section} · ${p.title}` : p.title,
+          ...(p.group ? { detail: p.group } : {}),
+          run: () => setPage(server.id, p.id),
+        });
+      }
+    }
+    return items;
+  }, [servers, server, pages, setSelected, setPage]);
+
+  const endpoint = server
+    ? `${server.username}@${server.host}:${server.port}`
+    : "";
+  const hostKey = server?.pinnedHostKey
+    ? `${server.pinnedHostKey.keyType} ${server.pinnedHostKey.sha256}`
+    : null;
+  const tabs: TabItem[] | null =
+    activeEntry && activeEntry.pages.length > 1
+      ? activeEntry.pages.map((p) => ({ id: p.id, label: p.title }))
+      : null;
+  const showPage =
+    Boolean(activePage) && (connected || activePage?.offline === true);
+
+  const ThemeIcon = themeIcons[theme.preference];
+
+  const toggle = (
+    <IconButton
+      label={`${collapsed ? "Show" : "Hide"} sidebar (${modKey}\\)`}
+      icon={<PanelLeft size={16} />}
+      aria-expanded={!collapsed}
+      onClick={toggleSidebar}
+    />
+  );
 
   return (
-    <div className="flex h-screen text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-      <aside className="flex w-64 shrink-0 flex-col border-r border-slate-200 bg-slate-50 dark:border-slate-800 dark:bg-slate-900">
-        <div className="flex items-center justify-between px-4 py-3">
-          <span className="text-sm font-semibold">{title}</span>
-          <Button size="sm" variant="secondary" onClick={() => c.openForm(null)}>
-            Add server
-          </Button>
-        </div>
-        <nav aria-label="Servers" className="flex flex-col overflow-y-auto px-2 pb-3">
-          {servers.length === 0 && <p className="px-2 py-4 text-xs text-slate-500">No servers yet.</p>}
-          {servers.map((s) => (
+    <div className="flex h-screen bg-surface text-fg">
+      {!collapsed && (
+        <aside
+          aria-label="Sidebar"
+          style={{ width: sidebar.width }}
+          className="relative flex shrink-0 flex-col border-r border-border bg-sidebar"
+        >
+          <div className="flex flex-col gap-2 px-3 pt-3 pb-2">
+            <span className="px-1 text-section font-semibold">{title}</span>
+            <ServerMenu
+              servers={servers}
+              selected={server}
+              busy={c.busy}
+              onSelect={setSelected}
+              onAdd={() => c.openForm(null)}
+            />
             <button
-              key={s.id}
               type="button"
-              onClick={() => setSelected(s.id)}
-              aria-current={s.id === selected ? "page" : undefined}
-              className="flex flex-col items-start gap-0.5 rounded-md px-2 py-2 text-left hover:bg-slate-200 aria-[current=page]:bg-slate-200 dark:hover:bg-slate-800 dark:aria-[current=page]:bg-slate-800"
+              onClick={openSwitcher}
+              className={`flex h-7 w-full items-center gap-2 rounded-md px-2 text-body text-fg-muted hover:bg-hover hover:text-fg ${focusRing}`}
             >
-              <span className="text-sm font-medium">{s.name}</span>
-              <span className="font-mono text-xs text-slate-500">{s.host}</span>
-              <StateBadge server={s} busy={Boolean(c.busy[s.id])} />
+              <Search aria-hidden size={14} />
+              <span className="flex-1 text-left">Go to…</span>
+              <Shortcut keys="K" />
             </button>
-          ))}
-        </nav>
-      </aside>
-
-      <main className="flex-1 overflow-y-auto">
-        {c.globalError && (
-          <div className="p-4">
-            <Notice tone="error">{c.globalError}</Notice>
           </div>
-        )}
+          {server ? (
+            <SidebarNav
+              blocks={blocks}
+              activeKey={activeEntry?.key ?? null}
+              collapsedGroups={collapsedGroups}
+              onToggleGroup={(g) =>
+                setCollapsedGroups((m) => ({ ...m, [g]: !m[g] }))
+              }
+              onSelect={selectEntry}
+            />
+          ) : (
+            <div className="flex-1" />
+          )}
+          <div className="border-t border-border p-2">
+            <Menu>
+              <MenuTrigger
+                className={`flex h-7 w-full items-center gap-2 rounded-md px-2 text-body text-fg-muted hover:bg-hover hover:text-fg ${focusRing}`}
+              >
+                <ThemeIcon aria-hidden size={15} />
+                Theme: {themeLabels[theme.preference]}
+              </MenuTrigger>
+              <MenuContent side="top" align="start">
+                <MenuLabel>Theme</MenuLabel>
+                <MenuRadioGroup
+                  value={theme.preference}
+                  onValueChange={(v) =>
+                    theme.setPreference(v as ThemePreference)
+                  }
+                >
+                  <MenuRadioItem value="system">System</MenuRadioItem>
+                  <MenuRadioItem value="light">Light</MenuRadioItem>
+                  <MenuRadioItem value="dark">Dark</MenuRadioItem>
+                </MenuRadioGroup>
+              </MenuContent>
+            </Menu>
+          </div>
+          <ResizeHandle resizable={sidebar} label="Resize sidebar" />
+        </aside>
+      )}
+      <main className="flex min-w-0 flex-1 flex-col">
         {server ? (
-          <section className="flex flex-col gap-5 p-6">
-            <header className="flex flex-wrap items-start justify-between gap-3">
-              <div className="flex flex-col gap-1">
-                <h1 className="text-lg font-semibold">{server.name}</h1>
-                <Mono className="text-slate-600 dark:text-slate-400">
-                  {server.username}@{server.host}:{server.port}
-                </Mono>
-                <StateBadge server={server} busy={Boolean(c.busy[server.id])} />
-              </div>
-              <div className="flex flex-wrap gap-2">
+          <PageHeader
+            leading={toggle}
+            title={server.name}
+            status={<StateBadge server={server} busy={connecting} />}
+            description={
+              <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5">
+                <span className="font-mono text-label">{endpoint}</span>
+                <span className="text-label">
+                  Host key:{" "}
+                  {hostKey ? (
+                    <span className="font-mono break-all">{hostKey}</span>
+                  ) : (
+                    "none pinned yet (verified on first connection)"
+                  )}
+                </span>
+              </span>
+            }
+            actions={
+              <>
                 {connected ? (
-                  <Button variant="secondary" onClick={() => void c.disconnect(server.id)}>
+                  <Button
+                    variant="secondary"
+                    onClick={() => void c.disconnect(server.id)}
+                  >
                     Disconnect
                   </Button>
                 ) : (
-                  <Button onClick={() => void c.connect(server.id)} disabled={Boolean(c.busy[server.id])}>
+                  <Button
+                    onClick={() => void c.connect(server.id)}
+                    disabled={connecting}
+                  >
                     Connect
                   </Button>
                 )}
-                <Button variant="ghost" onClick={() => c.openForm(server)}>
-                  Edit
-                </Button>
-                <Button variant="ghost" onClick={() => c.openRemove(server.id)}>
-                  Remove
-                </Button>
-              </div>
-            </header>
-
-            {c.errors[server.id] && <Notice tone="error">{c.errors[server.id]}</Notice>}
-            {c.warnings[server.id] && <Notice tone="warn">{c.warnings[server.id]}</Notice>}
-
-            <div className="text-xs text-slate-500">
-              Pinned host key:{" "}
-              {server.pinnedHostKey ? (
-                <Mono>
-                  {server.pinnedHostKey.keyType} {server.pinnedHostKey.sha256}
-                </Mono>
-              ) : (
-                "none yet (verified on first connection)"
-              )}
-            </div>
-
-            {pages.length > 1 && (
-              <div role="tablist" aria-label="Pages" className="flex gap-1 border-b border-slate-200 dark:border-slate-800">
-                {pages.map((p) => (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={p.id === activePage?.id}
-                    onClick={() => setTab(p.id)}
-                    className="-mb-px border-b-2 border-transparent px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900 aria-selected:border-slate-900 aria-selected:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100 dark:aria-selected:border-slate-100 dark:aria-selected:text-slate-100"
-                  >
-                    {p.title}
-                  </button>
-                ))}
-              </div>
-            )}
-            {activePage && <activePage.Page key={`${server.id}:${activePage.id}`} serverId={server.id} connected={connected} />}
-            {children?.({ server, connected })}
-          </section>
+                <Menu>
+                  <MenuTrigger asChild>
+                    <IconButton
+                      label="Server actions"
+                      icon={<MoreHorizontal size={16} />}
+                    />
+                  </MenuTrigger>
+                  <MenuContent align="end">
+                    <MenuItem onSelect={() => c.openForm(server)}>
+                      Edit server
+                    </MenuItem>
+                    <MenuItem onSelect={() => c.openRemove(server.id)}>
+                      Remove server
+                    </MenuItem>
+                    <MenuSeparator />
+                    <MenuItem
+                      onSelect={openSwitcher}
+                      shortcut={<Shortcut keys="K" />}
+                    >
+                      Go to…
+                    </MenuItem>
+                    <MenuItem
+                      onSelect={toggleSidebar}
+                      shortcut={
+                        <span className="inline-flex gap-0.5">
+                          <Kbd>{modKey}</Kbd>
+                          <Kbd>\</Kbd>
+                        </span>
+                      }
+                    >
+                      {collapsed ? "Show sidebar" : "Hide sidebar"}
+                    </MenuItem>
+                  </MenuContent>
+                </Menu>
+              </>
+            }
+            tabs={
+              tabs && activePage ? (
+                <Tabs
+                  tabs={tabs}
+                  value={activePage.id}
+                  onChange={(id) => setPage(server.id, id)}
+                  label={`${activeEntry?.title ?? "Page"} sections`}
+                  idPrefix="page"
+                />
+              ) : undefined
+            }
+          />
         ) : (
-          <div className="flex h-full items-center justify-center text-sm text-slate-500">
-            {servers.length ? "Select a server." : "Add a server you are authorized to access to get started."}
-          </div>
+          <PageHeader leading={toggle} title={title} />
         )}
+        <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-5">
+          {c.globalError && <Notice tone="error">{c.globalError}</Notice>}
+          {server ? (
+            <>
+              {c.errors[server.id] && (
+                <Notice tone="error">{c.errors[server.id]}</Notice>
+              )}
+              {c.warnings[server.id] && (
+                <Notice tone="warn">{c.warnings[server.id]}</Notice>
+              )}
+              {showPage && activePage ? (
+                <div
+                  role={tabs ? "tabpanel" : undefined}
+                  id={tabs ? tabPanelId("page", activePage.id) : undefined}
+                  aria-labelledby={
+                    tabs ? tabId("page", activePage.id) : undefined
+                  }
+                  className="flex flex-col gap-5"
+                >
+                  <activePage.Page
+                    key={`${server.id}:${activePage.id}`}
+                    serverId={server.id}
+                    connected={connected}
+                  />
+                </div>
+              ) : (
+                !connected && (
+                  <DisconnectedState
+                    endpoint={endpoint}
+                    hostKey={hostKey}
+                    connecting={connecting}
+                    onConnect={() => void c.connect(server.id)}
+                  />
+                )
+              )}
+              {connected && pages.length === 0 && (
+                <p className="text-body text-fg-muted">
+                  No module pages are installed in this app.
+                </p>
+              )}
+              {children?.({ server, connected })}
+            </>
+          ) : (
+            <EmptyState
+              title="Add your first server"
+              description={
+                <>
+                  <p>Ossiframe connects to a server over SSH. You need:</p>
+                  <ul className="list-disc pl-5 text-left">
+                    <li>
+                      The server's host name or IP address, and the SSH user.
+                    </li>
+                    <li>An SSH key file, or a password.</li>
+                  </ul>
+                  <p>
+                    On the first connection the server's host key fingerprint is
+                    shown. You confirm it before anything runs. Nothing is
+                    installed on the server.
+                  </p>
+                </>
+              }
+              action={
+                <Button onClick={() => c.openForm(null)}>Add server</Button>
+              }
+            />
+          )}
+        </div>
       </main>
-
+      <QuickSwitcher
+        open={switcher}
+        onClose={() => setSwitcher(false)}
+        items={quickItems}
+      />
       {dialog.type === "form" && (
         <ServerForm
           key={dialog.server?.id ?? "new"}
