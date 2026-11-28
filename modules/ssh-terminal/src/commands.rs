@@ -19,9 +19,10 @@ use tauri::{Manager, Runtime, State, WindowEvent};
 
 /// Bare names of the commands, for `AppManifest::commands` and capability
 /// `allow-` entries.
-pub const COMMAND_NAMES: [&str; 5] = [
+pub const COMMAND_NAMES: [&str; 6] = [
     "terminal_open",
     "terminal_write",
+    "terminal_ack",
     "terminal_resize",
     "terminal_close",
     "terminal_list",
@@ -99,6 +100,14 @@ pub async fn terminal_write(
         .write(sid, data.as_bytes())
         .await
         .map_err(map)
+}
+
+/// The view wrote `bytes` of output (xterm's write callback). Output waits
+/// while too much is unacknowledged, so the view paces the server.
+#[tauri::command]
+pub async fn terminal_ack(svc: Svc<'_>, session_id: String, bytes: u32) -> Result<(), IpcError> {
+    let sid = check_id(&session_id)?;
+    svc.terminals().ack(sid, u64::from(bytes)).map_err(map)
 }
 
 #[tauri::command]

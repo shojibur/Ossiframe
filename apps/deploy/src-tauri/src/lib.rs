@@ -9,7 +9,7 @@
 //! commands. Its tools are the read-only `linux-inventory` operations listed
 //! explicitly in `run`; Deploy has no `linux-audit`. `linux-monitoring` and
 //! `linux-logs` (the typed `logs_save` command) are read-only. The opt-in
-//! `ssh-terminal` module adds five typed `terminal_*` commands (ADR-0008).
+//! `ssh-terminal` module adds six typed `terminal_*` commands (ADR-0008).
 pub mod apps;
 
 use ossiframe_core::Registry;
@@ -89,6 +89,7 @@ pub fn run() {
             logs::logs_save,
             terminal::terminal_open,
             terminal::terminal_write,
+            terminal::terminal_ack,
             terminal::terminal_resize,
             terminal::terminal_close,
             terminal::terminal_list,
@@ -246,7 +247,10 @@ mod tests {
             );
             assert!(granted.contains(&kebab(name)), "capability lacks {name}");
         }
-        assert_eq!(prod.matches("terminal::terminal_").count(), 5);
+        assert_eq!(
+            prod.matches("terminal::terminal_").count(),
+            TERMINAL_COMMAND_NAMES.len()
+        );
         assert_eq!(prod.matches("logs::logs_save").count(), 1);
         assert!(prod.contains(".register(SshTerminal)"));
         assert!(prod.contains("terminal::setup(app)"));

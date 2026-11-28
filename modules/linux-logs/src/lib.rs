@@ -45,7 +45,8 @@ impl Module for LinuxLogs {
             name: "Linux logs".to_owned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             description: "Read-only journal and log file reads with live tail".to_owned(),
-            dependencies: Vec::new(),
+            // Reuses linux-inventory's unit validation and log line parsing.
+            dependencies: vec![ModuleId::parse("linux-inventory").expect("valid module id")],
         }
     }
 
@@ -81,6 +82,8 @@ mod tests {
     fn manifest_and_operations() {
         let m = LinuxLogs.manifest();
         assert_eq!(m.id.as_str(), "linux-logs");
+        let deps: Vec<_> = m.dependencies.iter().map(|d| d.as_str()).collect();
+        assert_eq!(deps, ["linux-inventory"]);
         let ids: Vec<_> = LinuxLogs.operations().iter().map(|o| o.id).collect();
         assert_eq!(ids, ["journal", "file"]);
     }

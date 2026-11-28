@@ -142,13 +142,30 @@ const AI_COMMANDS: [&str; 10] = [
 /// Command names of `linux-logs` (kept equal to its `COMMAND_NAMES` by a test).
 const LOGS_COMMANDS: [&str; 1] = ["logs_save"];
 /// Command names of `ssh-terminal` (kept equal to its `COMMAND_NAMES` by a test).
-const TERMINAL_COMMANDS: [&str; 5] = [
+const TERMINAL_COMMANDS: [&str; 6] = [
     "terminal_open",
     "terminal_write",
+    "terminal_ack",
     "terminal_resize",
     "terminal_close",
     "terminal_list",
 ];
+/// The end of the capability description. Without logs or the terminal it is
+/// the starter's original sentence, so those apps are unchanged.
+fn capability_note(logs: bool, term: bool) -> String {
+    if !logs && !term {
+        return "No fs, shell, http, opener or dialog plugins.".to_owned();
+    }
+    let mut s = "No fs, shell, http, opener or dialog plugin permissions.".to_owned();
+    if logs {
+        s.push_str(" The log export save dialog is opened from Rust only.");
+    }
+    if term {
+        s.push_str(" The terminal_* commands open an interactive shell on the server, typed by the user only (ADR-0008).");
+    }
+    s
+}
+
 const AI_MODULE: &str = "ai-assistant";
 const LOGS_MODULE: &str = "linux-logs";
 const TERMINAL_MODULE: &str = "ssh-terminal";
@@ -284,6 +301,7 @@ pub fn starter_tokens(
         .inline("package_name", package_name)
         .inline("lib_name", lib_name)
         .inline("setup_try", if on || ai || term { "?;" } else { "" })
+        .inline("capability_note", capability_note(logs, term))
         .inline("command_names_iter", chain)
         .inline("command_names_loop", loop_expr)
         .inline("command_names_len", extra_len)
@@ -689,6 +707,24 @@ mod tests {
         assert!(out.contains("TERMINAL_COMMAND_NAMES.len()]"), "{out}");
     }
     #[test]
+    fn capability_description_matches_logs_and_terminal() {
+        // Apps without logs or the terminal keep the starter's sentence.
+        assert_eq!(
+            capability_note(false, false),
+            "No fs, shell, http, opener or dialog plugins."
+        );
+        let logs = capability_note(true, false);
+        assert!(logs.contains("save dialog is opened from Rust only"));
+        assert!(!logs.contains("dialog plugins.") && !logs.contains("terminal"));
+        let term = capability_note(false, true);
+        assert!(term.contains("interactive shell") && term.contains("ADR-0008"));
+        assert!(!term.contains("save dialog"));
+        let both = capability_note(true, true);
+        assert!(both.contains("save dialog") && both.contains("ADR-0008"));
+        // No JSON-breaking characters in the description.
+        assert!(!both.contains('"') && !both.contains('\\'));
+    }
+    #[test]
     fn all_optional_groups_keep_setup_and_permission_commas_valid() {
         let src = OssiframeSource::Git {
             rev: "e".repeat(40),
@@ -734,7 +770,7 @@ mod tests {
     fn logs_and_terminal_command_lists_equal_the_module_sources() {
         for (file, count, expected) in [
             ("linux-logs", 1, LOGS_COMMANDS.to_vec()),
-            ("ssh-terminal", 5, TERMINAL_COMMANDS.to_vec()),
+            ("ssh-terminal", 6, TERMINAL_COMMANDS.to_vec()),
         ] {
             let src = std::fs::read_to_string(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

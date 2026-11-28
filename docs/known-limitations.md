@@ -89,7 +89,7 @@ Source: `docs/verification/s05-application-deployment.md`. One static app was cr
 ### Shared infrastructure tools (S08)
 - Log sources can be unreadable without the `adm` group (files) or `adm` or `systemd-journal` (journal). Ossiframe does not use `sudo` for logs and shows a hint instead.
 - Process CPU in Monitoring is approximate (derived between two samples).
-- Terminal: no session recording, no SFTP or file browsing, and output sent to the webview is not backpressured.
+- Terminal: no session recording, and no SFTP or file browsing.
 - Metrics history and log text are in memory only and are lost on disconnect or restart.
 
 ### Application deployment (S05)

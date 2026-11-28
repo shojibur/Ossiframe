@@ -204,11 +204,11 @@ jobs:
           d="$RUNNER_TEMP/generated/tools/src-tauri"
           for f in src/lib.rs build.rs; do
             n="$(grep -oE 'terminal_[a-z_]+' "$d/$f" | sort -u | wc -l | tr -d ' ')"
-            [ "$n" -eq 5 ] || { echo "error: $f has $n terminal commands, expected 5" >&2; exit 1; }
+            [ "$n" -eq 6 ] || { echo "error: $f has $n terminal commands, expected 6" >&2; exit 1; }
             grep -q 'logs_save' "$d/$f" || { echo "error: $f lacks logs_save" >&2; exit 1; }
           done
           n="$(grep -oE 'allow-terminal-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
-          [ "$n" -eq 5 ] || { echo "error: capability has $n terminal permissions, expected 5" >&2; exit 1; }
+          [ "$n" -eq 6 ] || { echo "error: capability has $n terminal permissions, expected 6" >&2; exit 1; }
           grep -q 'allow-logs-save' "$d/capabilities/main.json" || { echo "error: capability lacks logs-save" >&2; exit 1; }
           if grep -nE 'provision_|allow-provision-' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
             echo "error: tools app exposes provisioning" >&2

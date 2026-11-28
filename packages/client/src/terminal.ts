@@ -32,6 +32,8 @@ export const terminalApi = {
   },
   /** Text typed or pasted by the user, at most 64 KiB (UTF-8) per call. */
   write: (sessionId: string, data: string) => call<void>("terminal_write", { sessionId, data }),
+  /** Reports output bytes xterm has finished writing; the backend pauses output while too much is outstanding. */
+  ack: (sessionId: string, bytes: number) => call<void>("terminal_ack", { sessionId, bytes }),
   resize: (sessionId: string, cols: number, rows: number) => call<void>("terminal_resize", { sessionId, cols, rows }),
   close: (sessionId: string) => call<void>("terminal_close", { sessionId }),
   list: (serverId: string) => call<TerminalInfo[]>("terminal_list", { serverId }),

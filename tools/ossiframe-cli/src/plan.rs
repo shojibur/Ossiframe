@@ -407,11 +407,10 @@ mod tests {
         assert_eq!(m[0].ui_alias, "ui_linux_monitoring");
         assert!(check_privileged(&m, false).is_ok() && check_terminal(&m, false).is_ok());
         let m = resolve_modules(&catalog(), &[id("linux-logs")], false).unwrap();
-        // The module manifest declares no module dependency: it only reuses
-        // inventory parsers inside its crate, so no inventory module is pulled in.
-        assert_eq!(ids(&m), ["linux-logs"]);
-        assert!(m[0].entry.tauri_feature && !m[0].entry.terminal);
-        assert_eq!(m[0].entry.ui_dir, Some("modules/linux-logs/ui"));
+        // linux-logs reuses linux-inventory's parsers, so it pulls it in, first.
+        assert_eq!(ids(&m), ["linux-inventory", "linux-logs"]);
+        assert!(m[1].entry.tauri_feature && !m[1].entry.terminal);
+        assert_eq!(m[1].entry.ui_dir, Some("modules/linux-logs/ui"));
         assert!(check_privileged(&m, false).is_ok() && check_terminal(&m, false).is_ok());
     }
     #[test]

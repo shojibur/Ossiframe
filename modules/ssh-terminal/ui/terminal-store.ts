@@ -36,6 +36,10 @@ export interface Runtime {
   term: Terminal;
   fit: FitAddon;
   decoder: TextDecoder;
+  /** Output bytes xterm has written but the backend has not been told about yet. */
+  ackPending: number;
+  /** `term.write` calls whose callback has not run yet. */
+  writing: number;
   sessionId: string | null;
   /** Bumped per session so late messages of an earlier session are ignored. */
   generation: number;
@@ -153,6 +157,8 @@ export function addTab(serverId: string): string | null {
     term,
     fit,
     decoder: new TextDecoder("utf-8"),
+    ackPending: 0,
+    writing: 0,
     sessionId: null,
     generation: 0,
     queue: Promise.resolve(),
@@ -168,6 +174,18 @@ export function addTab(serverId: string): string | null {
     { id, title: `Terminal ${n}`, status: "new", user: null, operationActive: false, reason: null, exitCode: null, error: null },
   ]);
   return id;
+}
+
+/** Acknowledgement batch size; well below the backend's 256 KiB window. */
+const ACK_BATCH = 32 * 1024;
+
+/** Tells the backend how much output xterm has written. */
+function flushAck(rt: Runtime): void {
+  const sid = rt.sessionId;
+  if (!sid || rt.ackPending === 0) return;
+  const bytes = rt.ackPending;
+  rt.ackPending = 0;
+  void terminalApi.ack(sid, bytes).catch(() => undefined);
 }
 
 /** Starts the session of a tab that has not started yet. Safe to call more than once. */
@@ -189,6 +207,8 @@ export async function startSession(tabId: string): Promise<void> {
   if (!rt || rt.disposed) return;
   const gen = ++rt.generation;
   rt.decoder = new TextDecoder("utf-8");
+  rt.ackPending = 0;
+  rt.writing = 0;
   rt.sessionId = null;
   patch(rt.serverId, tabId, { status: "opening", reason: null, exitCode: null, error: null, user: null });
   const live = () => !rt.disposed && rt.generation === gen;
@@ -197,7 +217,16 @@ export async function startSession(tabId: string): Promise<void> {
     if (m.kind === "opened") {
       patch(rt.serverId, tabId, { status: "open", user: m.user, operationActive: m.operationActive });
     } else if (m.kind === "data") {
-      rt.term.write(rt.decoder.decode(fromBase64(m.data), { stream: true }));
+      const bytes = fromBase64(m.data);
+      rt.writing += 1;
+      // Flow control: the backend sends at most 256 KiB that xterm has not
+      // finished writing. Acknowledge from xterm's write callback.
+      rt.term.write(rt.decoder.decode(bytes, { stream: true }), () => {
+        if (!live()) return;
+        rt.writing -= 1;
+        rt.ackPending += bytes.length;
+        if (rt.ackPending >= ACK_BATCH || rt.writing === 0) flushAck(rt);
+      });
     } else {
       rt.sessionId = null;
       patch(rt.serverId, tabId, { status: "closed", reason: m.reason, exitCode: m.exitCode });
@@ -211,7 +240,11 @@ export async function startSession(tabId: string): Promise<void> {
     }
     // The closed message can arrive before this resolves; then there is no session to keep.
     const cur = tabs.get(rt.serverId)?.find((t) => t.id === tabId);
-    if (cur && cur.status !== "closed") rt.sessionId = sid;
+    if (cur && cur.status !== "closed") {
+      rt.sessionId = sid;
+      // Output can arrive before the id is known; acknowledge it now.
+      flushAck(rt);
+    }
   } catch (e) {
     if (!live()) return;
     const kind = typeof e === "object" && e !== null && "kind" in e ? String((e as { kind: unknown }).kind) : "internal";

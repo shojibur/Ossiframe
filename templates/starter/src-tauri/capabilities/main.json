@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "{{product_name}} main window. Core events plus the app's typed commands only. No fs, shell, http, opener or dialog plugins.",
+  "description": "{{product_name}} main window. Core events plus the app's typed commands only. {{capability_note}}",
   "windows": ["main"],
   "permissions": [
     "core:event:default",

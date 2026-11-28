@@ -49,6 +49,7 @@ fn main() {
         // Interactive terminal (S08, ADR-0008). Deploy only.
         "terminal_open",
         "terminal_write",
+        "terminal_ack",
         "terminal_resize",
         "terminal_close",
         "terminal_list",

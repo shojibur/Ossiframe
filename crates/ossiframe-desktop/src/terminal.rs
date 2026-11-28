@@ -26,6 +26,12 @@ pub const MAX_COLS: u16 = 500;
 pub const MAX_ROWS: u16 = 200;
 pub const MAX_PER_SERVER: usize = 4;
 pub const MAX_TOTAL: usize = 8;
+/// Output bytes sent to the terminal view but not yet acknowledged as
+/// written. Forwarding waits at this limit, and the bounded shell queue then
+/// makes the SSH reader wait, so a fast producer is paced by the view.
+pub const MAX_UNACKED: u64 = 256 * 1024;
+/// Largest single acknowledgement accepted.
+pub const MAX_ACK: u64 = 16 * 1024 * 1024;
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(|e| e.into_inner())
@@ -151,6 +157,37 @@ pub struct TerminalInfo {
     pub opened_at: String,
 }
 
+/// Bytes sent to the view and not yet acknowledged.
+#[derive(Default)]
+struct Flow {
+    unacked: Mutex<u64>,
+    room: tokio::sync::Notify,
+}
+
+impl Flow {
+    /// Waits until fewer than [`MAX_UNACKED`] bytes are outstanding.
+    async fn wait_room(&self) {
+        loop {
+            let notified = self.room.notified();
+            if *lock(&self.unacked) < MAX_UNACKED {
+                return;
+            }
+            notified.await;
+        }
+    }
+
+    fn sent(&self, n: usize) {
+        *lock(&self.unacked) += n as u64;
+    }
+
+    fn ack(&self, n: u64) {
+        let mut u = lock(&self.unacked);
+        *u = u.saturating_sub(n);
+        drop(u);
+        self.room.notify_waiters();
+    }
+}
+
 /// Sends messages while the session is open and never after `Closed`.
 struct Gate {
     sink: Arc<dyn TerminalSink>,
@@ -187,6 +224,7 @@ struct Entry {
     seq: u64,
     io: Arc<dyn ShellIo>,
     gate: Arc<Gate>,
+    flow: Arc<Flow>,
     pump: Option<JoinHandle<()>>,
 }
 
@@ -283,6 +321,7 @@ impl Terminals {
             return Err(TerminalError::Gone);
         }
         let id = uuid::Uuid::new_v4().to_string();
+        let flow = Arc::new(Flow::default());
         {
             let mut st = lock(&self.state);
             st.unreserve(&req.server_id);
@@ -297,11 +336,12 @@ impl Terminals {
                     seq,
                     io,
                     gate: gate.clone(),
+                    flow: flow.clone(),
                     pump: None,
                 },
             );
         }
-        let handle = tokio::spawn(forward(self.clone(), id.clone(), conn, gate, rx));
+        let handle = tokio::spawn(forward(self.clone(), id.clone(), conn, gate, flow, rx));
         // The session may already have ended; then there is nothing to keep.
         if let Some(e) = lock(&self.state).sessions.get_mut(&id) {
             e.pump = Some(handle);
@@ -333,6 +373,21 @@ impl Terminals {
         }
         let io = self.io(session_id)?;
         io.resize(cols, rows).await.map_err(TerminalError::Shell)
+    }
+
+    /// The view wrote `bytes` of output (xterm's write callback), which frees
+    /// that much of the [`MAX_UNACKED`] window.
+    pub fn ack(&self, session_id: &str, bytes: u64) -> Result<(), TerminalError> {
+        if bytes == 0 || bytes > MAX_ACK {
+            return Err(TerminalError::TooLarge);
+        }
+        let flow = lock(&self.state)
+            .sessions
+            .get(session_id)
+            .map(|e| e.flow.clone())
+            .ok_or(TerminalError::NotFound)?;
+        flow.ack(bytes);
+        Ok(())
     }
 
     /// Closes one session at the user's request. Unknown ids are not an error.
@@ -427,23 +482,27 @@ async fn end(mut e: Entry, reason: CloseReason, code: Option<u32>) {
     e.io.close().await;
 }
 
-/// Moves output from the shell's bounded queue to the sink. While the sink is
-/// slow the queue fills and the SSH reader waits, so nothing is dropped.
+/// Moves output from the shell's bounded queue to the sink. It waits while
+/// the view has [`MAX_UNACKED`] bytes outstanding; the queue then fills and
+/// the SSH reader waits, so nothing is dropped and memory stays bounded.
 async fn forward(
     terms: Terminals,
     id: String,
     conn: Arc<dyn Connection>,
     gate: Arc<Gate>,
+    flow: Arc<Flow>,
     mut rx: mpsc::Receiver<ShellEvent>,
 ) {
     let mut exit: Option<Option<u32>> = None;
     loop {
         match rx.recv().await {
             Some(ShellEvent::Output(bytes)) => {
+                flow.wait_room().await;
                 if !gate.data(&bytes) {
                     terms.finish(&id, CloseReason::Error, None).await;
                     return;
                 }
+                flow.sent(bytes.len());
             }
             Some(ShellEvent::Exit(code)) => exit = Some(code),
             Some(ShellEvent::Closed) | None => break,
@@ -644,6 +703,56 @@ mod tests {
         assert_eq!(base64(b"foo"), "Zm9v");
         assert_eq!(base64(b"foobar"), "Zm9vYmFy");
         assert_eq!(base64(&[0xff, 0xfe]), "//4=");
+    }
+
+    fn data_bytes(rec: &Recorder) -> usize {
+        rec.all()
+            .iter()
+            .map(|m| match m {
+                // base64 of whole 3-byte groups: 4 chars per 3 bytes.
+                TerminalMessage::Data { data } => data.len() / 4 * 3,
+                _ => 0,
+            })
+            .sum()
+    }
+
+    #[tokio::test]
+    async fn output_waits_for_the_view_to_acknowledge() {
+        let t = Terminals::new();
+        let c = Arc::new(ShellConn::default());
+        let (id, rec) = open(&t, &c, "a").await;
+        let tx = lock(&c.opened)[0].1.clone();
+        let chunk = vec![b'x'; 48 * 1024];
+        // The producer keeps pushing; only the window may reach the view.
+        let producer = tokio::spawn(async move {
+            for _ in 0..12 {
+                if tx.send(ShellEvent::Output(chunk.clone())).await.is_err() {
+                    break;
+                }
+            }
+        });
+        until(|| data_bytes(&rec) as u64 >= MAX_UNACKED).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        let held = data_bytes(&rec) as u64;
+        assert!(
+            held < MAX_UNACKED + 48 * 1024,
+            "sent {held} bytes unacknowledged"
+        );
+        assert!(
+            !producer.is_finished(),
+            "the shell queue applies backpressure"
+        );
+
+        // Acknowledging lets the rest through.
+        while !producer.is_finished() || (data_bytes(&rec) as u64) < 12 * 48 * 1024 {
+            t.ack(&id, MAX_UNACKED).unwrap();
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(data_bytes(&rec), 12 * 48 * 1024);
+
+        assert_eq!(t.ack(&id, 0), Err(TerminalError::TooLarge));
+        assert_eq!(t.ack(&id, MAX_ACK + 1), Err(TerminalError::TooLarge));
+        assert_eq!(t.ack("nope", 1), Err(TerminalError::NotFound));
     }
 
     #[tokio::test]
