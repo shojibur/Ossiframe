@@ -10,3 +10,4 @@ export { ServerForm } from "./server-form";
 export { ServerWorkspace, type ModuleUi, type ServerWorkspaceProps } from "./server-workspace";
 export { diskUsedPercent, duration, errorMessage, gib, kbToGib, localTime } from "./format";
 export { AssistButton, AssistProvider, useAssist, type AssistButtonProps, type AssistValue } from "./assist";
+export { MetricChart, type MetricChartProps, type MetricSeries } from "./metric-chart";

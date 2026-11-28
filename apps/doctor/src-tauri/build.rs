@@ -14,10 +14,13 @@ fn main() {
         "replace_host_key",
         "cancel_operation",
         "run_operation",
+        "poll_operation",
         "list_modules",
         // Doctor-only.
         "build_report",
         "save_report",
+        // Log export (S08): backend save dialog.
+        "logs_save",
         // AI copilot (S07). Optional; read-only tools only.
         "ai_get_settings",
         "ai_set_provider",

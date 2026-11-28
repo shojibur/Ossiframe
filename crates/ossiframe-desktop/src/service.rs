@@ -57,6 +57,15 @@ pub enum CredentialKind {
     Passphrase,
 }
 
+/// See [`ServerService::terminal_target`].
+#[cfg(feature = "terminal")]
+pub struct TerminalTarget {
+    pub conn: Arc<dyn Connection>,
+    pub pin_sha256: String,
+    pub user: String,
+    /// The server has a running or unresolved Ossiframe operation.
+    pub operation_active: bool,
+}
 #[derive(Debug, Clone)]
 pub struct ServerView {
     pub record: ServerRecord,
@@ -144,6 +153,8 @@ pub struct ServerService {
     events: Arc<dyn SessionEvents>,
     sessions: Arc<Sessions>,
     tokens: Arc<TrustTokens>,
+    #[cfg(feature = "terminal")]
+    terminals: crate::terminal::Terminals,
 }
 
 impl ServerService {
@@ -160,9 +171,54 @@ impl ServerService {
             events,
             sessions: Arc::default(),
             tokens: Arc::default(),
+            #[cfg(feature = "terminal")]
+            terminals: Default::default(),
         }
     }
 
+    /// Closes the profile's terminal sessions because its connection ended.
+    #[cfg(feature = "terminal")]
+    async fn close_terminals(&self, id: &str) {
+        self.terminals
+            .close_server(id, crate::terminal::CloseReason::Disconnected)
+            .await;
+    }
+    #[cfg(not(feature = "terminal"))]
+    async fn close_terminals(&self, _id: &str) {}
+    /// Closes terminal sessions opened under a host key other than the
+    /// profile's current pin.
+    #[cfg(feature = "terminal")]
+    async fn close_terminals_for_identity(&self, id: &str) {
+        let current = self.store.get_pin(id).ok().flatten().map(|p| p.sha256);
+        self.terminals
+            .close_pin_changed(id, current.as_deref())
+            .await;
+    }
+    #[cfg(not(feature = "terminal"))]
+    async fn close_terminals_for_identity(&self, _id: &str) {}
+    /// The terminal sessions of this app (ADR-0008).
+    #[cfg(feature = "terminal")]
+    pub fn terminals(&self) -> crate::terminal::Terminals {
+        self.terminals.clone()
+    }
+    /// What a terminal needs to open on a server: the live connection, the
+    /// pinned host key and the login user. Fails unless the server is
+    /// connected with a pinned key. Does not take the per-server guard.
+    #[cfg(feature = "terminal")]
+    pub fn terminal_target(&self, id: &str) -> Result<TerminalTarget, ServiceError> {
+        let rec = self.store.get(id)?;
+        let pin = self.store.get_pin(id)?.ok_or(ServiceError::NotConnected)?;
+        let conn = self
+            .sessions
+            .get(id, &*self.events)
+            .ok_or(ServiceError::NotConnected)?;
+        Ok(TerminalTarget {
+            conn,
+            pin_sha256: pin.sha256,
+            user: rec.username.as_str().to_owned(),
+            operation_active: self.store.has_unresolved_operation(id)?,
+        })
+    }
     /// The shared local store, for the provisioning engine.
     pub fn store(&self) -> Arc<Store> {
         self.store.clone()
@@ -261,6 +317,8 @@ impl ServerService {
             self.tokens.invalidate_server(id);
         }
         if endpoint_changed || auth_changed {
+            self.close_terminals_for_identity(id).await;
+            self.close_terminals(id).await;
             self.sessions.close(id).await;
             self.events.state_changed(id, ConnState::Disconnected);
         }
@@ -286,6 +344,7 @@ impl ServerService {
         let rec = self.store.get(id)?;
         // Checked again before any side effect; the store re-checks atomically.
         self.refuse_if_in_use(id)?;
+        self.close_terminals(id).await;
         self.sessions.close(id).await;
         self.tokens.invalidate_server(id);
         if let Some(r) = &rec.secret_ref {
@@ -392,6 +451,8 @@ impl ServerService {
             }
         }
 
+        // Shells of an earlier connection are dead; do not let them linger.
+        self.close_terminals(id).await;
         self.sessions.insert(id, conn);
         self.events.state_changed(id, ConnState::Connected);
         Ok(ConnectOutcome::Connected { warning })
@@ -442,6 +503,7 @@ impl ServerService {
         let guard = self.sessions.guard(id);
         let _g = guard.lock().await;
         self.store.get(id)?;
+        self.close_terminals(id).await;
         self.sessions.close(id).await;
         self.events.state_changed(id, ConnState::Disconnected);
         Ok(())
@@ -482,6 +544,8 @@ impl ServerService {
         }
         self.store.replace_host_key(id, &pending.key)?;
         self.tokens.invalidate_server(id);
+        self.close_terminals_for_identity(id).await;
+        self.close_terminals(id).await;
         self.sessions.close(id).await;
         self.events.state_changed(id, ConnState::Disconnected);
         Ok(())
@@ -505,7 +569,41 @@ impl ServerService {
         Fut: Future<Output = T> + Send,
     {
         let guard = self.sessions.guard(id);
-        let _g = guard.lock().await;
+        let _g = {
+            let _waiting = self.sessions.wait(id);
+            guard.lock().await
+        };
+        self.run_guarded(id, f).await
+    }
+
+    /// Like [`Self::with_connection`] for polling reads (monitoring, log tail):
+    /// returns `Ok(None)` at once, running nothing, when another operation
+    /// holds the profile guard or is waiting for it.
+    pub async fn try_with_connection<T, F, Fut>(
+        &self,
+        id: &str,
+        f: F,
+    ) -> Result<Option<T>, ServiceError>
+    where
+        F: FnOnce(Arc<dyn Connection>, CancelToken) -> Fut + Send,
+        Fut: Future<Output = T> + Send,
+    {
+        if self.sessions.has_waiters(id) {
+            return Ok(None);
+        }
+        let guard = self.sessions.guard(id);
+        let Ok(_g) = guard.try_lock() else {
+            return Ok(None);
+        };
+        self.run_guarded(id, f).await.map(Some)
+    }
+
+    /// The body shared by both: the caller holds the profile guard.
+    async fn run_guarded<T, F, Fut>(&self, id: &str, f: F) -> Result<T, ServiceError>
+    where
+        F: FnOnce(Arc<dyn Connection>, CancelToken) -> Fut + Send,
+        Fut: Future<Output = T> + Send,
+    {
         self.store.get(id)?;
         let conn = self
             .sessions
@@ -942,5 +1040,202 @@ mod tests {
             ServiceError::Exec(ExecError::ConnectionLost)
         );
         assert_eq!(svc.get(&id).unwrap().state, ConnState::Disconnected);
+    }
+
+    #[tokio::test]
+    async fn polling_steps_aside_for_running_and_waiting_operations() {
+        let (svc, _, _) = setup();
+        let svc = Arc::new(svc);
+        let id = svc
+            .add(input("example.com", AuthConfig::Password))
+            .unwrap()
+            .record
+            .id;
+        svc.connect(&id, secret("pw"), false).await.unwrap();
+
+        // Idle server: the poll runs.
+        assert_eq!(
+            svc.try_with_connection(&id, |_, _| async { 1 })
+                .await
+                .unwrap(),
+            Some(1)
+        );
+
+        // An operation holds the guard: the poll is skipped at once.
+        let (started_tx, started_rx) = tokio::sync::oneshot::channel();
+        let (release_tx, release_rx) = tokio::sync::oneshot::channel::<()>();
+        let holder = {
+            let svc = svc.clone();
+            let id = id.clone();
+            tokio::spawn(async move {
+                svc.with_connection(&id, |_, _| async move {
+                    let _ = started_tx.send(());
+                    let _ = release_rx.await;
+                })
+                .await
+            })
+        };
+        started_rx.await.unwrap();
+        assert_eq!(
+            svc.try_with_connection(&id, |_, _| async { 2 })
+                .await
+                .unwrap(),
+            None
+        );
+
+        // A second operation waits for the guard: polls keep stepping aside
+        // until it has run, even once the first one is done.
+        let waiter = {
+            let svc = svc.clone();
+            let id = id.clone();
+            tokio::spawn(async move { svc.with_connection(&id, |_, _| async { 3 }).await })
+        };
+        while !svc.sessions.has_waiters(&id) {
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(
+            svc.try_with_connection(&id, |_, _| async { 4 })
+                .await
+                .unwrap(),
+            None
+        );
+        release_tx.send(()).unwrap();
+        holder.await.unwrap().unwrap();
+        assert_eq!(waiter.await.unwrap().unwrap(), 3);
+        assert!(!svc.sessions.has_waiters(&id));
+        assert_eq!(
+            svc.try_with_connection(&id, |_, _| async { 5 })
+                .await
+                .unwrap(),
+            Some(5)
+        );
+    }
+
+    #[cfg(feature = "terminal")]
+    mod terminal_hooks {
+        use super::*;
+        use crate::terminal::testkit::{Recorder, ShellConn};
+        use crate::terminal::{CloseReason, OpenRequest, TerminalMessage};
+
+        struct ShellConnector(Arc<ShellConn>);
+
+        #[async_trait]
+        impl Connector for ShellConnector {
+            async fn connect(
+                &self,
+                _: &ConnectTarget,
+                _: &AuthMethod,
+                _: Option<PinnedHostKey>,
+            ) -> Result<Arc<dyn Connection>, ConnectError> {
+                Ok(self.0.clone())
+            }
+        }
+
+        /// A service with a pinned, connected server and one open terminal.
+        async fn with_terminal() -> (ServerService, String, Arc<Recorder>, Arc<ShellConn>) {
+            let conn = Arc::new(ShellConn::default());
+            let svc = ServerService::new(
+                Store::open_in_memory().unwrap(),
+                Arc::new(MemoryVault::default()),
+                Arc::new(ShellConnector(conn.clone())),
+                Arc::new(RecordingEvents::default()),
+            );
+            let id = svc
+                .add(input("example.com", AuthConfig::Password))
+                .unwrap()
+                .record
+                .id;
+            svc.store.pin_host_key(&id, &key(1)).unwrap();
+            svc.connect(&id, secret("pw"), false).await.unwrap();
+            let target = svc.terminal_target(&id).unwrap();
+            assert_eq!(target.user, "root");
+            assert_eq!(target.pin_sha256, "SHA256:1");
+            let rec = Arc::new(Recorder::default());
+            svc.terminals()
+                .open(
+                    OpenRequest {
+                        server_id: id.clone(),
+                        pin_sha256: target.pin_sha256,
+                        user: target.user,
+                        operation_active: target.operation_active,
+                        cols: 80,
+                        rows: 24,
+                    },
+                    target.conn,
+                    rec.clone(),
+                )
+                .await
+                .unwrap();
+            (svc, id, rec, conn)
+        }
+
+        fn closed_with(rec: &Recorder, reason: CloseReason) -> bool {
+            rec.closed()
+                == vec![TerminalMessage::Closed {
+                    reason,
+                    exit_code: None,
+                }]
+        }
+
+        #[tokio::test]
+        async fn disconnect_closes_the_servers_terminals() {
+            let (svc, id, rec, _) = with_terminal().await;
+            svc.disconnect(&id).await.unwrap();
+            assert!(closed_with(&rec, CloseReason::Disconnected));
+            assert_eq!(svc.terminals().count(), 0);
+        }
+
+        #[tokio::test]
+        async fn remove_closes_the_servers_terminals() {
+            let (svc, id, rec, _) = with_terminal().await;
+            svc.remove(&id).await.unwrap();
+            assert!(closed_with(&rec, CloseReason::Disconnected));
+        }
+
+        #[tokio::test]
+        async fn replacing_the_host_key_closes_with_identity_changed() {
+            let (svc, id, rec, _) = with_terminal().await;
+            let token = svc.tokens.issue(
+                &id,
+                &Hostname::parse("example.com").unwrap(),
+                Port::SSH_DEFAULT,
+                key(2),
+                TokenKind::Replace,
+            );
+            svc.replace_host_key(&id, &token, "example.com")
+                .await
+                .unwrap();
+            assert!(closed_with(&rec, CloseReason::IdentityChanged));
+        }
+
+        #[tokio::test]
+        async fn endpoint_edit_closes_with_identity_changed_and_user_edit_with_disconnected() {
+            let (svc, id, rec, _) = with_terminal().await;
+            svc.update(&id, input("other.example.com", AuthConfig::Password))
+                .await
+                .unwrap();
+            assert!(closed_with(&rec, CloseReason::IdentityChanged));
+
+            let (svc, id, rec, _) = with_terminal().await;
+            let mut edit = input("example.com", AuthConfig::Password);
+            edit.username = SshUser::parse("deploy").unwrap();
+            svc.update(&id, edit).await.unwrap();
+            assert!(closed_with(&rec, CloseReason::Disconnected));
+        }
+
+        #[tokio::test]
+        async fn rename_keeps_terminals_and_unconnected_servers_have_no_target() {
+            let (svc, id, rec, _) = with_terminal().await;
+            let mut edit = input("example.com", AuthConfig::Password);
+            edit.name = ServerName::parse("renamed").unwrap();
+            svc.update(&id, edit).await.unwrap();
+            assert!(rec.closed().is_empty());
+            assert_eq!(svc.terminals().count(), 1);
+            svc.disconnect(&id).await.unwrap();
+            assert!(matches!(
+                svc.terminal_target(&id),
+                Err(ServiceError::NotConnected)
+            ));
+        }
     }
 }

@@ -7,7 +7,9 @@
 //! `ubuntu-provisioning` and `app-deploy` (the last one is reached only
 //! through the `app_*` commands). The optional AI copilot adds ten typed `ai_*`
 //! commands. Its tools are the read-only `linux-inventory` operations listed
-//! explicitly in `run`; Deploy has no `linux-audit`.
+//! explicitly in `run`; Deploy has no `linux-audit`. `linux-monitoring` and
+//! `linux-logs` (the typed `logs_save` command) are read-only. The opt-in
+//! `ssh-terminal` module adds five typed `terminal_*` commands (ADR-0008).
 pub mod apps;
 
 use ossiframe_core::Registry;
@@ -15,17 +17,25 @@ use ossiframe_desktop::provisioning::commands as provision;
 use ossiframe_desktop::tauri_support::{AppSetup, commands, setup};
 use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
 use ossiframe_mod_linux_inventory::LinuxInventory;
+use ossiframe_mod_linux_logs::{LinuxLogs, commands as logs};
+use ossiframe_mod_linux_monitoring::LinuxMonitoring;
+use ossiframe_mod_ssh_terminal::{SshTerminal, commands as terminal};
 use ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let registry = Registry::builder()
         .register(LinuxInventory)
+        .register(LinuxMonitoring)
+        .register(LinuxLogs)
+        .register(SshTerminal)
         .register(UbuntuProvisioning)
         .register(AiAssistant)
         .build()
         .expect("module registry");
     tauri::Builder::default()
+        // Rust API only (log export). No window is granted `dialog:` permissions.
+        .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             setup(
                 app,
@@ -35,6 +45,7 @@ pub fn run() {
                 },
             )?;
             apps::setup(app)?;
+            terminal::setup(app)?;
             // Explicit allowlist: the read-only inventory tools only.
             ai::setup(app, tools::inventory::all())
         })
@@ -49,6 +60,7 @@ pub fn run() {
             commands::replace_host_key,
             commands::cancel_operation,
             commands::run_operation,
+            commands::poll_operation,
             commands::list_modules,
             provision::provision_components,
             provision::provision_preflight,
@@ -74,6 +86,12 @@ pub fn run() {
             apps::commands::app_deploy_key_status,
             apps::commands::app_check_access,
             apps::commands::app_update_repo,
+            logs::logs_save,
+            terminal::terminal_open,
+            terminal::terminal_write,
+            terminal::terminal_resize,
+            terminal::terminal_close,
+            terminal::terminal_list,
             ai::ai_get_settings,
             ai::ai_set_provider,
             ai::ai_set_key,
@@ -95,6 +113,8 @@ mod tests {
     use ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES;
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use ossiframe_mod_ai_assistant::commands::COMMAND_NAMES as AI_COMMAND_NAMES;
+    use ossiframe_mod_linux_logs::commands::COMMAND_NAMES as LOGS_COMMAND_NAMES;
+    use ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES as TERMINAL_COMMAND_NAMES;
     use std::collections::BTreeSet;
 
     fn kebab(name: &str) -> String {
@@ -107,6 +127,8 @@ mod tests {
             .chain(PROVISION_COMMAND_NAMES)
             .chain(APP_COMMAND_NAMES)
             .chain(&AI_COMMAND_NAMES)
+            .chain(&LOGS_COMMAND_NAMES)
+            .chain(&TERMINAL_COMMAND_NAMES)
             .map(|n| kebab(n))
             .collect()
     }
@@ -123,7 +145,7 @@ mod tests {
     }
 
     #[test]
-    fn capability_allows_exactly_the_shared_provision_app_and_ai_commands() {
+    fn capability_allows_exactly_the_shared_provision_app_ai_logs_and_terminal_commands() {
         let allowed: BTreeSet<String> = permissions()
             .iter()
             .filter_map(|p| p.strip_prefix("allow-"))
@@ -138,13 +160,15 @@ mod tests {
     }
 
     #[test]
-    fn build_manifest_lists_exactly_the_shared_provision_app_and_ai_commands() {
+    fn build_manifest_lists_exactly_the_shared_provision_app_ai_logs_and_terminal_commands() {
         let text = include_str!("../build.rs");
         for name in COMMAND_NAMES
             .iter()
             .chain(PROVISION_COMMAND_NAMES)
             .chain(APP_COMMAND_NAMES)
             .chain(&AI_COMMAND_NAMES)
+            .chain(&LOGS_COMMAND_NAMES)
+            .chain(&TERMINAL_COMMAND_NAMES)
         {
             assert!(
                 text.contains(&format!("\"{name}\"")),
@@ -157,6 +181,8 @@ mod tests {
                 + PROVISION_COMMAND_NAMES.len()
                 + APP_COMMAND_NAMES.len()
                 + AI_COMMAND_NAMES.len()
+                + LOGS_COMMAND_NAMES.len()
+                + TERMINAL_COMMAND_NAMES.len()
         );
     }
 
@@ -188,11 +214,45 @@ mod tests {
     }
 
     #[test]
-    fn manifest_has_no_doctor_or_audit_dependency_and_no_dialog_plugin() {
+    fn manifest_has_no_doctor_or_audit_dependency_and_only_the_dialog_plugin() {
         let toml = include_str!("../Cargo.toml");
         assert!(!toml.contains("ossiframe-doctor"));
         assert!(!toml.contains("linux-audit"));
-        assert!(!toml.contains("tauri-plugin"));
+        // The dialog plugin is used from Rust only (`logs_save`).
+        assert_eq!(toml.matches("tauri-plugin").count(), 1);
+        assert!(toml.contains("tauri-plugin-dialog"));
+    }
+    /// The terminal, logs and shared commands appear in the handler, the
+    /// build manifest and the capability, and the three lists agree.
+    #[test]
+    fn handler_build_and_capability_lists_match_for_terminal_logs_and_shared() {
+        let src = include_str!("lib.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("test module marker")];
+        let build = include_str!("../build.rs");
+        let granted: BTreeSet<String> = permissions()
+            .iter()
+            .filter_map(|p| p.strip_prefix("allow-"))
+            .map(str::to_owned)
+            .collect();
+        for name in TERMINAL_COMMAND_NAMES
+            .iter()
+            .chain(&LOGS_COMMAND_NAMES)
+            .chain(COMMAND_NAMES)
+        {
+            assert!(prod.contains(&format!("::{name},")), "handler lacks {name}");
+            assert!(
+                build.contains(&format!("\"{name}\",")),
+                "build.rs lacks {name}"
+            );
+            assert!(granted.contains(&kebab(name)), "capability lacks {name}");
+        }
+        assert_eq!(prod.matches("terminal::terminal_").count(), 5);
+        assert_eq!(prod.matches("logs::logs_save").count(), 1);
+        assert!(prod.contains(".register(SshTerminal)"));
+        assert!(prod.contains("terminal::setup(app)"));
+        assert!(prod.contains("tauri_plugin_dialog::init()"));
+        // The AI tools stay the read-only inventory operations.
+        assert_eq!(prod.matches("tools::").count(), 1);
     }
 
     #[test]

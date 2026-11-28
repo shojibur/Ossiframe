@@ -8,7 +8,8 @@
 //! loaded per request and dropped afterwards. Nothing runs in the background.
 use crate::agent::{self, Answer, Conversation, ToolRunner};
 use crate::context::{
-    AppContext, AuditCheck, AuditStep, Context, OperationSummary, ReleaseContext,
+    AppContext, AuditCheck, AuditStep, Context, MAX_CONTEXT_BYTES, MAX_LOG_LINE_CHARS,
+    MAX_LOG_LINES, OperationSummary, ReleaseContext, valid_log_source,
 };
 #[cfg(feature = "records")]
 use crate::context::{OperationContext, PlanSummary, StepContext, VerificationCheck};
@@ -188,10 +189,23 @@ impl From<Answer> for AnswerDto {
 )]
 pub enum ContextInput {
     Server,
-    AuditReport { steps: Vec<AuditStep> },
-    Finding { check: Box<AuditCheck> },
-    Operation { operation_id: String },
-    App { app_id: String },
+    AuditReport {
+        steps: Vec<AuditStep>,
+    },
+    Finding {
+        check: Box<AuditCheck>,
+    },
+    Operation {
+        operation_id: String,
+    },
+    App {
+        app_id: String,
+    },
+    /// Log lines from the Logs tab. Needs `allow_logs` in the consent.
+    Logs {
+        source: String,
+        lines: Vec<String>,
+    },
 }
 
 /// Stored consent. Bound to the pinned host key at the time of consent.
@@ -297,6 +311,19 @@ fn check_context(input: &ContextInput) -> Result<(), IpcError> {
         }
         ContextInput::App { app_id } => {
             check_server_id(app_id).map_err(|_| validation("appId", "invalid id"))?;
+        }
+        ContextInput::Logs { source, lines } => {
+            let total: usize = lines.iter().map(String::len).sum();
+            if !valid_log_source(source) {
+                return Err(validation("source", "invalid log source"));
+            }
+            if lines.is_empty()
+                || lines.len() > MAX_LOG_LINES
+                || lines.iter().any(|l| l.chars().count() > MAX_LOG_LINE_CHARS)
+                || total > MAX_CONTEXT_BYTES
+            {
+                return Err(validation("lines", "log lines are empty or too large"));
+            }
         }
         ContextInput::Server | ContextInput::Finding { .. } => {}
     }
@@ -571,6 +598,7 @@ fn load_context(store: &Store, server_id: &str, input: ContextInput) -> Result<C
             let steps = store.get_steps(&rec.id).map_err(|e| storage(&e))?;
             Context::Operation(operation_context(&rec, &steps))
         }
+        ContextInput::Logs { source, lines } => Context::Logs { source, lines },
         ContextInput::App { app_id } => {
             let app = store
                 .get_app(&app_id)
@@ -704,6 +732,12 @@ impl Copilot {
                     "consent is needed for this server and provider",
                 )
             })?;
+        if matches!(&mode, Mode::Start(ContextInput::Logs { .. })) && !consent.allow_logs {
+            return Err(ai(
+                AiReason::NoConsent,
+                "Logs are not allowed in AI consent for this server",
+            ));
+        }
         if !facts.connected {
             return Err(ai(AiReason::NotConnected, "connect to the server first"));
         }
@@ -1323,6 +1357,64 @@ mod tests {
         assert!(lock(&r.offered).iter().any(|n| n.contains("logs")));
     }
 
+    fn logs_input(lines: Vec<String>) -> ContextInput {
+        ContextInput::Logs {
+            source: "nginx-error".into(),
+            lines,
+        }
+    }
+    #[tokio::test]
+    async fn logs_context_is_refused_without_allow_logs() {
+        let r = rig();
+        r.configure(Kind::Anthropic);
+        r.consent(Kind::Anthropic, "P1", false);
+        let e = r
+            .go(
+                Some("P1"),
+                true,
+                Mode::Start(logs_input(vec!["error x".into()])),
+            )
+            .await
+            .unwrap_err();
+        match e {
+            IpcError::Ai { reason, message } => {
+                assert_eq!(reason, AiReason::NoConsent);
+                assert_eq!(
+                    message,
+                    "Logs are not allowed in AI consent for this server"
+                );
+            }
+            other => panic!("{other:?}"),
+        }
+        assert_eq!(r.calls.load(Ordering::SeqCst), 0);
+        r.consent(Kind::Anthropic, "P1", true);
+        r.go(
+            Some("P1"),
+            true,
+            Mode::Start(logs_input(vec!["error x".into()])),
+        )
+        .await
+        .unwrap();
+        assert_eq!(r.calls.load(Ordering::SeqCst), 1);
+    }
+    #[test]
+    fn logs_context_caps_are_enforced() {
+        assert!(check_context(&logs_input(vec!["a".into()])).is_ok());
+        let many = vec!["a".to_owned(); 501];
+        let long = vec!["a".repeat(1_001)];
+        let total = vec!["a".repeat(1_000); 40];
+        for bad in [Vec::new(), many, long, total] {
+            assert!(check_context(&logs_input(bad)).is_err());
+        }
+        let bad_source = ContextInput::Logs {
+            source: "Bad Source".into(),
+            lines: vec!["a".into()],
+        };
+        assert!(check_context(&bad_source).is_err());
+        let ok: ContextInput =
+            serde_json::from_str(r#"{"kind":"logs","source":"journal","lines":["x"]}"#).unwrap();
+        assert!(check_context(&ok).is_ok());
+    }
     #[tokio::test]
     async fn conversation_key_follows_provider_and_host_key() {
         let r = rig();

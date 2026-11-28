@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-poll-operation"
+description = "Enables the poll_operation command without any pre-configured scope."
+commands.allow = ["poll_operation"]
+
+[[permission]]
+identifier = "deny-poll-operation"
+description = "Denies the poll_operation command without any pre-configured scope."
+commands.deny = ["poll_operation"]

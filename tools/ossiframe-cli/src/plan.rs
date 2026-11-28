@@ -32,6 +32,8 @@ pub struct CatalogEntry {
     pub privileged: bool,
     /// The app enables this crate's `tauri` feature (it ships Tauri commands).
     pub tauri_feature: bool,
+    /// Opens an interactive shell on servers (ADR-0008). Only generated with `--enable-terminal`.
+    pub terminal: bool,
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -45,6 +47,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             is_example: false,
             privileged: false,
             tauri_feature: false,
+            terminal: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_audit::LinuxAudit.manifest(),
@@ -55,6 +58,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             is_example: false,
             privileged: false,
             tauri_feature: false,
+            terminal: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ports_example::Ports.manifest(),
@@ -65,6 +69,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             is_example: true,
             privileged: false,
             tauri_feature: false,
+            terminal: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning.manifest(),
@@ -75,6 +80,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             is_example: false,
             privileged: true,
             tauri_feature: false,
+            terminal: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ai_assistant::AiAssistant.manifest(),
@@ -86,6 +92,41 @@ pub fn catalog() -> Vec<CatalogEntry> {
             // Read-only tools only; it needs no root and no --enable-provisioning.
             privileged: false,
             tauri_feature: true,
+            terminal: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_linux_monitoring::LinuxMonitoring.manifest(),
+            crate_name: "ossiframe-mod-linux-monitoring",
+            type_path: "ossiframe_mod_linux_monitoring::LinuxMonitoring",
+            crate_dir: "modules/linux-monitoring",
+            ui_dir: Some("modules/linux-monitoring/ui"),
+            is_example: false,
+            privileged: false,
+            tauri_feature: false,
+            terminal: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_linux_logs::LinuxLogs.manifest(),
+            crate_name: "ossiframe-mod-linux-logs",
+            type_path: "ossiframe_mod_linux_logs::LinuxLogs",
+            crate_dir: "modules/linux-logs",
+            ui_dir: Some("modules/linux-logs/ui"),
+            is_example: false,
+            privileged: false,
+            // `logs_save` (save dialog) needs the `tauri` feature and the dialog plugin.
+            tauri_feature: true,
+            terminal: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_ssh_terminal::SshTerminal.manifest(),
+            crate_name: "ossiframe-mod-ssh-terminal",
+            type_path: "ossiframe_mod_ssh_terminal::SshTerminal",
+            crate_dir: "modules/ssh-terminal",
+            ui_dir: Some("modules/ssh-terminal/ui"),
+            is_example: false,
+            privileged: false,
+            tauri_feature: true,
+            terminal: true,
         },
     ]
 }
@@ -171,6 +212,24 @@ pub fn check_privileged(
     Ok(())
 }
 
+/// The generated app may open interactive shells only when the user opted in
+/// (ADR-0008). Same shape as [`check_privileged`]: the module without the flag
+/// is refused, and the flag without the module is refused.
+pub fn check_terminal(modules: &[ResolvedModule], enable_terminal: bool) -> Result<(), PlanError> {
+    let has = modules.iter().any(|m| m.entry.terminal);
+    if has && !enable_terminal {
+        return Err(PlanError::Modules(
+            "'ssh-terminal' opens an interactive shell on servers and is off by default; pass --enable-terminal to generate an app that includes it"
+                .to_owned(),
+        ));
+    }
+    if !has && enable_terminal {
+        return Err(PlanError::Modules(
+            "--enable-terminal needs --modules ssh-terminal".to_owned(),
+        ));
+    }
+    Ok(())
+}
 /// Where the generated app gets Ossiframe crates from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OssiframeSource {
@@ -287,6 +346,7 @@ mod tests {
             is_example: example,
             privileged: false,
             tauri_feature: false,
+            terminal: false,
         }
     }
     fn ids(v: &[ResolvedModule]) -> Vec<&str> {
@@ -340,6 +400,38 @@ mod tests {
         assert!(check_privileged(&plain, true).is_err());
     }
 
+    #[test]
+    fn monitoring_and_logs_resolve_and_need_no_flag() {
+        let m = resolve_modules(&catalog(), &[id("linux-monitoring")], false).unwrap();
+        assert_eq!(ids(&m), ["linux-monitoring"]);
+        assert_eq!(m[0].ui_alias, "ui_linux_monitoring");
+        assert!(check_privileged(&m, false).is_ok() && check_terminal(&m, false).is_ok());
+        let m = resolve_modules(&catalog(), &[id("linux-logs")], false).unwrap();
+        // The module manifest declares no module dependency: it only reuses
+        // inventory parsers inside its crate, so no inventory module is pulled in.
+        assert_eq!(ids(&m), ["linux-logs"]);
+        assert!(m[0].entry.tauri_feature && !m[0].entry.terminal);
+        assert_eq!(m[0].entry.ui_dir, Some("modules/linux-logs/ui"));
+        assert!(check_privileged(&m, false).is_ok() && check_terminal(&m, false).is_ok());
+    }
+    #[test]
+    fn terminal_module_needs_the_flag_and_the_flag_needs_the_module() {
+        let m = resolve_modules(&catalog(), &[id("ssh-terminal")], false).unwrap();
+        assert_eq!(ids(&m), ["ssh-terminal"]);
+        assert_eq!(m[0].ui_alias, "ui_ssh_terminal");
+        let e = check_terminal(&m, false).unwrap_err().to_string();
+        assert!(e.contains("--enable-terminal"), "{e}");
+        assert!(check_terminal(&m, true).is_ok());
+        // The terminal flag does not satisfy the provisioning flag, nor the reverse.
+        assert!(check_privileged(&m, true).is_err());
+        let plain = resolve_modules(&catalog(), &[id("linux-inventory")], false).unwrap();
+        assert!(check_terminal(&plain, false).is_ok());
+        let e = check_terminal(&plain, true).unwrap_err().to_string();
+        assert!(e.contains("--modules ssh-terminal"), "{e}");
+        let prov = resolve_modules(&catalog(), &[id("ubuntu-provisioning")], false).unwrap();
+        assert!(check_terminal(&prov, false).is_ok());
+        assert!(check_privileged(&prov, true).is_ok());
+    }
     #[test]
     fn unknown_module_and_example_without_flag_are_rejected() {
         assert!(resolve_modules(&catalog(), &[id("nope")], false).is_err());

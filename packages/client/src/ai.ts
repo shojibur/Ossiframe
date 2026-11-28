@@ -50,7 +50,9 @@ export type AiContextInput =
   | { kind: "auditReport"; steps: AiAuditStep[] }
   | { kind: "finding"; check: AiAuditCheck }
   | { kind: "operation"; operationId: string }
-  | { kind: "app"; appId: string };
+  | { kind: "app"; appId: string }
+  /** Needs "allow logs" in the consent. At most 500 lines of 1,000 characters and 32 KiB. `source` is `[a-z-]{1,40}`. */
+  | { kind: "logs"; source: string; lines: string[] };
 
 export interface AiSections {
   evidence: string;

@@ -30,3 +30,5 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time", "
 [features]
 tauri = ["dep:tauri"]
 provisioning = ["tauri", "dep:sha2"]
+# Interactive terminal transport (ADR-0008). Doctor never enables it.
+terminal = ["ossiframe-ssh/terminal"]

@@ -3,4 +3,7 @@
 @source "../../../modules/linux-inventory/ui";
 @source "../../../modules/ubuntu-provisioning/ui";
 @source "../../../modules/app-deploy/ui";
+@source "../../../modules/linux-monitoring/ui";
+@source "../../../modules/linux-logs/ui";
+@source "../../../modules/ssh-terminal/ui";
 @source "../../../modules/ai-assistant/ui";

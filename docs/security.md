@@ -34,6 +34,19 @@ Not verified live yet. Without a saved key nothing below happens.
 - **No automatic requests.** Opening a page, connecting, finishing a scan, an operation failing or a timer never contacts a provider. A failed request is not retried.
 - **Limits per question.** 8 tool calls, 9 provider requests, 128 KiB sent, 60 s per request, 3 minutes in total. You can cancel at any time. Conversations stay in memory and are cleared on disconnect, Clear or exit.
 - **Untrusted content.** Context and tool results are sent marked as untrusted data. They cannot add tools or change limits.
+## Interactive terminal (S08, ADR-0008, opt-in)
+Not verified live yet. The `ssh-terminal` module is the one exception to "no generic shell over IPC".
+- **User-driven only.** A session is a PTY channel inside `ossiframe-ssh`, driven by the user's keystrokes and pastes. Modules, the operation engine, the AI copilot and Doctor cannot write to it, and `ssh-terminal` is never an AI tool.
+- **Not in Doctor.** Doctor does not depend on the module or enable the `terminal` features of `ossiframe-desktop` or `ossiframe-ssh`. Doctor's drift tests and the CI dependency and feature guards check this. Generated apps get it only with `--enable-terminal`.
+- **Not logged or stored.** Terminal input and output are never written to logs, SQLite or IPC errors. Output reaches the webview only through the channel given to `terminal_open`.
+- **Bounded.** Limits apply to write and resize sizes, and to sessions per server and in total.
+- **Lifetime.** Sessions close on disconnect, host identity change, server removal and app exit.
+- **Clipboard** is used only on an explicit user action (copy selection, paste). Multi-line paste asks for confirmation.
+- A terminal can run any command the SSH user can. It does not use the plan and approval engine, and it can change the server in ways Ossiframe does not track.
+
+## Polling priority (S08)
+Monitoring and log polls are read-only, unprivileged and low priority. A poll tick is skipped while other work runs on the same server, and polling stops when the page is hidden, unmounted or the server disconnects. History and log text are kept in memory only.
+
 ## Privilege
 
 | Stage | Identity | Privilege |

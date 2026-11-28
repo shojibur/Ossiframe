@@ -25,6 +25,7 @@ pub const COMMAND_NAMES: &[&str] = &[
     "replace_host_key",
     "cancel_operation",
     "run_operation",
+    "poll_operation",
     "list_modules",
 ];
 
@@ -233,6 +234,28 @@ pub mod commands {
         args: Option<serde_json::Value>,
     ) -> Result<serde_json::Value, IpcError> {
         crate::dispatch::run_operation(
+            &svc,
+            &registry,
+            &server_id,
+            &module_id,
+            &operation_id,
+            args.unwrap_or(serde_json::Value::Null),
+        )
+        .await
+    }
+
+    /// A polling read: `null` when skipped because other work on the server
+    /// goes first. Same checks and read-only executor as `run_operation`.
+    #[tauri::command]
+    pub async fn poll_operation(
+        svc: Svc<'_>,
+        registry: State<'_, Arc<Registry>>,
+        server_id: String,
+        module_id: String,
+        operation_id: String,
+        args: Option<serde_json::Value>,
+    ) -> Result<Option<serde_json::Value>, IpcError> {
+        crate::dispatch::poll_operation(
             &svc,
             &registry,
             &server_id,

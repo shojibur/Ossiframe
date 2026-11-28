@@ -15,6 +15,9 @@ export default defineConfig({
     alias: {
       "@ossiframe/ui": here("../../packages/ui/src/index.ts"),
       "@ossiframe/client": here("../../packages/client/src/index.ts"),
+      // The terminal module UI lives outside this package; resolve xterm (and its CSS) from here.
+      "@xterm/xterm": here("./node_modules/@xterm/xterm"),
+      "@xterm/addon-fit": here("./node_modules/@xterm/addon-fit"),
     },
     dedupe: ["react", "react-dom"],
   },

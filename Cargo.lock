@@ -3058,7 +3058,10 @@ dependencies = [
  "ossiframe-mod-ai-assistant",
  "ossiframe-mod-linux-audit",
  "ossiframe-mod-linux-inventory",
+ "ossiframe-mod-linux-logs",
+ "ossiframe-mod-linux-monitoring",
  "ossiframe-mod-ports-example",
+ "ossiframe-mod-ssh-terminal",
  "ossiframe-mod-ubuntu-provisioning",
  "thiserror 2.0.21",
 ]
@@ -3086,11 +3089,15 @@ dependencies = [
  "ossiframe-mod-ai-assistant",
  "ossiframe-mod-app-deploy",
  "ossiframe-mod-linux-inventory",
+ "ossiframe-mod-linux-logs",
+ "ossiframe-mod-linux-monitoring",
+ "ossiframe-mod-ssh-terminal",
  "ossiframe-mod-ubuntu-provisioning",
  "serde",
  "serde_json",
  "tauri",
  "tauri-build",
+ "tauri-plugin-dialog",
  "tokio",
  "uuid",
 ]
@@ -3124,6 +3131,8 @@ dependencies = [
  "ossiframe-mod-ai-assistant",
  "ossiframe-mod-linux-audit",
  "ossiframe-mod-linux-inventory",
+ "ossiframe-mod-linux-logs",
+ "ossiframe-mod-linux-monitoring",
  "serde",
  "serde_json",
  "tauri",
@@ -3182,6 +3191,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "ossiframe-mod-linux-logs"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ossiframe-core",
+ "ossiframe-desktop",
+ "ossiframe-mod-linux-inventory",
+ "serde",
+ "serde_json",
+ "tauri",
+ "tauri-plugin-dialog",
+ "tokio",
+]
+
+[[package]]
+name = "ossiframe-mod-linux-monitoring"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ossiframe-core",
+ "serde",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "ossiframe-mod-ports-example"
 version = "0.1.0"
 dependencies = [
@@ -3190,6 +3225,19 @@ dependencies = [
  "serde",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "ossiframe-mod-ssh-terminal"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ossiframe-core",
+ "ossiframe-desktop",
+ "ossiframe-mod-ai-assistant",
+ "serde",
+ "serde_json",
+ "tauri",
 ]
 
 [[package]]

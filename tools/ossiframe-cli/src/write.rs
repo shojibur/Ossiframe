@@ -407,6 +407,7 @@ mod tests {
             .collect();
         let modules = resolve_modules(&catalog(), &ids, false).unwrap();
         check_privileged(&modules, mods.contains(&"ubuntu-provisioning")).unwrap();
+        crate::plan::check_terminal(&modules, mods.contains(&"ssh-terminal")).unwrap();
         let tokens = render::starter_tokens(
             "Acme Ops",
             "dev.example.acme",
@@ -557,6 +558,149 @@ mod tests {
     }
 
     /// The ten names, read from the module source.
+    #[test]
+    fn monitoring_output_has_ui_and_no_new_commands_or_dependencies() {
+        let base = generate_with("mon", &["linux-monitoring"]);
+        assert!(
+            base.join("app/src/modules/linux-monitoring/index.ts")
+                .is_file()
+        );
+        assert!(read(&base, "src/modules.ts").contains("ui_linux_monitoring"));
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(cargo.contains("ossiframe-mod-linux-monitoring = { git = "));
+        assert!(
+            !cargo.contains("tauri-plugin")
+                && !cargo.contains("features = [\"tauri\"] }\nossiframe-mod")
+        );
+        for rel in [
+            "src-tauri/src/lib.rs",
+            "src-tauri/build.rs",
+            "src-tauri/capabilities/main.json",
+            "package.json",
+        ] {
+            let text = read(&base, rel);
+            for needle in [
+                "logs",
+                "terminal",
+                "plugin_dialog",
+                "plugin-dialog",
+                "xterm",
+            ] {
+                assert!(!text.contains(needle), "{rel} contains {needle}");
+            }
+        }
+        assert!(read(&base, "OSSIFRAME-LICENSE").contains("- src/modules/linux-monitoring\n"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
+    fn logs_output_has_save_command_dialog_plugin_and_no_terminal() {
+        let base = generate_with("logs", &["linux-logs"]);
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(
+            cargo.contains("ossiframe-mod-linux-logs = { git = "),
+            "{cargo}"
+        );
+        assert!(cargo.contains("features = [\"tauri\"] }"), "{cargo}");
+        assert!(cargo.contains("tauri-plugin-dialog = \"2\""));
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        assert!(lib.contains(".register(ossiframe_mod_linux_logs::LinuxLogs)"));
+        assert!(lib.contains(".plugin(tauri_plugin_dialog::init())"));
+        assert!(lib.contains("ossiframe_mod_linux_logs::commands::logs_save,"));
+        assert!(lib.contains("LOGS_COMMAND_NAMES"));
+        assert!(read(&base, "src-tauri/build.rs").contains("\"logs_save\","));
+        let cap = read(&base, "src-tauri/capabilities/main.json");
+        assert!(cap.contains("\"allow-logs-save\"\n"), "{cap}");
+        assert!(!cap.contains("dialog:"));
+        serde_check(&cap);
+        assert!(read(&base, "src/modules.ts").contains("ui_linux_logs"));
+        assert!(
+            base.join("app/src/modules/linux-logs/LogsPage.tsx")
+                .is_file()
+        );
+        for rel in [
+            "src-tauri/src/lib.rs",
+            "src-tauri/build.rs",
+            "src-tauri/capabilities/main.json",
+            "package.json",
+        ] {
+            let text = read(&base, rel);
+            assert!(
+                !text.contains("terminal") && !text.contains("xterm"),
+                "{rel}"
+            );
+        }
+        fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
+    fn terminal_output_has_commands_setup_xterm_and_ui_but_no_dialog() {
+        let base = generate_with("term", &["ssh-terminal"]);
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(
+            cargo.contains("ossiframe-mod-ssh-terminal = { git = "),
+            "{cargo}"
+        );
+        assert!(cargo.contains("features = [\"tauri\"] }"), "{cargo}");
+        assert!(!cargo.contains("tauri-plugin"));
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        assert!(lib.contains(".register(ossiframe_mod_ssh_terminal::SshTerminal)"));
+        assert!(
+            lib.contains("ossiframe_mod_ssh_terminal::commands::setup(app)\n"),
+            "{lib}"
+        );
+        assert!(!lib.contains("dialog") && !lib.contains("logs"));
+        let build = read(&base, "src-tauri/build.rs");
+        let cap = read(&base, "src-tauri/capabilities/main.json");
+        for n in ["open", "write", "resize", "close", "list"] {
+            let n = format!("terminal_{n}");
+            assert!(
+                lib.contains(&format!("ossiframe_mod_ssh_terminal::commands::{n},")),
+                "{n}"
+            );
+            assert!(build.contains(&format!("\"{n}\",")), "{n}");
+            assert!(
+                cap.contains(&format!("\"allow-{}\"", n.replace('_', "-"))),
+                "{n}"
+            );
+        }
+        serde_check(&cap);
+        let pkg = read(&base, "package.json");
+        assert!(
+            pkg.contains("\"@xterm/xterm\"") && pkg.contains("\"@xterm/addon-fit\""),
+            "{pkg}"
+        );
+        assert!(read(&base, "src/modules.ts").contains("ui_ssh_terminal"));
+        assert!(
+            base.join("app/src/modules/ssh-terminal/TerminalPage.tsx")
+                .is_file()
+        );
+        assert!(read(&base, "OSSIFRAME-LICENSE").contains("- src/modules/ssh-terminal\n"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
+    fn default_and_other_outputs_have_no_xterm_or_terminal_text() {
+        let base = generate_with("noterm", &["linux-inventory", "ai-assistant"]);
+        for rel in [
+            "src-tauri/src/lib.rs",
+            "src-tauri/build.rs",
+            "src-tauri/capabilities/main.json",
+            "src-tauri/Cargo.toml",
+            "package.json",
+            "src/modules.ts",
+        ] {
+            let text = read(&base, rel);
+            for needle in [
+                "terminal",
+                "xterm",
+                "logs",
+                "plugin_dialog",
+                "plugin-dialog",
+            ] {
+                assert!(!text.contains(needle), "{rel} contains {needle}");
+            }
+        }
+        assert!(!base.join("app/src/modules/ssh-terminal").exists());
+        fs::remove_dir_all(&base).unwrap();
+    }
     fn ai_command_names() -> Vec<String> {
         let src = fs::read_to_string(
             Path::new(env!("CARGO_MANIFEST_DIR"))

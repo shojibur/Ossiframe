@@ -13,6 +13,18 @@ use std::sync::{Arc, Mutex};
 pub trait Connection: Executor {
     fn is_closed(&self) -> bool;
     async fn close(&self);
+    /// Opens an interactive shell on this connection (ADR-0008). Only the
+    /// SSH connection supports it.
+    #[cfg(feature = "terminal")]
+    async fn open_shell(
+        &self,
+        _cols: u16,
+        _rows: u16,
+    ) -> Result<crate::terminal::OpenedShell, ossiframe_core::ExecError> {
+        Err(ossiframe_core::ExecError::Channel(
+            "interactive shell is not supported by this connection".into(),
+        ))
+    }
 }
 
 #[async_trait]
@@ -22,6 +34,18 @@ impl Connection for ossiframe_ssh::SshExecutor {
     }
     async fn close(&self) {
         self.disconnect().await;
+    }
+    #[cfg(feature = "terminal")]
+    async fn open_shell(
+        &self,
+        cols: u16,
+        rows: u16,
+    ) -> Result<crate::terminal::OpenedShell, ossiframe_core::ExecError> {
+        let mut shell = ossiframe_ssh::SshExecutor::open_shell(self, cols, rows).await?;
+        let output = shell.take_output().ok_or_else(|| {
+            ossiframe_core::ExecError::Channel("shell output is unavailable".into())
+        })?;
+        Ok((std::sync::Arc::new(shell), output))
     }
 }
 
@@ -51,6 +75,27 @@ pub struct Sessions {
     live: Mutex<HashMap<String, Arc<dyn Connection>>>,
     guards: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
     ops: Mutex<HashMap<String, CancelToken>>,
+    /// Operations waiting for a profile guard. Polling reads step aside while
+    /// any are waiting, so deployment and diagnostic work goes first.
+    waiting: Mutex<HashMap<String, usize>>,
+}
+
+/// Counts one waiter until dropped, also when the waiting future is dropped.
+pub struct Waiting<'a> {
+    sessions: &'a Sessions,
+    server_id: String,
+}
+
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        let mut w = lock(&self.sessions.waiting);
+        if let Some(n) = w.get_mut(&self.server_id) {
+            *n -= 1;
+            if *n == 0 {
+                w.remove(&self.server_id);
+            }
+        }
+    }
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -64,6 +109,20 @@ impl Sessions {
             .entry(server_id.to_owned())
             .or_default()
             .clone()
+    }
+
+    /// Registers a waiter for the profile guard until the result is dropped.
+    pub fn wait(&self, server_id: &str) -> Waiting<'_> {
+        *lock(&self.waiting).entry(server_id.to_owned()).or_default() += 1;
+        Waiting {
+            sessions: self,
+            server_id: server_id.to_owned(),
+        }
+    }
+
+    /// True while an operation is waiting for the profile guard.
+    pub fn has_waiters(&self, server_id: &str) -> bool {
+        lock(&self.waiting).get(server_id).is_some_and(|n| *n > 0)
     }
 
     /// Returns the live connection, or `None` if there is none. A closed

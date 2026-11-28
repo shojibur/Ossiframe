@@ -53,6 +53,9 @@ struct NewArgs {
     /// Allow modules that run commands as root on servers (`ubuntu-provisioning`).
     #[arg(long)]
     enable_provisioning: bool,
+    /// Allow modules that open an interactive shell on servers (`ssh-terminal`).
+    #[arg(long)]
+    enable_terminal: bool,
     /// Allow identifiers under dev.ossiframe.*.
     #[arg(long)]
     allow_ossiframe_namespace: bool,
@@ -70,6 +73,7 @@ struct NewRequest {
     modules: Vec<ModuleId>,
     with_example_module: bool,
     enable_provisioning: bool,
+    enable_terminal: bool,
     rev: Option<String>,
     ossiframe_local: Option<PathBuf>,
 }
@@ -91,6 +95,7 @@ fn validate_new(a: NewArgs) -> Result<NewRequest, InputError> {
         modules,
         with_example_module: a.with_example_module,
         enable_provisioning: a.enable_provisioning,
+        enable_terminal: a.enable_terminal,
         rev,
         ossiframe_local: a.ossiframe_local,
     })
@@ -140,6 +145,7 @@ fn shell_quote(s: &str) -> String {
 fn prepare(req: &NewRequest) -> Result<Prepared, plan::PlanError> {
     let modules = plan::resolve_modules(&plan::catalog(), &req.modules, req.with_example_module)?;
     plan::check_privileged(&modules, req.enable_provisioning)?;
+    plan::check_terminal(&modules, req.enable_terminal)?;
     let repo = repo_root();
     let source = plan::pick_source(
         req.rev.as_deref(),
@@ -266,6 +272,7 @@ mod tests {
             modules: vec![],
             with_example_module: false,
             enable_provisioning: false,
+            enable_terminal: false,
             rev: None,
             ossiframe_local: None,
             allow_ossiframe_namespace: false,

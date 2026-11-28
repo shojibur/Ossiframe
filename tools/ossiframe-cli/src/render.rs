@@ -139,7 +139,41 @@ const AI_COMMANDS: [&str; 10] = [
     "ai_cancel",
     "ai_clear",
 ];
+/// Command names of `linux-logs` (kept equal to its `COMMAND_NAMES` by a test).
+const LOGS_COMMANDS: [&str; 1] = ["logs_save"];
+/// Command names of `ssh-terminal` (kept equal to its `COMMAND_NAMES` by a test).
+const TERMINAL_COMMANDS: [&str; 5] = [
+    "terminal_open",
+    "terminal_write",
+    "terminal_resize",
+    "terminal_close",
+    "terminal_list",
+];
 const AI_MODULE: &str = "ai-assistant";
+const LOGS_MODULE: &str = "linux-logs";
+const TERMINAL_MODULE: &str = "ssh-terminal";
+const LOGS_PATH: &str = "ossiframe_mod_linux_logs";
+const TERMINAL_PATH: &str = "ossiframe_mod_ssh_terminal";
+fn perm(name: &str) -> String {
+    format!("\"allow-{}\"", name.replace('_', "-"))
+}
+/// Permission lines of the optional groups, in file order. Every entry has a
+/// trailing comma except the very last one of the whole list.
+fn permission_groups(groups: &[Vec<&str>]) -> Vec<Vec<String>> {
+    let total: usize = groups.iter().map(Vec::len).sum();
+    let mut seen = 0;
+    groups
+        .iter()
+        .map(|g| {
+            g.iter()
+                .map(|n| {
+                    seen += 1;
+                    format!("{}{}", perm(n), if seen == total { "" } else { "," })
+                })
+                .collect()
+        })
+        .collect()
+}
 const AI_PATH: &str = "ossiframe_mod_ai_assistant";
 
 /// The template tokens, filled from validated inputs. The provisioning tokens
@@ -158,7 +192,14 @@ pub fn starter_tokens(
     let on = prov.is_some();
     let ai = modules.iter().any(|m| m.id().as_str() == AI_MODULE);
     let audit = modules.iter().any(|m| m.id().as_str() == "linux-audit");
+    let logs = modules.iter().any(|m| m.id().as_str() == LOGS_MODULE);
+    let term = modules.iter().any(|m| m.id().as_str() == TERMINAL_MODULE);
+    let any_extra = on || ai || logs || term;
     let when_ai = |lines: Vec<String>| if ai { lines } else { Vec::new() };
+    let when_logs = |lines: Vec<String>| if logs { lines } else { Vec::new() };
+    let when_term = |lines: Vec<String>| if term { lines } else { Vec::new() };
+    // `?;` after a setup step that is followed by another one.
+    let semi_ai = if term { "?;" } else { "" };
     // Extra `.chain(..)` calls for the test lists, in a fixed order.
     let mut chain = String::from("COMMAND_NAMES.iter()");
     let mut extra_len = String::from("COMMAND_NAMES.len()");
@@ -170,7 +211,15 @@ pub fn starter_tokens(
         chain.push_str(".chain(&AI_COMMAND_NAMES)");
         extra_len.push_str(" + AI_COMMAND_NAMES.len()");
     }
-    let loop_expr = if on || ai {
+    if logs {
+        chain.push_str(".chain(&LOGS_COMMAND_NAMES)");
+        extra_len.push_str(" + LOGS_COMMAND_NAMES.len()");
+    }
+    if term {
+        chain.push_str(".chain(&TERMINAL_COMMAND_NAMES)");
+        extra_len.push_str(" + TERMINAL_COMMAND_NAMES.len()");
+    }
+    let loop_expr = if any_extra {
         chain.clone()
     } else {
         "COMMAND_NAMES".to_owned()
@@ -201,7 +250,7 @@ pub fn starter_tokens(
             } else {
                 // `records` (operation records for "Diagnose failure") needs
                 // the desktop operation engine, so only provisioning apps get it.
-                let extra = match (m.entry.tauri_feature, on) {
+                let extra = match (m.entry.tauri_feature, on && m.id().as_str() == AI_MODULE) {
                     (true, true) => ", features = [\"records\"]",
                     (true, false) => ", features = [\"tauri\"]",
                     (false, _) => "",
@@ -214,16 +263,31 @@ pub fn starter_tokens(
     let when = |lines: Vec<String>| if on { lines } else { Vec::new() };
     let names = || PROVISION_COMMANDS.iter();
     let last = PROVISION_COMMANDS.len() - 1;
+    let ai_names: Vec<&str> = if ai { AI_COMMANDS.to_vec() } else { Vec::new() };
+    let logs_names: Vec<&str> = if logs {
+        LOGS_COMMANDS.to_vec()
+    } else {
+        Vec::new()
+    };
+    let term_names: Vec<&str> = if term {
+        TERMINAL_COMMANDS.to_vec()
+    } else {
+        Vec::new()
+    };
+    let mut later = permission_groups(&[ai_names, logs_names, term_names]).into_iter();
+    let ai_perms = later.next().unwrap_or_default();
+    let logs_perms = later.next().unwrap_or_default();
+    let term_perms = later.next().unwrap_or_default();
     Tokens::default()
         .inline("product_name", product_name)
         .inline("identifier", identifier)
         .inline("package_name", package_name)
         .inline("lib_name", lib_name)
-        .inline("setup_try", if on || ai { "?;" } else { "" })
+        .inline("setup_try", if on || ai || term { "?;" } else { "" })
         .inline("command_names_iter", chain)
         .inline("command_names_loop", loop_expr)
         .inline("command_names_len", extra_len)
-        .inline("permissions_comma", if on || ai { "," } else { "" })
+        .inline("permissions_comma", if any_extra { "," } else { "" })
         .lines(
             "provision_uses",
             when(vec![
@@ -236,7 +300,7 @@ pub fn starter_tokens(
             when(vec![format!(
                 "provisioning::setup(app, Arc::new({})){}",
                 prov.map_or("", |m| m.entry.type_path),
-                if ai { "?;" } else { "" }
+                if ai || term { "?;" } else { "" }
             )]),
         )
         .lines(
@@ -253,7 +317,7 @@ pub fn starter_tokens(
                 names()
                     .enumerate()
                     .map(|(i, n)| {
-                        let sep = if i == last && !ai { "" } else { "," };
+                        let sep = if i == last && !(ai || logs || term) { "" } else { "," };
                         format!("\"allow-{}\"{sep}", n.replace('_', "-"))
                     })
                     .collect(),
@@ -274,12 +338,14 @@ pub fn starter_tokens(
                     format!("    let mut tools = {AI_PATH}::tools::inventory::all();"),
                     format!("    tools.extend({AI_PATH}::tools::audit::all());"),
                     "    tools".to_owned(),
-                    "})".to_owned(),
+                    format!("}}){semi_ai}"),
                 ]
             } else {
                 vec![
                     "// Explicit read-only tool allowlist. Nothing else is a tool.".to_owned(),
-                    format!("{AI_PATH}::commands::setup(app, {AI_PATH}::tools::inventory::all())"),
+                    format!(
+                        "{AI_PATH}::commands::setup(app, {AI_PATH}::tools::inventory::all()){semi_ai}"
+                    ),
                 ]
             }),
         )
@@ -296,24 +362,66 @@ pub fn starter_tokens(
             "ai_build_names",
             when_ai(AI_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
         )
-        .lines(
-            "ai_permissions",
-            when_ai(
-                AI_COMMANDS
-                    .iter()
-                    .enumerate()
-                    .map(|(i, n)| {
-                        let sep = if i == AI_COMMANDS.len() - 1 { "" } else { "," };
-                        format!("\"allow-{}\"{sep}", n.replace('_', "-"))
-                    })
-                    .collect(),
-            ),
-        )
+        .lines("ai_permissions", ai_perms)
         .lines(
             "ai_test_uses",
             when_ai(vec![format!(
                 "use {AI_PATH}::commands::COMMAND_NAMES as AI_COMMAND_NAMES;"
             )]),
+        )
+        .lines(
+            "terminal_setup",
+            when_term(vec![format!("{TERMINAL_PATH}::commands::setup(app)")]),
+        )
+        .lines(
+            "dialog_plugin",
+            when_logs(vec![
+                "// Rust API only (log export). No window is granted `dialog:` permissions.".to_owned(),
+                ".plugin(tauri_plugin_dialog::init())".to_owned(),
+            ]),
+        )
+        .lines("dialog_dep", when_logs(vec!["tauri-plugin-dialog = \"2\"".to_owned()]))
+        .lines(
+            "logs_handlers",
+            when_logs(LOGS_COMMANDS.iter().map(|n| format!("{LOGS_PATH}::commands::{n},")).collect()),
+        )
+        .lines(
+            "logs_build_names",
+            when_logs(LOGS_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines("logs_permissions", logs_perms)
+        .lines(
+            "logs_test_uses",
+            when_logs(vec![format!(
+                "use {LOGS_PATH}::commands::COMMAND_NAMES as LOGS_COMMAND_NAMES;"
+            )]),
+        )
+        .lines(
+            "terminal_handlers",
+            when_term(
+                TERMINAL_COMMANDS
+                    .iter()
+                    .map(|n| format!("{TERMINAL_PATH}::commands::{n},"))
+                    .collect(),
+            ),
+        )
+        .lines(
+            "terminal_build_names",
+            when_term(TERMINAL_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines("terminal_permissions", term_perms)
+        .lines(
+            "terminal_test_uses",
+            when_term(vec![format!(
+                "use {TERMINAL_PATH}::commands::COMMAND_NAMES as TERMINAL_COMMAND_NAMES;"
+            )]),
+        )
+        .lines(
+            "terminal_npm_deps",
+            when_term(vec![
+                "\"@xterm/addon-fit\": \"^0.11.0\",".to_owned(),
+                "\"@xterm/xterm\": \"^6.0.0\",".to_owned(),
+            ]),
         )
         .lines(
             "copilot_import",
@@ -508,6 +616,146 @@ mod tests {
         );
     }
 
+    const EXT_PROBE: &str = "{{dialog_plugin}}\n{{dialog_dep}}\n{{terminal_setup}}\n{{logs_handlers}}\n{{terminal_handlers}}\n{{logs_build_names}}\n{{terminal_build_names}}\n{{logs_permissions}}\n{{terminal_permissions}}\n{{ai_permissions}}\n{{logs_test_uses}}\n{{terminal_test_uses}}\n{{terminal_npm_deps}}\n[{{setup_try}}{{permissions_comma}}{{command_names_iter}}|{{command_names_loop}}|{{command_names_len}}]\n";
+    #[test]
+    fn new_module_tokens_are_empty_without_the_modules() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        for mods in [
+            &["linux-inventory"][..],
+            &["linux-monitoring"],
+            &["ai-assistant"],
+        ] {
+            let out = render(EXT_PROBE, &tokens_for(&src, mods, false)).unwrap();
+            for needle in ["logs", "terminal", "dialog", "xterm", "LOGS_", "TERMINAL_"] {
+                assert!(!out.contains(needle), "{mods:?}: {needle} in {out}");
+            }
+        }
+        // Monitoring has no commands and no setup at all.
+        let out = render(EXT_PROBE, &tokens_for(&src, &["linux-monitoring"], false)).unwrap();
+        assert_eq!(
+            out,
+            "[COMMAND_NAMES.iter()|COMMAND_NAMES|COMMAND_NAMES.len()]\n"
+        );
+    }
+    #[test]
+    fn logs_tokens_add_save_command_and_dialog_plugin_only() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let out = render(EXT_PROBE, &tokens_for(&src, &["linux-logs"], false)).unwrap();
+        assert!(
+            out.contains(".plugin(tauri_plugin_dialog::init())"),
+            "{out}"
+        );
+        assert!(out.contains("tauri-plugin-dialog = \"2\""));
+        assert!(out.contains("ossiframe_mod_linux_logs::commands::logs_save,"));
+        assert!(out.contains("\"logs_save\","));
+        assert!(
+            out.contains("\"allow-logs-save\"\n"),
+            "last permission has no comma: {out}"
+        );
+        assert!(!out.contains("terminal") && !out.contains("xterm"), "{out}");
+        assert!(out.ends_with("[,COMMAND_NAMES.iter().chain(&LOGS_COMMAND_NAMES)|COMMAND_NAMES.iter().chain(&LOGS_COMMAND_NAMES)|COMMAND_NAMES.len() + LOGS_COMMAND_NAMES.len()]\n"), "{out}");
+        // No dialog permission is ever granted.
+        assert!(!out.contains("\"dialog:"));
+    }
+    #[test]
+    fn terminal_tokens_add_commands_setup_and_xterm_but_no_dialog() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let out = render(EXT_PROBE, &tokens_for(&src, &["ssh-terminal"], false)).unwrap();
+        assert!(
+            out.contains("ossiframe_mod_ssh_terminal::commands::setup(app)\n"),
+            "{out}"
+        );
+        for n in TERMINAL_COMMANDS {
+            for needle in [
+                format!("ossiframe_mod_ssh_terminal::commands::{n},"),
+                format!("\"{n}\","),
+                perm(n),
+            ] {
+                assert!(out.contains(&needle), "missing {needle}");
+            }
+        }
+        assert!(
+            out.contains("\"allow-terminal-list\"\n"),
+            "last permission has no comma"
+        );
+        assert!(out.contains("\"@xterm/xterm\": \"^6.0.0\",") && out.contains("@xterm/addon-fit"));
+        assert!(!out.contains("dialog") && !out.contains("logs"), "{out}");
+        assert!(out.contains("TERMINAL_COMMAND_NAMES.len()]"), "{out}");
+    }
+    #[test]
+    fn all_optional_groups_keep_setup_and_permission_commas_valid() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let probe = "{{provision_setup}}\n{{ai_setup}}\n{{terminal_setup}}\n{{provision_permissions}}\n{{ai_permissions}}\n{{logs_permissions}}\n{{terminal_permissions}}\n";
+        let out = render(
+            probe,
+            &tokens_for(
+                &src,
+                &[
+                    "ubuntu-provisioning",
+                    "ai-assistant",
+                    "linux-logs",
+                    "ssh-terminal",
+                ],
+                false,
+            ),
+        )
+        .unwrap();
+        // Every setup step but the last ends in `?;`; the last is the tail expression.
+        assert!(out.contains("UbuntuProvisioning))?;\n"), "{out}");
+        assert!(out.contains("inventory::all())?;\n"), "{out}");
+        assert!(out.contains("commands::setup(app)\n") && !out.contains("setup(app)?;"));
+        // Exactly one permission without a trailing comma: the last.
+        let bare: Vec<&str> = out
+            .lines()
+            .filter(|l| l.starts_with('"') && !l.ends_with(','))
+            .collect();
+        assert_eq!(bare, ["\"allow-terminal-list\""], "{out}");
+        // Audit variant ends its block with `})?;` when the terminal follows.
+        let out = render(
+            probe,
+            &tokens_for(
+                &src,
+                &["ai-assistant", "linux-audit", "ssh-terminal"],
+                false,
+            ),
+        )
+        .unwrap();
+        assert!(out.contains("})?;\n"), "{out}");
+    }
+    #[test]
+    fn logs_and_terminal_command_lists_equal_the_module_sources() {
+        for (file, count, expected) in [
+            ("linux-logs", 1, LOGS_COMMANDS.to_vec()),
+            ("ssh-terminal", 5, TERMINAL_COMMANDS.to_vec()),
+        ] {
+            let src = std::fs::read_to_string(
+                std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                    .join(format!("../../modules/{file}/src/commands.rs")),
+            )
+            .unwrap();
+            let block = src
+                .split(&format!("pub const COMMAND_NAMES: [&str; {count}] = ["))
+                .nth(1)
+                .expect("COMMAND_NAMES");
+            let names: Vec<&str> = block
+                .split("];")
+                .next()
+                .unwrap()
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .collect();
+            assert_eq!(names, expected, "{file}");
+        }
+    }
     #[test]
     fn binary_is_copied_unchanged() {
         let b = [0xff, 0xfe, b'{', b'{'];

@@ -2,7 +2,8 @@ fn main() {
     // Only these commands can be invoked, and only when a capability grants them.
     // Keep in sync with `ossiframe_desktop::tauri_support::COMMAND_NAMES` and
     // `ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES` and
-    // `apps::APP_COMMAND_NAMES` (a unit test in src/lib.rs checks this list
+    // `apps::APP_COMMAND_NAMES`, `ossiframe_mod_linux_logs::commands::COMMAND_NAMES` and
+    // `ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES` (a unit test in src/lib.rs checks this list
     // and the capability file).
     let commands = &[
         "list_servers",
@@ -15,6 +16,7 @@ fn main() {
         "replace_host_key",
         "cancel_operation",
         "run_operation",
+        "poll_operation",
         "list_modules",
         // Provisioning.
         "provision_components",
@@ -42,6 +44,14 @@ fn main() {
         "app_deploy_key_status",
         "app_check_access",
         "app_update_repo",
+        // Log export (S08): backend save dialog.
+        "logs_save",
+        // Interactive terminal (S08, ADR-0008). Deploy only.
+        "terminal_open",
+        "terminal_write",
+        "terminal_resize",
+        "terminal_close",
+        "terminal_list",
         // AI copilot (S07). Optional; read-only tools only.
         "ai_get_settings",
         "ai_set_provider",

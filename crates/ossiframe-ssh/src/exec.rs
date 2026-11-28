@@ -27,6 +27,10 @@ impl SshExecutor {
         self.handle.is_closed()
     }
 
+    #[cfg(feature = "terminal")]
+    pub(crate) fn handle(&self) -> &Handle<HostKeyHandler> {
+        &self.handle
+    }
     /// Sends a disconnect, waiting at most a short, fixed time.
     pub async fn disconnect(&self) {
         close_handle(&self.handle).await;

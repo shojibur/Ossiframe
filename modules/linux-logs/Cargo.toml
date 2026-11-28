@@ -1,0 +1,20 @@
+[package]
+name = "ossiframe-mod-linux-logs"
+description = "Ossiframe module: read-only journal and log file reads with cursor and offset tailing"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+[features]
+# `logs_save`: a backend save dialog. Needs the desktop IPC error type.
+tauri = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:ossiframe-desktop", "ossiframe-desktop/tauri"]
+[dependencies]
+async-trait = "0.1.92"
+ossiframe-core = { version = "0.1.0", path = "../../crates/ossiframe-core" }
+ossiframe-desktop = { version = "0.1.0", path = "../../crates/ossiframe-desktop", optional = true }
+ossiframe-mod-linux-inventory = { version = "0.1.0", path = "../linux-inventory" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tauri = { version = "2", optional = true }
+tauri-plugin-dialog = { version = "2", optional = true }
+tokio = { version = "1.54.1", features = ["macros", "rt", "time"] }

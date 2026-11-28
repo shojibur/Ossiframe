@@ -4,7 +4,9 @@
 //! `ossiframe-desktop`. None of them accepts a program, shell command, file
 //! path to read, URL or privilege level. Doctor adds two report commands that
 //! take a typed report request and never a path or file content. Its modules
-//! are `linux-inventory` and `linux-audit`. The optional AI copilot adds the
+//! are `linux-inventory`, `linux-audit`, `linux-monitoring` and
+//! `linux-logs` (one `logs_save` command). It has no terminal (ADR-0008). The
+//! optional AI copilot adds the
 //! ten typed `ai_*` commands. Its tools are the read-only inventory and audit
 //! operations listed explicitly in `run`.
 pub mod report_commands;
@@ -14,12 +16,16 @@ use ossiframe_desktop::tauri_support::{AppSetup, commands, setup};
 use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
 use ossiframe_mod_linux_audit::LinuxAudit;
 use ossiframe_mod_linux_inventory::LinuxInventory;
+use ossiframe_mod_linux_logs::{LinuxLogs, commands as logs};
+use ossiframe_mod_linux_monitoring::LinuxMonitoring;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let registry = Registry::builder()
         .register(LinuxInventory)
         .register(LinuxAudit)
+        .register(LinuxMonitoring)
+        .register(LinuxLogs)
         .register(AiAssistant)
         .build()
         .expect("module registry");
@@ -51,9 +57,11 @@ pub fn run() {
             commands::replace_host_key,
             commands::cancel_operation,
             commands::run_operation,
+            commands::poll_operation,
             commands::list_modules,
             report_commands::build_report,
             report_commands::save_report,
+            logs::logs_save,
             ai::ai_get_settings,
             ai::ai_set_provider,
             ai::ai_set_key,
@@ -73,6 +81,7 @@ pub fn run() {
 mod tests {
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use ossiframe_mod_ai_assistant::commands::COMMAND_NAMES as AI_COMMAND_NAMES;
+    use ossiframe_mod_linux_logs::commands::COMMAND_NAMES as LOGS_COMMAND_NAMES;
     use std::collections::BTreeSet;
 
     fn kebab(name: &str) -> String {
@@ -86,12 +95,13 @@ mod tests {
             .iter()
             .chain(DOCTOR_COMMANDS)
             .chain(&AI_COMMAND_NAMES)
+            .chain(&LOGS_COMMAND_NAMES)
             .map(|n| kebab(n))
             .collect()
     }
 
     #[test]
-    fn capability_allows_exactly_the_shared_report_and_ai_commands() {
+    fn capability_allows_exactly_the_shared_report_ai_and_logs_commands() {
         let text = include_str!("../capabilities/main.json");
         let json: serde_json::Value = serde_json::from_str(text).expect("capability json");
         let allowed: BTreeSet<String> = json["permissions"]
@@ -106,12 +116,13 @@ mod tests {
     }
 
     #[test]
-    fn build_manifest_lists_exactly_the_shared_report_and_ai_commands() {
+    fn build_manifest_lists_exactly_the_shared_report_ai_and_logs_commands() {
         let text = include_str!("../build.rs");
         for name in COMMAND_NAMES
             .iter()
             .chain(DOCTOR_COMMANDS)
             .chain(&AI_COMMAND_NAMES)
+            .chain(&LOGS_COMMAND_NAMES)
         {
             assert!(
                 text.contains(&format!("\"{name}\"")),
@@ -120,7 +131,10 @@ mod tests {
         }
         assert_eq!(
             text.matches("        \"").count(),
-            COMMAND_NAMES.len() + DOCTOR_COMMANDS.len() + AI_COMMAND_NAMES.len()
+            COMMAND_NAMES.len()
+                + DOCTOR_COMMANDS.len()
+                + AI_COMMAND_NAMES.len()
+                + LOGS_COMMAND_NAMES.len()
         );
     }
 
@@ -163,6 +177,7 @@ mod tests {
         assert!(handler.contains("tools::audit::all()"));
         assert!(handler.contains(".register(AiAssistant)"));
         // No other module's tools: only the two Doctor modules are listed.
+        // Monitoring and logs operations are not copilot tools.
         assert_eq!(handler.matches("tools::").count(), 2);
     }
 
@@ -316,5 +331,56 @@ mod tests {
                 "forbidden permission {p}"
             );
         }
+    }
+
+    // Terminal boundary (S08, ADR-0008): Doctor has no interactive terminal.
+    #[test]
+    fn no_terminal_in_capability_manifest_or_handler() {
+        for (what, text) in [
+            ("capability", include_str!("../capabilities/main.json")),
+            ("build.rs", include_str!("../build.rs")),
+            ("invoke handler source", production_source()),
+        ] {
+            assert!(!text.contains("terminal_"), "{what} contains terminal_");
+            assert!(!text.contains("terminal-"), "{what} contains terminal-");
+            assert!(!text.contains("ssh_terminal"), "{what} names ssh_terminal");
+        }
+    }
+    #[test]
+    fn manifest_has_no_terminal_module_or_feature() {
+        let toml = include_str!("../Cargo.toml");
+        assert!(!toml.contains("ssh-terminal"));
+        assert!(!toml.contains("ssh_terminal"));
+        assert!(!toml.contains("terminal"), "Cargo.toml mentions terminal");
+    }
+    /// Reads the `features = [..]` of each ossiframe dependency line of
+    /// `Cargo.toml` as text, independent of Cargo, and refuses `terminal`.
+    #[test]
+    fn ossiframe_dependency_features_exclude_terminal() {
+        let toml = include_str!("../Cargo.toml");
+        let mut seen = 0;
+        for line in toml.lines().filter(|l| l.starts_with("ossiframe-")) {
+            seen += 1;
+            if let Some(start) = line.find("features") {
+                let list = &line[start..];
+                let list = &list[..list.find(']').expect("feature list end")];
+                assert!(!list.contains("terminal"), "{line}");
+            }
+        }
+        assert!(seen >= 5, "expected the ossiframe dependency lines");
+        let desktop = toml
+            .lines()
+            .find(|l| l.starts_with("ossiframe-desktop"))
+            .expect("ossiframe-desktop dependency");
+        assert!(desktop.contains("features = [\"tauri\"]"), "{desktop}");
+        // `ossiframe-ssh` is reached only through the desktop crate.
+        assert!(!toml.contains("ossiframe-ssh"));
+    }
+    #[test]
+    fn logs_save_is_the_only_dialog_user_besides_reports() {
+        // The dialog plugin is initialised for Rust-side saves only.
+        assert!(production_source().contains("tauri_plugin_dialog::init()"));
+        assert!(production_source().contains("logs::logs_save,"));
+        assert_eq!(LOGS_COMMAND_NAMES, ["logs_save"]);
     }
 }

@@ -16,6 +16,6 @@ packages/ui, client      vendored @ossiframe packages
 
 - Do not edit `packages/` unless you intend to diverge from Ossiframe. Changes there are not synced anywhere.
 - Add a module as a Rust crate that depends on `ossiframe-core` only. Register it explicitly in `src-tauri/src/lib.rs`. Use the `ossiframe-module` skill.
-- Do not add new Tauri commands for module work. Modules are reached through the shared `run_operation` command.
+- Do not add new Tauri commands for module work. Modules are reached through the shared `run_operation` command, or `poll_operation` for repeated reads such as monitoring, which steps aside while other work runs on the server.
 - Keep `capabilities/main.json` and the command list in `build.rs` in sync. The unit tests in `lib.rs` check this.
 - Rust: kebab-case crate names, snake_case modules. Create a directory or crate only when it has real content.

@@ -52,6 +52,14 @@ Source: `.kiro/specs/07-ai-assistant/`. Implemented, but no request has been mad
 - Doctor: Analyze with AI, Explain finding and chat.
 - Deploy: Diagnose failure and Ask about this app.
 - The consent dialog, redaction of what is sent, Cancel, the wrong-key error, and that opening pages sends nothing.
+### Shared infrastructure tools (S08)
+Source: `.kiro/specs/08-shared-infrastructure-tools/`. Implemented, but nothing has been run against a real server and no result is recorded in `docs/verification/`. Not checked:
+- Monitoring: sample and process parsing on real Ubuntu servers, rates, and the interval and pause behaviour.
+- Logs: journal and file tailing, rotation, filters, copy and export through the save dialog.
+- Terminal in Deploy: open, typing, resize, full screen, paste confirmation, and closing on disconnect and host key change.
+- `journalctl --since` and cursor behaviour is unverified, and so is behaviour across journal rotation.
+- That Doctor shows Monitoring and Logs and has no terminal.
+
 ### Application deployment (S05)
 
 Source: `docs/verification/s05-application-deployment.md`. One static app was created and deployed on a real server with both health checks passing. Not verified yet:
@@ -78,6 +86,12 @@ Source: `docs/verification/s05-application-deployment.md`. One static app was cr
 - Local models and providers other than Anthropic and OpenAI are not supported.
 - The API key is stored per provider and per app. Doctor and Deploy do not share one.
 - Conversations are kept in memory only and are cleared on disconnect, Clear and exit.
+### Shared infrastructure tools (S08)
+- Log sources can be unreadable without the `adm` group (files) or `adm` or `systemd-journal` (journal). Ossiframe does not use `sudo` for logs and shows a hint instead.
+- Process CPU in Monitoring is approximate (derived between two samples).
+- Terminal: no session recording, no SFTP or file browsing, and output sent to the webview is not backpressured.
+- Metrics history and log text are in memory only and are lost on disconnect or restart.
+
 ### Application deployment (S05)
 
 Source: S05 `tasks.md` notes and `design.md`.

@@ -167,6 +167,45 @@ pub async fn run_operation(
         })
         .await?
         .map_err(map_run_error)?;
+    check_size(result)
+}
+
+/// Like [`run_operation`] for polling reads (monitoring samples, log tail).
+/// Returns `Ok(None)`, running nothing, while another operation on the server
+/// is running or waiting, so deployment and diagnostic work goes first.
+pub async fn poll_operation(
+    service: &ServerService,
+    registry: &Registry,
+    server_id: &str,
+    module_id: &str,
+    operation_id: &str,
+    args: serde_json::Value,
+) -> Result<Option<serde_json::Value>, IpcError> {
+    let checked = check(registry, server_id, module_id, operation_id, &args)?;
+    let observed_at = observed_now();
+    let Checked {
+        server_id,
+        module,
+        operation,
+    } = checked;
+    let result = service
+        .try_with_connection(&server_id, |conn, cancel| async move {
+            let guard = ReadOnly(&*conn);
+            let ctx = OperationContext {
+                exec: &guard,
+                cancel: &cancel,
+                observed_at,
+            };
+            registry.run(&module, &operation, args, &ctx).await
+        })
+        .await?;
+    match result {
+        None => Ok(None),
+        Some(r) => check_size(r.map_err(map_run_error)?).map(Some),
+    }
+}
+
+fn check_size(result: serde_json::Value) -> Result<serde_json::Value, IpcError> {
     let size = serde_json::to_vec(&result)
         .map(|v| v.len())
         .unwrap_or(usize::MAX);

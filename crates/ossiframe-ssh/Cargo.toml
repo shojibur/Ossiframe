@@ -15,3 +15,7 @@ zeroize = "1.9.2"
 
 [dev-dependencies]
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "time"] }
+[features]
+# Interactive shell transport (ADR-0008). Only apps that opt in enable it;
+# Doctor never does. Without it, no PTY or shell code is compiled.
+terminal = []

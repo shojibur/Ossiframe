@@ -13,9 +13,12 @@ fn main() {
         "replace_host_key",
         "cancel_operation",
         "run_operation",
+        "poll_operation",
         "list_modules",
         {{provision_build_names}}
         {{ai_build_names}}
+        {{logs_build_names}}
+        {{terminal_build_names}}
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

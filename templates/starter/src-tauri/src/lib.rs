@@ -17,6 +17,7 @@ pub fn run() {
         .expect("module registry");
 
     tauri::Builder::default()
+        {{dialog_plugin}}
         .setup(move |app| {
             setup(
                 app,
@@ -27,6 +28,7 @@ pub fn run() {
             ){{setup_try}}
             {{provision_setup}}
             {{ai_setup}}
+            {{terminal_setup}}
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_servers,
@@ -39,9 +41,12 @@ pub fn run() {
             commands::replace_host_key,
             commands::cancel_operation,
             commands::run_operation,
+            commands::poll_operation,
             commands::list_modules,
             {{provision_handlers}}
             {{ai_handlers}}
+            {{logs_handlers}}
+            {{terminal_handlers}}
         ])
         .run(tauri::generate_context!())
         .expect("error while running {{product_name}}");
@@ -51,6 +56,8 @@ pub fn run() {
 mod tests {
     {{provision_test_uses}}
     {{ai_test_uses}}
+    {{logs_test_uses}}
+    {{terminal_test_uses}}
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use std::collections::BTreeSet;
 

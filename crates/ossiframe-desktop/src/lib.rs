@@ -15,6 +15,8 @@ pub mod session;
 pub mod store;
 #[cfg(feature = "tauri")]
 pub mod tauri_support;
+#[cfg(feature = "terminal")]
+pub mod terminal;
 pub mod tokens;
 pub mod vault;
 

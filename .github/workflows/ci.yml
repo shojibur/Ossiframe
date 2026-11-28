@@ -72,6 +72,18 @@ jobs:
             echo "error: Doctor depends on a mutating module" >&2
             exit 1
           fi
+          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-ssh-terminal'; then
+            echo "error: Doctor depends on the terminal module" >&2
+            exit 1
+          fi
+      - name: Doctor has no terminal feature
+        run: |
+          # Doctor alone: the terminal transport features must not be enabled (ADR-0008).
+          features="$(cargo tree -p ossiframe-doctor -e features)"
+          if printf '%s\n' "$features" | grep -E 'feature "terminal"'; then
+            echo "error: Doctor enables a terminal feature" >&2
+            exit 1
+          fi
 
       - name: pnpm typecheck
         run: pnpm typecheck
@@ -140,6 +152,9 @@ jobs:
           cargo run -q -p ossiframe-cli -- new "$out/assistant" \
             --name "Gen Assistant" --identifier com.example.genai \
             --modules ai-assistant --rev "$REV"
+          cargo run -q -p ossiframe-cli -- new "$out/tools" \
+            --name "Gen Tools" --identifier com.example.gentools \
+            --modules linux-monitoring,linux-logs,ssh-terminal --enable-terminal --rev "$REV"
 
       - name: Read-only app exposes no provisioning command
         run: |
@@ -150,6 +165,14 @@ jobs:
           fi
           if grep -nE 'commands::ai_|"ai_[a-z_]+"|allow-ai-|ossiframe_mod_ai_assistant' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
             echo "error: read-only app exposes AI assistant commands" >&2
+            exit 1
+          fi
+          if grep -nE 'terminal_|allow-terminal-|logs_save|allow-logs-save|ssh_terminal' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
+            echo "error: read-only app exposes terminal or log export commands" >&2
+            exit 1
+          fi
+          if grep -nE 'xterm' "$d/../package.json"; then
+            echo "error: read-only app depends on xterm" >&2
             exit 1
           fi
 
@@ -176,11 +199,26 @@ jobs:
           [ "$n" -eq 10 ] || { echo "error: build.rs has $n ai commands, expected 10" >&2; exit 1; }
           n="$(grep -oE 'allow-ai-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
           [ "$n" -eq 10 ] || { echo "error: capability has $n ai permissions, expected 10" >&2; exit 1; }
+      - name: Tools app exposes the terminal and log export commands
+        run: |
+          d="$RUNNER_TEMP/generated/tools/src-tauri"
+          for f in src/lib.rs build.rs; do
+            n="$(grep -oE 'terminal_[a-z_]+' "$d/$f" | sort -u | wc -l | tr -d ' ')"
+            [ "$n" -eq 5 ] || { echo "error: $f has $n terminal commands, expected 5" >&2; exit 1; }
+            grep -q 'logs_save' "$d/$f" || { echo "error: $f lacks logs_save" >&2; exit 1; }
+          done
+          n="$(grep -oE 'allow-terminal-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
+          [ "$n" -eq 5 ] || { echo "error: capability has $n terminal permissions, expected 5" >&2; exit 1; }
+          grep -q 'allow-logs-save' "$d/capabilities/main.json" || { echo "error: capability lacks logs-save" >&2; exit 1; }
+          if grep -nE 'provision_|allow-provision-' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
+            echo "error: tools app exposes provisioning" >&2
+            exit 1
+          fi
       - name: Build generated apps
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/generated-target
         run: |
-          for app in readonly provision assistant; do
+          for app in readonly provision assistant tools; do
             echo "::group::$app"
             cd "$RUNNER_TEMP/generated/$app"
             (cd src-tauri && cargo check)
