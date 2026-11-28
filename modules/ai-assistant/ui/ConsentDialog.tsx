@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { AiProvider } from "@ossiframe/client";
-import { Button, Dialog } from "@ossiframe/ui";
+import { Button, Checkbox, Dialog } from "@ossiframe/ui";
 import { PROVIDER_NAME } from "./SettingsForm";
 
 /** Consent for one server and provider. Nothing is sent before Accept. */
@@ -33,28 +33,20 @@ export function ConsentDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-3 text-sm">
-        <div>
-          <p className="font-medium">Data sent to {name}</p>
-          <ul className="mt-1 list-disc pl-5 text-slate-700 dark:text-slate-300">
+      <div className="flex flex-col gap-3 text-body">
+        <div className="flex flex-col gap-1">
+          <p className="font-semibold text-fg">Data sent to {name}</p>
+          <ul className="list-disc pl-5 text-fg-muted">
             <li>The context you choose to analyze: {contextLabel}.</li>
             <li>Results of read-only checks that the AI asks Ossiframe to run on this server.</li>
           </ul>
         </div>
-        <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-1" checked={redact} onChange={(e) => setRedact(e.target.checked)} />
-          <span>Hide server address and hostname</span>
-        </label>
-        <label className="flex items-start gap-2">
-          <input type="checkbox" className="mt-1" checked={allowLogs} onChange={(e) => setAllowLogs(e.target.checked)} />
-          <span>
-            Also allow service and NGINX logs
-            <span className="block text-xs text-amber-800 dark:text-amber-300">
-              Logs may contain sensitive data such as addresses, user names or request details.
-            </span>
-          </span>
-        </label>
-        <p className="text-xs text-slate-500">
+        <Checkbox checked={redact} onChange={(e) => setRedact(e.target.checked)} label="Hide server address and hostname" />
+        <div className="flex flex-col gap-1.5">
+          <Checkbox checked={allowLogs} onChange={(e) => setAllowLogs(e.target.checked)} label="Also allow service and NGINX logs" />
+          <p className="pl-[22px] text-label text-warn">Logs may contain sensitive data such as addresses, user names or request details.</p>
+        </div>
+        <p className="text-label text-fg-muted">
           {name}&apos;s data policy applies to what is sent. Ossiframe has no AI service of its own: data goes from this
           computer straight to {name} with your API key. Secrets such as passwords, keys and .env values are not included.
           You can withdraw consent in AI settings.

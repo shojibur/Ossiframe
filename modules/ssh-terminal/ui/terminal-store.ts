@@ -5,7 +5,7 @@
 // It is never logged, stored or passed anywhere else. No xterm clipboard or link addon is loaded, so
 // the remote side cannot read or write the clipboard (no OSC 52).
 import { useSyncExternalStore } from "react";
-import { Terminal } from "@xterm/xterm";
+import { Terminal, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { terminalApi, TERMINAL_LIMITS, type TerminalCloseReason, type TerminalMessage } from "@ossiframe/client";
 
@@ -50,6 +50,51 @@ export interface Runtime {
   disposed: boolean;
 }
 
+/** xterm colours from the design tokens, read at runtime so light and dark both work. */
+export function terminalTheme(): ITheme {
+  const css = getComputedStyle(document.documentElement);
+  const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+  const fg = v("--fg", "#18181b");
+  const bg = v("--surface", "#ffffff");
+  const danger = v("--danger", "#c62828");
+  const ok = v("--ok", "#1a7f37");
+  const warn = v("--warn", "#9a6700");
+  const info = v("--info", "#0b63ce");
+  const accent = v("--accent", "#4f5bd5");
+  return {
+    background: bg,
+    foreground: fg,
+    cursor: fg,
+    cursorAccent: bg,
+    selectionBackground: v("--border-strong", "#d4d4d9"),
+    black: v("--fg-faint", "#6c6c76"),
+    red: danger,
+    green: ok,
+    yellow: warn,
+    blue: info,
+    magenta: accent,
+    cyan: info,
+    white: v("--fg-muted", "#5c5c66"),
+    brightBlack: v("--fg-faint", "#6c6c76"),
+    brightRed: danger,
+    brightGreen: ok,
+    brightYellow: warn,
+    brightBlue: info,
+    brightMagenta: accent,
+    brightCyan: info,
+    brightWhite: fg,
+  };
+}
+let themeObserver: MutationObserver | null = null;
+/** One observer for all terminals: re-applies the theme when `data-theme` on <html> changes. */
+function watchTheme(): void {
+  if (themeObserver || typeof MutationObserver === "undefined") return;
+  themeObserver = new MutationObserver(() => {
+    const theme = terminalTheme();
+    for (const rt of runtimes.values()) if (!rt.disposed) rt.term.options.theme = theme;
+  });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+}
 const EMPTY: TerminalTab[] = [];
 const tabs = new Map<string, TerminalTab[]>();
 const runtimes = new Map<string, Runtime>();
@@ -148,8 +193,9 @@ export function addTab(serverId: string): string | null {
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
     fontSize: 13,
     allowProposedApi: false,
-    theme: { background: "#0b1120" },
+    theme: terminalTheme(),
   });
+  watchTheme();
   const fit = new FitAddon();
   term.loadAddon(fit);
   const rt: Runtime = {

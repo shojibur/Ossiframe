@@ -2,11 +2,28 @@
 // and Security (a category preset). All strings from the server or the audit are rendered as
 // text; nothing here uses HTML injection.
 import { useMemo, useState } from "react";
-import { AssistButton, Input, KeyValue, Notice, SeverityBadge, StatusBadge, cn, localTime, type Tone } from "@ossiframe/ui";
+import {
+  AssistButton,
+  Badge,
+  Code,
+  DataTable,
+  DisconnectedState,
+  EmptyState,
+  Input,
+  KeyValue,
+  Mono,
+  Notice,
+  PageLink,
+  Select,
+  SeverityBadge,
+  Status,
+  Toolbar,
+  localTime,
+  type Tone,
+} from "@ossiframe/ui";
 import type { Category, CheckResult, Outcome, Severity } from "./audit-types";
 import {
   auditStepsOf,
-  coverageLabel,
   incompleteLabel,
   type ScanEntry,
   useScanEntry,
@@ -19,6 +36,8 @@ interface Row {
   check: CheckResult;
 }
 
+const OVERVIEW_PAGE = "linux-inventory";
+const CATEGORIES: Category[] = ["resources", "services", "network", "security", "updates"];
 const SEVERITIES: Severity[] = ["critical", "high", "medium", "low", "info"];
 const SEVERITY_RANK: Record<Severity, number> = { critical: 0, high: 1, medium: 2, low: 3, info: 4 };
 const OUTCOMES: { id: Outcome; label: string }[] = [
@@ -74,31 +93,30 @@ function matches(row: Row, q: string): boolean {
 
 /** Findings and checks that could not be assessed. */
 const EXPLAINABLE = new Set<Outcome>(["finding", "unavailable", "incomplete", "error"]);
-const selectClass =
-  "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
 function Count({ label, value }: { label: string; value: number }) {
   return (
-    <span className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
-      {label} <span className="font-semibold tabular-nums">{value}</span>
+    <span className="inline-flex items-center gap-1.5 text-label text-fg-muted">
+      {label} <span className="font-semibold text-fg tabular-nums">{value}</span>
     </span>
   );
+}
+
+function Heading({ children }: { children: string }) {
+  return <h4 className="text-label font-semibold text-fg-muted">{children}</h4>;
 }
 
 function Detail({ row, stale, serverId }: { row: Row; stale: boolean; serverId: string }) {
   const c = row.check;
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
+    <div className="flex flex-col gap-3 rounded-md border border-border p-3" aria-label="Finding details" role="region">
       <div className="flex flex-wrap items-center gap-2">
-        <h3 className="text-sm font-semibold">{c.title}</h3>
+        <h3 className="text-section font-semibold text-fg">{c.title}</h3>
         {c.severity && <SeverityBadge severity={c.severity} />}
-        <StatusBadge tone={OUTCOME_TONE[c.outcome]}>{OUTCOME_LABEL[c.outcome]}</StatusBadge>
+        <Status tone={OUTCOME_TONE[c.outcome]}>{OUTCOME_LABEL[c.outcome]}</Status>
         {c.inferred && (
-          <span
-            className="rounded border border-violet-400 bg-violet-50 px-1.5 py-0.5 text-xs font-medium text-violet-900 dark:bg-violet-950 dark:text-violet-200"
-            title="This conclusion goes beyond what was directly observed."
-          >
-            Inferred
+          <span title="This conclusion goes beyond what was directly observed.">
+            <Badge tone="info">Inferred</Badge>
           </span>
         )}
         {EXPLAINABLE.has(c.outcome) && (
@@ -109,37 +127,35 @@ function Detail({ row, stale, serverId }: { row: Row; stale: boolean; serverId: 
       </div>
       <KeyValue
         rows={[
-          ["Rule", c.ruleId],
+          ["Rule", <Mono key="r">{c.ruleId}</Mono>],
           ["Category", c.category],
-          ["Resource", c.resource ?? "none"],
+          ["Resource", c.resource ? <Mono key="s">{c.resource}</Mono> : "none"],
           ["Observed", `${localTime(c.observedAt)}${stale ? " (server not connected now)" : ""}`],
         ]}
       />
-      <section>
-        <h4 className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Explanation</h4>
-        <p className="mt-1 text-sm break-words whitespace-pre-wrap">{c.explanation}</p>
+      <section className="flex flex-col gap-1">
+        <Heading>Explanation</Heading>
+        <p className="text-body break-words whitespace-pre-wrap text-fg">{c.explanation}</p>
       </section>
       {c.recommendation && (
-        <section>
-          <h4 className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Recommendation</h4>
-          <p className="mt-1 text-sm break-words whitespace-pre-wrap">{c.recommendation}</p>
-          <p className="mt-1 text-xs text-slate-500">Advice only. Doctor does not change the server.</p>
+        <section className="flex flex-col gap-1">
+          <Heading>Recommendation</Heading>
+          <p className="text-body break-words whitespace-pre-wrap text-fg">{c.recommendation}</p>
+          <p className="text-label text-fg-muted">Advice only. Doctor does not change the server.</p>
         </section>
       )}
-      <section>
-        <h4 className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Evidence</h4>
+      <section className="flex flex-col gap-1">
+        <Heading>Evidence</Heading>
         {c.evidence.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-500">No evidence lines.</p>
+          <p className="text-body text-fg-muted">No evidence lines.</p>
         ) : (
-          <pre className="mt-1 max-h-48 overflow-auto rounded border border-slate-200 bg-slate-50 p-2 font-mono text-xs break-all whitespace-pre-wrap dark:border-slate-800 dark:bg-slate-900">
-            {c.evidence.join("\n")}
-          </pre>
+          <Code maxHeight={192}>{c.evidence.join("\n")}</Code>
         )}
       </section>
       {c.limitations.length > 0 && (
-        <section>
-          <h4 className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">Limitations</h4>
-          <ul className="mt-1 list-disc pl-5 text-sm break-words">
+        <section className="flex flex-col gap-1">
+          <Heading>Limitations</Heading>
+          <ul className="list-disc pl-5 text-body break-words text-fg">
             {c.limitations.map((l, i) => (
               <li key={i}>{l}</li>
             ))}
@@ -165,6 +181,7 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
   const entry = useScanEntry(serverId, endpoint ?? "");
   const [severity, setSeverity] = useState<"all" | Severity>("all");
   const [outcome, setOutcome] = useState<"all" | Outcome>("all");
+  const [category, setCategory] = useState<"all" | Category>("all");
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -176,9 +193,10 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
         (r) =>
           (outcome === "all" || r.check.outcome === outcome) &&
           (severity === "all" || (r.check.outcome === "finding" && r.check.severity === severity)) &&
+          (category === "all" || r.check.category === category) &&
           matches(r, q),
       ),
-    [all, outcome, severity, q],
+    [all, outcome, severity, category, q],
   );
   const counts = useMemo(() => {
     const o: Record<Outcome, number> = { passed: 0, finding: 0, unavailable: 0, incomplete: 0, notApplicable: 0, error: 0 };
@@ -192,23 +210,31 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
 
   const detail = visible.find((r) => r.key === selected) ?? null;
   const incomplete = incompleteLabel(entry);
-  const coverage = coverageLabel(entry);
   const errorSteps = Object.entries(entry.stepErrors);
   const hasScan = entry.scanId > 0;
-  const filtered = outcome !== "all" || severity !== "all" || q !== "";
+  const filtered = outcome !== "all" || severity !== "all" || category !== "all" || q !== "";
+  const categoryOptions = categories ?? CATEGORIES;
+  const overviewLink = (
+    <PageLink to={OVERVIEW_PAGE} fallback="the Overview page">
+      Overview
+    </PageLink>
+  );
 
   if (!hasScan) {
-    return (
-      <p className="text-sm text-slate-500">
-        {connected
-          ? `No assessment has run for this server yet. Start a scan from the Overview page to see ${noun} results.`
-          : "No assessment results for this server. Connect and run a scan from the Overview page."}
-      </p>
+    return connected ? (
+      <EmptyState
+        title="No assessment has run for this server yet"
+        description={<>Start a scan from the {overviewLink} page to see {noun} results.</>}
+      />
+    ) : (
+      <DisconnectedState
+        message={<>No assessment results for this server. Connect and run a scan from the {overviewLink} page.</>}
+      />
     );
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {entry.stale && (
         <Notice tone="warn">
           These results may be out of date. The server is not connected now
@@ -223,13 +249,11 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
         </Notice>
       ))}
       {entry.state === "running" && (
-        <p className="text-sm text-slate-500">
+        <Status tone="busy">
           Scan running{entry.current ? `: ${entry.current}` : ""}. Results appear as steps finish.
-        </p>
+        </Status>
       )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        {coverage && <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{coverage}</span>}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         {SEVERITIES.map((s) => (
           <Count key={s} label={cap(s)} value={counts.s[s]} />
         ))}
@@ -237,8 +261,7 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
         <Count label="Not assessed" value={counts.o.unavailable + counts.o.incomplete + counts.o.error} />
         <Count label="Not applicable" value={counts.o.notApplicable} />
       </div>
-
-      <div className="flex flex-wrap items-center gap-2">
+      <Toolbar aria-label="Filters">
         <div className="w-64">
           <Input
             type="search"
@@ -248,89 +271,105 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
             onChange={(e) => setQuery(e.target.value)}
           />
         </div>
-        <select
-          aria-label="Filter by severity"
-          className={selectClass}
-          value={severity}
-          onChange={(e) => setSeverity(e.target.value as "all" | Severity)}
-        >
-          <option value="all">All severities</option>
-          {SEVERITIES.map((s) => (
-            <option key={s} value={s}>
-              {cap(s)}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Filter by outcome"
-          className={selectClass}
-          value={outcome}
-          onChange={(e) => setOutcome(e.target.value as "all" | Outcome)}
-        >
-          <option value="all">All outcomes</option>
-          {OUTCOMES.map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.label}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs text-slate-500">
+        <div className="w-40">
+          <Select aria-label="Filter by outcome" value={outcome} onChange={(e) => setOutcome(e.target.value as "all" | Outcome)}>
+            <option value="all">All outcomes</option>
+            {OUTCOMES.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.label}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="w-36">
+          <Select aria-label="Filter by severity" value={severity} onChange={(e) => setSeverity(e.target.value as "all" | Severity)}>
+            <option value="all">All severities</option>
+            {SEVERITIES.map((s) => (
+              <option key={s} value={s}>
+                {cap(s)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <div className="w-36">
+          <Select aria-label="Filter by category" value={category} onChange={(e) => setCategory(e.target.value as "all" | Category)}>
+            <option value="all">All categories</option>
+            {categoryOptions.map((c) => (
+              <option key={c} value={c}>
+                {cap(c)}
+              </option>
+            ))}
+          </Select>
+        </div>
+        <span className="text-label text-fg-muted tabular-nums">
           {visible.length} of {all.length}
         </span>
-        {entry.state !== "running" && (
-          <AssistButton
-            serverId={serverId}
-            context={{ kind: "auditReport", steps: auditStepsOf(entry) }}
-            label="Assessment results"
-          >
-            Analyze with AI
-          </AssistButton>
-        )}
-      </div>
-
+        <div className="ml-auto">
+          {entry.state !== "running" && (
+            <AssistButton
+              serverId={serverId}
+              context={{ kind: "auditReport", steps: auditStepsOf(entry) }}
+              label="Assessment results"
+            >
+              Analyze with AI
+            </AssistButton>
+          )}
+        </div>
+      </Toolbar>
       {all.length === 0 ? (
-        <p className="text-sm text-slate-500">
-          {entry.state === "running"
-            ? `No ${noun} results yet.`
-            : `This scan produced no ${noun} results. That does not mean the server is free of issues.`}
-        </p>
-      ) : visible.length === 0 ? (
-        <p className="text-sm text-slate-500">{filtered ? "No checks match the current filters." : "Nothing to show."}</p>
+        <EmptyState
+          title={entry.state === "running" ? `No ${noun} results yet` : `This scan produced no ${noun} results`}
+          description={
+            entry.state === "running" ? undefined : "That does not mean the server is free of issues."
+          }
+        />
       ) : (
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-          <ul className="flex flex-col divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-slate-800 dark:border-slate-800">
-            {visible.map((r) => (
-              <li key={r.key}>
-                <button
-                  type="button"
-                  aria-pressed={r.key === selected}
-                  onClick={() => setSelected(r.key === selected ? null : r.key)}
-                  className={cn(
-                    "flex w-full flex-col gap-1 px-3 py-2 text-left text-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-sky-600 dark:hover:bg-slate-900",
-                    r.key === selected && "bg-slate-100 dark:bg-slate-900",
-                  )}
-                >
-                  <span className="flex flex-wrap items-center gap-2">
-                    {r.check.severity && <SeverityBadge severity={r.check.severity} />}
-                    <StatusBadge tone={OUTCOME_TONE[r.check.outcome]}>{OUTCOME_LABEL[r.check.outcome]}</StatusBadge>
-                    {r.check.inferred && <span className="text-xs text-violet-700 dark:text-violet-300">Inferred</span>}
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+          <DataTable
+            label="Checks"
+            rows={visible}
+            rowKey={(r) => r.key}
+            empty={filtered ? "No checks match the current filters." : "Nothing to show."}
+            onRowClick={(r) => setSelected(r.key === selected ? null : r.key)}
+            selectedKey={selected}
+            columns={[
+              {
+                key: "sev",
+                header: "Severity",
+                className: "w-28",
+                // Only findings have a severity; the Outcome column covers the other rows.
+                cell: (r) => (r.check.severity ? <SeverityBadge severity={r.check.severity} /> : null),
+              },
+              {
+                key: "outcome",
+                header: "Outcome",
+                className: "w-32",
+                cell: (r) => <Status tone={OUTCOME_TONE[r.check.outcome]}>{OUTCOME_LABEL[r.check.outcome]}</Status>,
+              },
+              {
+                key: "title",
+                header: "Finding",
+                className: "py-1 break-words",
+                cell: (r) => (
+                  <span className={r.key === selected ? "font-semibold" : undefined}>
+                    {r.check.title}
+                    {r.check.inferred && <span className="ml-2 text-label text-fg-muted">Inferred</span>}
                   </span>
-                  <span className="font-medium break-words">{r.check.title}</span>
-                  <span className="text-xs break-all text-slate-500">
-                    {r.check.category}
-                    {r.check.resource ? ` · ${r.check.resource}` : ""}
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          <div>
-            {detail ? (
-              <Detail row={detail} stale={entry.stale} serverId={serverId} />
-            ) : (
-              <p className="text-sm text-slate-500">Select a check to see its evidence and explanation.</p>
-            )}
-          </div>
+                ),
+              },
+              {
+                key: "res",
+                header: "Resource",
+                cell: (r) => (r.check.resource ? <Mono className="break-words">{r.check.resource}</Mono> : <span className="text-fg-faint">n/a</span>),
+              },
+              { key: "cat", header: "Category", className: "w-24 capitalize text-fg-muted", cell: (r) => r.check.category },
+            ]}
+          />
+          {detail ? (
+            <Detail row={detail} stale={entry.stale} serverId={serverId} />
+          ) : (
+            <p className="text-body text-fg-muted">Select a check to see its evidence and explanation.</p>
+          )}
         </div>
       )}
     </div>

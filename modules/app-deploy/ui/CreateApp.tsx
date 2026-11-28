@@ -10,20 +10,24 @@ import {
 } from "@ossiframe/client";
 import {
   Button,
+  Checkbox,
   Dialog,
+  ErrorState,
   Field,
   Input,
+  LoadingState,
   Mono,
   Notice,
+  Section,
+  Select,
   errorMessage,
+  icons,
 } from "@ossiframe/ui";
 import { ApprovePlanDialog, type PlanSummary } from "./ApprovePlanDialog";
 import { TYPE_LABEL } from "./parts";
 import { setView } from "./store";
 
 const SLUG_MAX = 27;
-const SELECT =
-  "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
 /** `My Shop!` becomes `my-shop`. Only a suggestion; the user can edit it. */
 function suggestSlug(name: string): string {
@@ -237,223 +241,147 @@ export function CreateApp({
     if (ready && !busy) void submit(null);
   }
 
-  if (typesError) return <Notice tone="error">{typesError}</Notice>;
-  if (!types) return <p className="text-sm text-slate-500">Loading…</p>;
-
+  if (typesError) return <ErrorState title="Could not load application types" message={typesError} />;
+  if (!types) return <LoadingState label="Loading…" rows={5} />;
   return (
     <form onSubmit={onSubmit} className="flex max-w-2xl flex-col gap-5">
-      <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold">New application</h2>
-        <Button
-          variant="ghost"
-          onClick={() => setView(serverId, { kind: "list" })}
-        >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-title font-semibold text-fg">New application</h2>
+        <Button variant="ghost" onClick={() => setView(serverId, { kind: "list" })}>
+          <icons.ArrowLeft aria-hidden size={14} />
           Back to applications
         </Button>
       </div>
-      {!connected && (
-        <Notice tone="warn">
-          Connect to the server to create an application.
-        </Notice>
-      )}
+      {!connected && <Notice tone="warn">Connect to the server to create an application.</Notice>}
       {general && <Notice tone="error">{general}</Notice>}
-
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-          What are you deploying?
-        </legend>
-        {types.map((t) => (
-          <label
-            key={t.id}
-            className="flex cursor-pointer items-start gap-3 rounded-md border border-slate-200 p-3 has-[:checked]:border-sky-600 dark:border-slate-800"
+      <Section title="What are you deploying?">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="sr-only">What are you deploying?</legend>
+          {types.map((t) => (
+            <label
+              key={t.id}
+              className="flex cursor-pointer items-start gap-3 rounded-md border border-border p-3 hover:bg-hover has-checked:border-accent has-focus-visible:outline-2 has-focus-visible:outline-focus"
+            >
+              <input
+                type="radio"
+                name="app-type"
+                className="mt-1 accent-accent"
+                checked={t.id === typeId}
+                onChange={() => pickType(t.id)}
+              />
+              <span className="flex flex-col">
+                <span className="text-body font-medium text-fg">{TYPE_LABEL[t.id] ?? t.title}</span>
+                <span className="text-label text-fg-muted">{t.description}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </Section>
+      <Section title="Site">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Name" hint="A friendly name, for example My Shop.">
+            {(p) => <Input {...p} value={name} onChange={(e) => onName(e.target.value)} autoFocus />}
+          </Field>
+          <Field
+            label="Short name (slug)"
+            error={errors.slug ?? slugHint}
+            hint="Used for the Linux user, folders and site name. Cannot be changed later."
           >
-            <input
-              type="radio"
-              name="app-type"
-              className="mt-1"
-              checked={t.id === typeId}
-              onChange={() => pickType(t.id)}
-            />
-            <span className="flex flex-col">
-              <span className="text-sm font-medium">
-                {TYPE_LABEL[t.id] ?? t.title}
-              </span>
-              <span className="text-xs text-slate-600 dark:text-slate-400">
-                {t.description}
-              </span>
-            </span>
-          </label>
-        ))}
-      </fieldset>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Name" hint="A friendly name, for example My Shop.">
-          {(p) => (
-            <Input
-              {...p}
-              value={name}
-              onChange={(e) => onName(e.target.value)}
-              autoFocus
-            />
-          )}
-        </Field>
+            {(p) => (
+              <Input
+                {...p}
+                className="font-mono"
+                value={slug}
+                onChange={(e) => {
+                  setSlug(e.target.value);
+                  setSlugEdited(true);
+                }}
+              />
+            )}
+          </Field>
+        </div>
         <Field
-          label="Short name (slug)"
-          error={errors.slug ?? slugHint}
-          hint="Used for the Linux user, folders and site name. Cannot be changed later."
+          label="Domain"
+          error={errors.domain}
+          hint={
+            suggestedTest
+              ? "The host name the site answers to, for example shop.example.com. No domain yet? A test address uses the free sslip.io DNS service, which maps the name to this server's IP. Anyone who knows it can open the site, over HTTP only. Use it for testing, not production."
+              : "The host name the site answers to, for example shop.example.com."
+          }
         >
           {(p) => (
-            <Input
-              {...p}
-              className="font-mono"
-              value={slug}
-              onChange={(e) => {
-                setSlug(e.target.value);
-                setSlugEdited(true);
-              }}
-            />
+            <div className="flex gap-2">
+              <Input {...p} value={domain} onChange={(e) => setDomain(e.target.value)} placeholder="shop.example.com" />
+              {suggestedTest && (
+                <Button type="button" variant="secondary" onClick={() => setDomain(suggestedTest)}>
+                  Use a test address
+                </Button>
+              )}
+            </div>
           )}
         </Field>
-      </div>
-
-      <Field
-        label="Domain"
-        error={errors.domain}
-        hint={
-          suggestedTest
-            ? "The host name the site answers to, for example shop.example.com. No domain yet? A test address uses the free sslip.io DNS service, which maps the name to this server's IP. Anyone who knows it can open the site, over HTTP only. Use it for testing, not production."
-            : "The host name the site answers to, for example shop.example.com."
-        }
-      >
-        {(p) => (
-          <div className="flex gap-2">
-            <Input
-              {...p}
-              value={domain}
-              onChange={(e) => setDomain(e.target.value)}
-              placeholder="shop.example.com"
-            />
-            {suggestedTest && (
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => setDomain(suggestedTest)}
-              >
-                Use a test address
-              </Button>
-            )}
+      </Section>
+      <Section title="Source">
+        <Field
+          label="Repository URL"
+          error={errors.repo}
+          hint="A public https:// URL works right away. A private repository uses an SSH URL such as git@github.com:owner/repo.git and a deploy key you add afterwards."
+        >
+          {(p) => (
+            <Input {...p} value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)} placeholder="https://github.com/owner/repo.git" />
+          )}
+        </Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Branch" error={errors.branch}>
+            {(p) => <Input {...p} value={branch} onChange={(e) => setBranch(e.target.value)} />}
+          </Field>
+          {info && !info.entryFileFixed && (
+            <Field label="Entry file" error={errors.entry} hint="The file the web server starts from.">
+              {(p) =>
+                info.id === "php" ? (
+                  <Select {...p} value={entryValue} onChange={(e) => setEntry(e.target.value)}>
+                    <option value="public/index.php">public/index.php</option>
+                    <option value="index.php">index.php</option>
+                  </Select>
+                ) : (
+                  <Input {...p} className="font-mono" value={entryValue} onChange={(e) => setEntry(e.target.value)} />
+                )
+              }
+            </Field>
+          )}
+        </div>
+      </Section>
+      <Section title="Options">
+        {info?.database === "default" && (
+          <p className="text-body text-fg-muted">
+            <span className="font-medium text-fg">Database included.</span> A MySQL database and user are created for this
+            application. The password is generated on the server and kept only in its .env file.
+          </p>
+        )}
+        {info?.database === "optIn" && (
+          <div className="flex flex-col gap-0.5">
+            <Checkbox label="Use a MySQL database" checked={withDb} onChange={(e) => setWithDb(e.target.checked)} />
+            <p className="pl-5.5 text-label text-fg-muted">
+              Creates a database and user for this app. The password is kept only on the server.
+            </p>
           </div>
         )}
-      </Field>
-
-      <Field
-        label="Repository URL"
-        error={errors.repo}
-        hint="A public https:// URL works right away. A private repository uses an SSH URL such as git@github.com:owner/repo.git and a deploy key you add afterwards."
-      >
-        {(p) => (
-          <Input
-            {...p}
-            value={repoUrl}
-            onChange={(e) => setRepoUrl(e.target.value)}
-            placeholder="https://github.com/owner/repo.git"
-          />
-        )}
-      </Field>
-
-      <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Branch" error={errors.branch}>
-          {(p) => (
-            <Input
-              {...p}
-              value={branch}
-              onChange={(e) => setBranch(e.target.value)}
-            />
-          )}
-        </Field>
-        {info && !info.entryFileFixed && (
-          <Field
-            label="Entry file"
-            error={errors.entry}
-            hint="The file the web server starts from."
-          >
-            {(p) =>
-              info.id === "php" ? (
-                <select
-                  {...p}
-                  className={SELECT}
-                  value={entryValue}
-                  onChange={(e) => setEntry(e.target.value)}
-                >
-                  <option value="public/index.php">public/index.php</option>
-                  <option value="index.php">index.php</option>
-                </select>
-              ) : (
-                <Input
-                  {...p}
-                  className="font-mono"
-                  value={entryValue}
-                  onChange={(e) => setEntry(e.target.value)}
-                />
-              )
-            }
-          </Field>
-        )}
-      </div>
-
-      {info?.database === "default" && (
-        <p className="text-sm text-slate-600 dark:text-slate-400">
-          <span className="font-medium text-slate-900 dark:text-slate-100">
-            Database included.
-          </span>{" "}
-          A MySQL database and user are created for this application. The
-          password is generated on the server and kept only in its .env file.
-        </p>
-      )}
-      {info?.database === "optIn" && (
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
-            checked={withDb}
-            onChange={(e) => setWithDb(e.target.checked)}
-          />
-          <span>
-            Use a MySQL database
-            <span className="block text-xs text-slate-600 dark:text-slate-400">
-              Creates a database and user for this app. The password is kept
-              only on the server.
-            </span>
-          </span>
-        </label>
-      )}
-
-      <label className="flex items-start gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="mt-1"
-          checked={disableDefault}
-          onChange={(e) => setDisableDefault(e.target.checked)}
-        />
-        <span>
-          Disable the NGINX default site
-          <span className="block text-xs text-slate-600 dark:text-slate-400">
-            Off by default. Turn it on if this is the only site on the server
-            and requests for unknown domains should not reach the NGINX welcome
-            page. The default site file is kept, only its link is removed.
-          </span>
-        </span>
-      </label>
-
-      <div className="flex items-center gap-3">
+        <div className="flex flex-col gap-0.5">
+          <Checkbox label="Disable the NGINX default site" checked={disableDefault} onChange={(e) => setDisableDefault(e.target.checked)} />
+          <p className="pl-5.5 text-label text-fg-muted">
+            Off by default. Turn it on if this is the only site on the server and requests for unknown domains should not reach the
+            NGINX welcome page. The default site file is kept, only its link is removed.
+          </p>
+        </div>
+      </Section>
+      <div className="flex flex-wrap items-center gap-3">
         <Button type="submit" disabled={!ready || busy || !connected}>
           {busy ? "Preparing plan…" : "Review plan"}
         </Button>
-        <span className="text-xs text-slate-500">
-          Nothing is changed on the server until you approve the plan.
+        <span className="text-label text-fg-muted">
+          {connected ? "Nothing is changed on the server until you approve the plan." : "Connect to the server to review the plan. Nothing is changed until you approve it."}
         </span>
       </div>
-
       {fingerprints && (
         <GitHostDialog
           fingerprints={fingerprints}
@@ -474,7 +402,6 @@ export function CreateApp({
     </form>
   );
 }
-
 /** Like the server host key dialog, for the Git host's SSH key. */
 function GitHostDialog({
   fingerprints,
@@ -504,25 +431,25 @@ function GitHostDialog({
         </>
       }
     >
-      <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-col gap-3 text-body">
         {fingerprints.map((f) => (
           <div
             key={`${f.host}:${f.port}:${f.keyType}`}
             className="flex flex-col gap-1"
           >
-            <div className="text-xs text-slate-500">
+            <div className="text-label text-fg-muted">
               Host{" "}
               <Mono>
                 {f.host}:{f.port}
               </Mono>
               , key type <Mono>{f.keyType}</Mono>
             </div>
-            <Mono className="block rounded bg-slate-100 p-2 dark:bg-slate-800">
+            <Mono className="block rounded-md border border-border bg-sidebar p-2">
               {f.sha256}
             </Mono>
           </div>
         ))}
-        <p className="text-slate-600 dark:text-slate-400">
+        <p className="text-fg-muted">
           Verify this with your Git provider. Compare the fingerprint with the
           one the provider publishes for its SSH keys. Trusting it lets this
           application's server connect only to a host presenting this key.

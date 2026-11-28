@@ -1,11 +1,9 @@
 import { useState } from "react";
 import { aiApi, toIpcError, type AiProvider, type AiSettings } from "@ossiframe/client";
-import { Button, Field, Input, Notice, errorMessage } from "@ossiframe/ui";
+import { Button, Field, Input, Notice, Select, Status, errorMessage } from "@ossiframe/ui";
 
 export const PROVIDER_NAME: Record<AiProvider, string> = { anthropic: "Anthropic", openai: "OpenAI" };
 
-const selectClass =
-  "h-9 w-full rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
 /**
  * Provider, model and API key. The key field is write-only: it is sent to the OS
@@ -81,10 +79,10 @@ export function SettingsForm({
       {error && <Notice tone="error">{error}</Notice>}
       <Field label="AI provider">
         {(p) => (
-          <select {...p} className={selectClass} value={provider} onChange={(e) => pick(e.target.value as AiProvider)}>
+          <Select {...p} value={provider} onChange={(e) => pick(e.target.value as AiProvider)}>
             <option value="anthropic">{PROVIDER_NAME.anthropic}</option>
             <option value="openai">{PROVIDER_NAME.openai}</option>
-          </select>
+          </Select>
         )}
       </Field>
       <Field label="Model id" hint="Prefilled with the current or default model.">
@@ -111,7 +109,7 @@ export function SettingsForm({
         )}
       </Field>
       <div className="flex flex-wrap items-center gap-2">
-        {hasKey && <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Key saved</span>}
+        {hasKey && <Status tone="ok">Key saved</Status>}
         <Button type="submit" disabled={busy || model.trim() === ""}>
           Save
         </Button>
@@ -125,11 +123,11 @@ export function SettingsForm({
             Close
           </Button>
         )}
-        {saved && <span className="text-xs text-slate-500">Saved.</span>}
+        {saved && <span className="text-label text-fg-muted">Saved.</span>}
       </div>
       {consentAccepted && (
-        <div className="flex flex-col gap-1 border-t border-slate-200 pt-3 dark:border-slate-800">
-          <p className="text-xs text-slate-500">You agreed to share data with this provider for this server.</p>
+        <div className="flex flex-col gap-1 border-t border-border pt-3">
+          <p className="text-label text-fg-muted">You agreed to share data with this provider for this server.</p>
           <div>
             <Button variant="secondary" size="sm" onClick={onWithdraw}>
               Withdraw consent

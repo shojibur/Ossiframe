@@ -3,14 +3,25 @@
 // rendered as text.
 import { useMemo, useState, type ReactNode } from "react";
 import type { ListeningSocket, Package, Service } from "@ossiframe/client";
-import { Input, Notice, localTime } from "@ossiframe/ui";
+import {
+  DataTable,
+  DisconnectedState,
+  EmptyState,
+  Input,
+  LoadingState,
+  Mono,
+  Notice,
+  PageLink,
+  Select,
+  Toolbar,
+  localTime,
+  type Column,
+} from "@ossiframe/ui";
 import type { NetworkEvidence, ServicesEvidence, SoftwareEvidence, StepResult } from "./audit-types";
 import { useScanEntry, useServerEndpoint, type ScanEntry } from "./scan-store";
 
-const selectClass =
-  "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
-const TH = "px-3 py-1.5 font-medium";
-const TD = "px-3 py-1.5 align-top break-words";
+const OVERVIEW_PAGE = "linux-inventory";
+const None = <span className="text-fg-faint">none</span>;
 
 interface Source<E> {
   entry: ScanEntry;
@@ -31,17 +42,25 @@ function emptyState(
   step: string,
   noun: string,
 ): ReactNode | null {
+  const overview = (
+    <PageLink to={OVERVIEW_PAGE} fallback="the Overview page">
+      Overview
+    </PageLink>
+  );
   if (entry.scanId === 0) {
-    return (
-      <p className="text-sm text-slate-500">
-        {connected
-          ? `No assessment has run for this server yet. Run an assessment from the Overview page to see ${noun}.`
-          : `No assessment results for this server. Connect and run an assessment from the Overview page to see ${noun}.`}
-      </p>
+    return connected ? (
+      <EmptyState
+        title="No assessment has run for this server yet"
+        description={<>Run an assessment from the {overview} page to see {noun}.</>}
+      />
+    ) : (
+      <DisconnectedState
+        message={<>No assessment results for this server. Connect and run an assessment from the {overview} page to see {noun}.</>}
+      />
     );
   }
   if (!result) {
-    if (entry.state === "running") return <p className="text-sm text-slate-500">Waiting for the {step} step to finish…</p>;
+    if (entry.state === "running") return <LoadingState label={`Waiting for the ${step} step to finish…`} rows={3} />;
     const err = entry.stepErrors[step];
     return (
       <Notice tone={err ? "error" : "warn"}>
@@ -81,7 +100,7 @@ function Banners({
       )}
       {truncated && <Notice tone="warn">The list is truncated: some entries are not shown, so absence from this list proves nothing.</Notice>}
       {limitations.length > 0 && (
-        <ul className="list-disc pl-5 text-xs text-slate-500">
+        <ul className="list-disc pl-5 text-label text-fg-muted">
           {limitations.map((l, i) => (
             <li key={i}>{l}</li>
           ))}
@@ -93,28 +112,31 @@ function Banners({
 
 function Chip({ label, value }: { label: string; value: number }) {
   return (
-    <span className="rounded border border-slate-200 px-2 py-0.5 text-xs text-slate-700 dark:border-slate-800 dark:text-slate-300">
-      {label} <span className="font-semibold tabular-nums">{value}</span>
+    <span className="inline-flex items-center gap-1.5 text-label text-fg-muted">
+      {label} <span className="font-semibold text-fg tabular-nums">{value}</span>
     </span>
   );
 }
 
-function Table({ head, children, empty }: { head: string[]; children: ReactNode[]; empty: string }) {
-  if (children.length === 0) return <p className="text-sm text-slate-500">{empty}</p>;
+function Counts({ children }: { children: ReactNode }) {
+  return <div className="flex flex-wrap items-center gap-x-4 gap-y-1">{children}</div>;
+}
+
+function Meta({ shown, total, observedAt }: { shown: number; total: number; observedAt: string }) {
   return (
-    <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
-      <table className="w-full text-left text-sm">
-        <thead className="bg-slate-50 text-xs text-slate-500 uppercase dark:bg-slate-900 dark:text-slate-400">
-          <tr>
-            {head.map((h) => (
-              <th key={h} className={TH}>
-                {h}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody className="divide-y divide-slate-200 dark:divide-slate-800">{children}</tbody>
-      </table>
+    <>
+      <span className="text-label text-fg-muted tabular-nums">
+        {shown} of {total}
+      </span>
+      <span className="text-label text-fg-muted">Observed {localTime(observedAt)}</span>
+    </>
+  );
+}
+
+function SearchBox({ label, placeholder, value, onChange }: { label: string; placeholder: string; value: string; onChange: (v: string) => void }) {
+  return (
+    <div className="w-64">
+      <Input type="search" aria-label={label} placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value)} />
     </div>
   );
 }
@@ -170,10 +192,19 @@ export function ServicesPage({ serverId, connected }: { serverId: string; connec
   if (blocked || !src.result) return blocked;
   const ev = src.result.evidence;
   const count = (f: ServiceFilter) => list.filter((s) => serviceMatches(s, f)).length;
+  const columns: Column<Service>[] = [
+    { key: "unit", header: "Unit", cell: (s) => <Mono className="break-all">{s.unit}</Mono> },
+    { key: "desc", header: "Description", cell: (s) => s.description ?? None },
+    { key: "inst", header: "Installed", cell: (s) => (s.installed ? "yes" : "no") },
+    { key: "load", header: "Load", cell: (s) => s.load },
+    { key: "active", header: "Active", cell: (s) => s.active },
+    { key: "sub", header: "Sub", cell: (s) => s.sub },
+    { key: "en", header: "Enabled", cell: (s) => s.enablement },
+  ];
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <Banners entry={src.entry} result={src.result} truncated={ev.truncated} limitations={ev.limitations ?? []} />
-      <div className="flex flex-wrap items-center gap-2">
+      <Counts>
         <Chip label="Units (loaded ∪ installed)" value={list.length} />
         <Chip label="Installed" value={list.filter((s) => s.installed).length} />
         <Chip label="Loaded" value={list.filter((s) => s.load === "loaded").length} />
@@ -181,40 +212,28 @@ export function ServicesPage({ serverId, connected }: { serverId: string; connec
         <Chip label="Failed" value={count("failed")} />
         <Chip label="Enabled" value={count("enabled")} />
         <Chip label="Unknown state" value={count("unknown")} />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-64">
-          <Input type="search" aria-label="Search services" placeholder="Search unit or description" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </Counts>
+      <Toolbar aria-label="Filters">
+        <SearchBox label="Search services" placeholder="Search unit or description" value={query} onChange={setQuery} />
+        <div className="w-48">
+          <Select aria-label="Filter services" value={filter} onChange={(e) => setFilter(e.target.value as ServiceFilter)}>
+            {SERVICE_FILTERS.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.label}
+              </option>
+            ))}
+          </Select>
         </div>
-        <select aria-label="Filter services" className={selectClass} value={filter} onChange={(e) => setFilter(e.target.value as ServiceFilter)}>
-          {SERVICE_FILTERS.map((f) => (
-            <option key={f.id} value={f.id}>
-              {f.label}
-            </option>
-          ))}
-        </select>
-        <span className="text-xs text-slate-500">
-          {visible.length} of {list.length}
-        </span>
-        <span className="text-xs text-slate-500">Observed {localTime(src.result.observedAt)}</span>
-      </div>
-      <Table
-        head={["Unit", "Description", "Installed", "Load", "Active", "Sub", "Enabled"]}
+        <Meta shown={visible.length} total={list.length} observedAt={src.result.observedAt} />
+      </Toolbar>
+      <DataTable
+        label="Services"
+        columns={columns}
+        rows={visible}
+        rowKey={(s) => s.unit}
         empty={list.length === 0 ? "systemd reported no services." : "No services match the current filters."}
-      >
-        {visible.map((s, i) => (
-          <tr key={`${s.unit}/${i}`}>
-            <td className={`${TD} font-mono text-[13px] break-all`}>{s.unit}</td>
-            <td className={TD}>{s.description ?? <span className="text-slate-500">none</span>}</td>
-            <td className={TD}>{s.installed ? "yes" : "no"}</td>
-            <td className={TD}>{s.load}</td>
-            <td className={TD}>{s.active}</td>
-            <td className={TD}>{s.sub}</td>
-            <td className={TD}>{s.enablement}</td>
-          </tr>
-        ))}
-      </Table>
-      <p className="text-xs text-slate-500">
+      />
+      <p className="text-label text-fg-muted">
         &quot;unknown&quot; means systemd reported no value, for example for an installed unit that is not loaded.
       </p>
     </div>
@@ -250,56 +269,57 @@ export function NetworkPage({ serverId, connected }: { serverId: string; connect
   if (blocked || !src.result) return blocked;
   const ev = src.result.evidence;
   const hidden = list.filter((s) => s.process === null).length;
+  const columns: Column<ListeningSocket>[] = [
+    { key: "proto", header: "Protocol", cell: (s) => s.protocol.toUpperCase() },
+    { key: "addr", header: "Address", cell: (s) => <Mono className="break-all">{s.address}</Mono> },
+    { key: "port", header: "Port", align: "right", cell: (s) => s.port },
+    { key: "family", header: "Family", cell: (s) => s.family },
+    { key: "binding", header: "Binding", cell: (s) => BINDING_LABEL[s.binding] },
+    { key: "private", header: "Private", cell: (s) => (s.private ? "yes" : "no") },
+    {
+      key: "proc",
+      header: "Process",
+      cell: (s) => (s.process ? `${s.process.name} (${s.process.pid})` : <span className="text-fg-muted italic">not visible</span>),
+    },
+  ];
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <Banners entry={src.entry} result={src.result} truncated={ev.truncated} limitations={ev.limitations ?? []} />
-      <div className="flex flex-wrap items-center gap-2">
+      <Counts>
         <Chip label="Listening" value={list.length} />
         <Chip label="Loopback" value={list.filter((s) => s.binding === "loopback").length} />
         <Chip label="Wildcard" value={list.filter((s) => s.binding === "wildcard").length} />
         <Chip label="Process not visible" value={hidden} />
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-64">
-          <Input type="search" aria-label="Search sockets" placeholder="Search address, port, process" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </Counts>
+      <Toolbar aria-label="Filters">
+        <SearchBox label="Search sockets" placeholder="Search address, port, process" value={query} onChange={setQuery} />
+        <div className="w-52">
+          <Select aria-label="Filter by binding" value={binding} onChange={(e) => setBinding(e.target.value as typeof binding)}>
+            <option value="all">All bindings</option>
+            {(Object.keys(BINDING_LABEL) as (keyof typeof BINDING_LABEL)[]).map((b) => (
+              <option key={b} value={b}>
+                {BINDING_LABEL[b]}
+              </option>
+            ))}
+          </Select>
         </div>
-        <select aria-label="Filter by binding" className={selectClass} value={binding} onChange={(e) => setBinding(e.target.value as typeof binding)}>
-          <option value="all">All bindings</option>
-          {(Object.keys(BINDING_LABEL) as (keyof typeof BINDING_LABEL)[]).map((b) => (
-            <option key={b} value={b}>
-              {BINDING_LABEL[b]}
-            </option>
-          ))}
-        </select>
-        <select aria-label="Filter by protocol" className={selectClass} value={protocol} onChange={(e) => setProtocol(e.target.value as typeof protocol)}>
-          <option value="all">TCP and UDP</option>
-          <option value="tcp">TCP</option>
-          <option value="udp">UDP</option>
-        </select>
-        <span className="text-xs text-slate-500">
-          {visible.length} of {list.length}
-        </span>
-        <span className="text-xs text-slate-500">Observed {localTime(src.result.observedAt)}</span>
-      </div>
-      <Table
-        head={["Protocol", "Address", "Port", "Family", "Binding", "Private", "Process"]}
+        <div className="w-32">
+          <Select aria-label="Filter by protocol" value={protocol} onChange={(e) => setProtocol(e.target.value as typeof protocol)}>
+            <option value="all">TCP and UDP</option>
+            <option value="tcp">TCP</option>
+            <option value="udp">UDP</option>
+          </Select>
+        </div>
+        <Meta shown={visible.length} total={list.length} observedAt={src.result.observedAt} />
+      </Toolbar>
+      <DataTable
+        label="Listening sockets"
+        columns={columns}
+        rows={visible}
+        rowKey={(s) => `${s.protocol}/${s.address}/${s.port}/${s.process?.pid ?? ""}`}
         empty={list.length === 0 ? "No listening sockets were reported." : "No sockets match the current filters."}
-      >
-        {visible.map((s, i) => (
-          <tr key={`${s.protocol}/${s.address}/${s.port}/${i}`}>
-            <td className={TD}>{s.protocol.toUpperCase()}</td>
-            <td className={`${TD} font-mono text-[13px] break-all`}>{s.address}</td>
-            <td className={`${TD} tabular-nums`}>{s.port}</td>
-            <td className={TD}>{s.family}</td>
-            <td className={TD}>{BINDING_LABEL[s.binding]}</td>
-            <td className={TD}>{s.private ? "yes" : "no"}</td>
-            <td className={TD}>
-              {s.process ? `${s.process.name} (${s.process.pid})` : <span className="text-slate-500 italic">not visible</span>}
-            </td>
-          </tr>
-        ))}
-      </Table>
-      <p className="text-xs text-slate-500">
+      />
+      <p className="text-label text-fg-muted">
         &quot;Private&quot; means a loopback, private-range or link-local address. A process is not visible when the
         connected user may not read it. A non-loopback address is not proof that the port is reachable from the internet.
       </p>
@@ -318,33 +338,28 @@ export function SoftwarePage({ serverId, connected }: { serverId: string; connec
   const blocked = emptyState(src, connected, "software", "installed software");
   if (blocked || !src.result) return blocked;
   const ev = src.result.evidence;
+  const columns: Column<Package>[] = [
+    { key: "name", header: "Package", cell: (p) => <Mono className="break-all">{p.name}</Mono> },
+    { key: "version", header: "Version", cell: (p) => <Mono className="break-all">{p.version}</Mono> },
+  ];
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       <Notice tone="info">
         Detection uses the dpkg package database only. Software installed another way (source builds, containers, snap,
         language package managers) is not detected, and a package missing from this list may still be present.
       </Notice>
       <Banners entry={src.entry} result={src.result} truncated={ev.truncated} limitations={ev.limitations ?? []} />
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="w-64">
-          <Input type="search" aria-label="Search software" placeholder="Search package or version" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <span className="text-xs text-slate-500">
-          {visible.length} of {list.length}
-        </span>
-        <span className="text-xs text-slate-500">Observed {localTime(src.result.observedAt)}</span>
-      </div>
-      <Table
-        head={["Package", "Version"]}
+      <Toolbar aria-label="Filters">
+        <SearchBox label="Search software" placeholder="Search package or version" value={query} onChange={setQuery} />
+        <Meta shown={visible.length} total={list.length} observedAt={src.result.observedAt} />
+      </Toolbar>
+      <DataTable
+        label="Installed software"
+        columns={columns}
+        rows={visible}
+        rowKey={(p) => `${p.name}/${p.version}`}
         empty={list.length === 0 ? "None of the checked server packages are installed through dpkg." : "No packages match the search."}
-      >
-        {visible.map((p, i) => (
-          <tr key={`${p.name}/${i}`}>
-            <td className={`${TD} font-mono text-[13px] break-all`}>{p.name}</td>
-            <td className={`${TD} font-mono text-[13px] break-all`}>{p.version}</td>
-          </tr>
-        ))}
-      </Table>
+      />
     </div>
   );
 }

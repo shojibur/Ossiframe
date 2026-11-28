@@ -1,7 +1,33 @@
 import { useEffect, useRef, useState } from "react";
 import { api, toIpcError } from "@ossiframe/client";
-import { Button, MetricChart, Notice, diskUsedPercent, duration, errorMessage } from "@ossiframe/ui";
-import { PROCESS_EVERY_N_TICKS, formatBytes, formatPercent, formatRate, type DeviceRate, type RawProcesses, type RawSample } from "./metrics";
+import {
+  Button,
+  DataTable,
+  DisconnectedState,
+  LoadingState,
+  Metric,
+  MetricChart,
+  Notice,
+  Section,
+  Select,
+  Status,
+  Toolbar,
+  diskUsedPercent,
+  duration,
+  errorMessage,
+  type Column,
+} from "@ossiframe/ui";
+import {
+  PROCESS_EVERY_N_TICKS,
+  formatBytes,
+  formatPercent,
+  formatRate,
+  type DeviceRate,
+  type Filesystem,
+  type ProcRow,
+  type RawProcesses,
+  type RawSample,
+} from "./metrics";
 import {
   INTERVALS,
   generation,
@@ -73,34 +99,43 @@ function usePolling(serverId: string, active: boolean, intervalSec: IntervalSec,
   }, [serverId, active, intervalSec]);
 }
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-2 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-      <h3 className="text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">{title}</h3>
-      {children}
-    </section>
-  );
-}
-const Big = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-lg font-semibold tabular-nums">{children}</p>
-);
-const Small = ({ children }: { children: React.ReactNode }) => (
-  <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">{children}</p>
-);
 const orDash = (v: number | null | undefined, f: (n: number) => string) => (v === null || v === undefined ? "—" : f(v));
 
 function Devices({ list, a, b }: { list: DeviceRate[]; a: string; b: string }) {
-  if (list.length === 0) return <Small>No devices reported.</Small>;
+  if (list.length === 0) return <p className="text-label text-fg-muted">No devices reported.</p>;
   return (
-    <ul className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+    <ul className="text-label text-fg-muted tabular-nums">
       {list.map((d) => (
-        <li key={d.name} className="font-mono">
+        <li key={d.name} className="truncate font-mono">
           {d.name}: {a} {orDash(d.a, formatRate)}, {b} {orDash(d.b, formatRate)}
         </li>
       ))}
     </ul>
   );
 }
+
+const FS_COLUMNS: Column<Filesystem>[] = [
+  {
+    key: "mount",
+    header: "Mount",
+    cell: (f) => (
+      <span className="font-mono break-all" title={f.source}>
+        {f.mount}
+      </span>
+    ),
+  },
+  { key: "used", header: "Used", align: "right", cell: (f) => formatBytes(f.usedBytes) },
+  { key: "size", header: "Size", align: "right", cell: (f) => formatBytes(f.totalBytes) },
+  { key: "use", header: "Use", align: "right", cell: (f) => orDash(diskUsedPercent(f.usedBytes, f.availableBytes), (p) => `${p}%`) },
+];
+
+const PROC_COLUMNS: Column<ProcRow>[] = [
+  { key: "pid", header: "PID", cell: (p) => <span className="tabular-nums">{p.pid}</span> },
+  { key: "user", header: "User", cell: (p) => p.user },
+  { key: "comm", header: "Command", cell: (p) => <span className="font-mono break-all">{p.comm}</span> },
+  { key: "cpu", header: "CPU (≈)", align: "right", cell: (p) => orDash(p.cpu, formatPercent) },
+  { key: "mem", header: "Memory", align: "right", cell: (p) => formatBytes(p.rssKb * 1024) },
+];
 
 export function Monitoring({ serverId, connected }: { serverId: string; connected: boolean }) {
   const s = useMonitoring(serverId);
@@ -109,62 +144,90 @@ export function Monitoring({ serverId, connected }: { serverId: string; connecte
   usePolling(serverId, connected && visible && !s.paused, s.intervalSec, processesOpen);
 
   if (!connected && s.entries.length === 0) {
-    return <p className="text-sm text-slate-500">Connect to see live metrics.</p>;
+    return <DisconnectedState message="Connect to see live metrics." />;
   }
+
   const last = s.entries[s.entries.length - 1];
   const col = <T,>(f: (e: (typeof s.entries)[number]) => T) => s.entries.map(f);
   const memPct = (u: number, t: number) => (t > 0 ? (u / t) * 100 : null);
+  // Sample times come from the server's uptime difference to the newest sample, anchored at the
+  // observed time of that sample. Null across a reboot (uptime went down).
+  const lastMs = s.observedAt ? Date.parse(s.observedAt) : NaN;
+  const timeLabel = (i: number): string | null => {
+    const e = s.entries[i];
+    if (!last || !e || Number.isNaN(lastMs) || e.uptime > last.uptime) return null;
+    return new Date(lastMs - (last.uptime - e.uptime) * 1000).toLocaleTimeString();
+  };
+  const liveText = !connected ? "Disconnected" : s.paused ? "Paused" : !visible ? "Stopped while hidden" : "Live";
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex items-center gap-2 text-sm">
+      <Toolbar aria-label="Monitoring controls">
+        <label className="flex items-center gap-2 text-label text-fg-muted">
           Interval
-          <select
-            className="rounded-md border border-slate-300 bg-transparent px-2 py-1 text-sm dark:border-slate-700"
-            value={s.intervalSec}
-            onChange={(e) => setInterval_(serverId, Number(e.target.value) as IntervalSec)}
-          >
-            {INTERVALS.map((i) => (
-              <option key={i} value={i}>
-                {i} s
-              </option>
-            ))}
-          </select>
+          <span className="w-20">
+            <Select value={s.intervalSec} onChange={(e) => setInterval_(serverId, Number(e.target.value) as IntervalSec)}>
+              {INTERVALS.map((i) => (
+                <option key={i} value={i}>
+                  {i} s
+                </option>
+              ))}
+            </Select>
+          </span>
         </label>
         <Button variant="secondary" onClick={() => setPaused(serverId, !s.paused)}>
           {s.paused ? "Resume" : "Pause"}
         </Button>
-        <span className="text-xs text-slate-500" role="status">
-          {!connected ? "Disconnected" : s.paused ? "Paused" : !visible ? "Stopped while hidden" : "Live"}
-          {s.observedAt && ` · last sample ${new Date(s.observedAt).toLocaleTimeString()}`}
+        <span className="text-label text-fg-muted" role="status">
+          {liveText}
+          {s.observedAt && ` · observed ${new Date(s.observedAt).toLocaleTimeString()}`}
           {s.entries.length > 0 && ` · ${s.entries.length} of 300 samples`}
         </span>
         {s.skipped > 0 && (
-          <span className="text-xs text-amber-700 dark:text-amber-400" role="status">
-            Skipped {s.skipped}× (other work is running on this server)
-          </span>
+          <Status tone="warn">
+            Skipped {s.skipped}× (other work running)
+          </Status>
         )}
-      </div>
+      </Toolbar>
+
       {s.error && <Notice tone="error">{s.error}</Notice>}
       {s.limitations.map((l) => (
         <Notice key={l} tone="warn">
           {l}
         </Notice>
       ))}
-      {!last && connected && <p className="text-sm text-slate-500">Waiting for the first sample…</p>}
+      {!last && connected && <LoadingState label="Waiting for the first sample…" rows={3} />}
+
       {last && (
-        <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="CPU">
-            <Big>{orDash(last.cpu, formatPercent)}</Big>
-            <MetricChart title="CPU usage" series={[{ label: "CPU %", points: col((e) => e.cpu) }]} format={(v) => `${v.toFixed(0)}%`} max={100} />
-            {last.cpu === null && <Small>Needs two samples; shown as — after a gap, reboot or counter reset.</Small>}
-          </Card>
-          <Card title="Load average">
-            <Big>
-              {last.load[0].toFixed(2)} / {last.load[1].toFixed(2)} / {last.load[2].toFixed(2)}
-            </Big>
-            <Small>1 / 5 / 15 minutes</Small>
+        <>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3">
+            <Metric
+              label="CPU"
+              value={orDash(last.cpu, formatPercent)}
+              sub={last.cpu === null ? "needs two samples" : undefined}
+            />
+            <Metric label="Load (1 / 5 / 15 min)" value={last.load[0].toFixed(2)} sub={`${last.load[1].toFixed(2)} / ${last.load[2].toFixed(2)}`} />
+            <Metric
+              label="Memory"
+              value={orDash(memPct(last.memUsedKb, last.memTotalKb), formatPercent)}
+              sub={`${formatBytes(last.memUsedKb * 1024)} / ${formatBytes(last.memTotalKb * 1024)}`}
+            />
+            <Metric
+              label="Swap"
+              value={last.swapTotalKb === 0 ? "none" : orDash(memPct(last.swapUsedKb, last.swapTotalKb), formatPercent)}
+              sub={last.swapTotalKb === 0 ? "not configured" : `${formatBytes(last.swapUsedKb * 1024)} / ${formatBytes(last.swapTotalKb * 1024)}`}
+            />
+            <Metric label="Disk read" value={orDash(last.diskRead, formatRate)} />
+            <Metric label="Disk write" value={orDash(last.diskWrite, formatRate)} />
+            <Metric label="Network receive" value={orDash(last.netRx, formatRate)} />
+            <Metric label="Network transmit" value={orDash(last.netTx, formatRate)} />
+          </div>
+          <p className="text-label text-fg-muted">
+            Uptime {duration(last.uptime)}. Rates need two samples in a row, so they are blank after a gap, a reboot or a counter reset.
+          </p>
+
+          <div className="grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
+            <MetricChart title="CPU usage" series={[{ label: "CPU %", points: col((e) => e.cpu) }]} format={(v) => `${v.toFixed(0)}%`} max={100} timeLabel={timeLabel} />
             <MetricChart
               title="Load average"
               series={[
@@ -173,18 +236,8 @@ export function Monitoring({ serverId, connected }: { serverId: string; connecte
                 { label: "15 min", points: col((e) => e.load[2]) },
               ]}
               format={(v) => v.toFixed(1)}
+              timeLabel={timeLabel}
             />
-          </Card>
-          <Card title="Memory and swap">
-            <Big>
-              {formatBytes(last.memUsedKb * 1024)} / {formatBytes(last.memTotalKb * 1024)} ({orDash(memPct(last.memUsedKb, last.memTotalKb), formatPercent)})
-            </Big>
-            <Small>
-              Swap:{" "}
-              {last.swapTotalKb === 0
-                ? "none configured"
-                : `${formatBytes(last.swapUsedKb * 1024)} / ${formatBytes(last.swapTotalKb * 1024)} (${orDash(memPct(last.swapUsedKb, last.swapTotalKb), formatPercent)})`}
-            </Small>
             <MetricChart
               title="Memory and swap used"
               series={[
@@ -193,73 +246,48 @@ export function Monitoring({ serverId, connected }: { serverId: string; connecte
               ]}
               format={(v) => `${v.toFixed(0)}%`}
               max={100}
+              timeLabel={timeLabel}
             />
-          </Card>
-          <Card title="Disk I/O">
-            <Big>
-              Read {orDash(last.diskRead, formatRate)} · Write {orDash(last.diskWrite, formatRate)}
-            </Big>
-            <MetricChart
-              title="Disk throughput"
-              series={[
-                { label: "Read", points: col((e) => e.diskRead) },
-                { label: "Write", points: col((e) => e.diskWrite) },
-              ]}
-              format={formatRate}
-            />
-            <Devices list={last.disks} a="read" b="write" />
-          </Card>
-          <Card title="Network">
-            <Big>
-              Receive {orDash(last.netRx, formatRate)} · Transmit {orDash(last.netTx, formatRate)}
-            </Big>
-            <MetricChart
-              title="Network throughput"
-              series={[
-                { label: "Receive", points: col((e) => e.netRx) },
-                { label: "Transmit", points: col((e) => e.netTx) },
-              ]}
-              format={formatRate}
-            />
-            <Devices list={last.interfaces} a="rx" b="tx" />
-          </Card>
-          <Card title="Filesystems">
-            {s.filesystems.length === 0 ? (
-              <Small>No filesystems reported.</Small>
-            ) : (
-              <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase dark:bg-slate-900 dark:text-slate-400">
-                    <tr>
-                      <th className="px-3 py-1.5 font-medium">Mount</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Used</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Size</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Use</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {s.filesystems.map((f) => (
-                      <tr key={f.source}>
-                        <td className="px-3 py-1.5 font-mono text-[13px] break-all" title={f.source}>
-                          {f.mount}
-                        </td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{formatBytes(f.usedBytes)}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{formatBytes(f.totalBytes)}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{orDash(diskUsedPercent(f.usedBytes, f.availableBytes), (p) => `${p}%`)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </Card>
-        </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <MetricChart
+                title="Disk throughput"
+                series={[
+                  { label: "Read", points: col((e) => e.diskRead) },
+                  { label: "Write", points: col((e) => e.diskWrite) },
+                ]}
+                format={formatRate}
+                timeLabel={timeLabel}
+              />
+              <Devices list={last.disks} a="read" b="write" />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1">
+              <MetricChart
+                title="Network throughput"
+                series={[
+                  { label: "Receive", points: col((e) => e.netRx) },
+                  { label: "Transmit", points: col((e) => e.netTx) },
+                ]}
+                format={formatRate}
+                timeLabel={timeLabel}
+              />
+              <Devices list={last.interfaces} a="rx" b="tx" />
+            </div>
+          </div>
+        </>
       )}
-      {last && <Small>Uptime {duration(last.uptime)}</Small>}
-      <Card title="Processes (approximate)">
-        <div>
+
+      {last && (
+        <Section title="Filesystems">
+          <DataTable label="Filesystems" columns={FS_COLUMNS} rows={s.filesystems} rowKey={(f) => f.source} empty="No filesystems reported." />
+        </Section>
+      )}
+
+      <Section
+        title="Processes (approximate)"
+        aside={
           <Button
             variant="secondary"
+            size="sm"
             onClick={() => {
               if (processesOpen) resetProcesses(serverId);
               setProcessesOpen(!processesOpen);
@@ -267,44 +295,23 @@ export function Monitoring({ serverId, connected }: { serverId: string; connecte
           >
             {processesOpen ? "Hide processes" : "Show processes"}
           </Button>
-        </div>
+        }
+      >
         {processesOpen && (
           <>
-            <Small>
+            <p className="text-label text-fg-muted">
               CPU % is approximate: it comes from whole CPU seconds between two reads, taken every {PROCESS_EVERY_N_TICKS} samples. A new process, or a reused process ID, shows — on its first read.
-            </Small>
-            {s.processesNote && <Small>{s.processesNote}</Small>}
+            </p>
+            {s.processesNote && <p className="text-label text-fg-muted">{s.processesNote}</p>}
             {s.processes === null ? (
-              <Small>Waiting for the first read…</Small>
+              <LoadingState label="Waiting for the first read…" rows={3} />
             ) : (
-              <div className="overflow-x-auto rounded-md border border-slate-200 dark:border-slate-800">
-                <table className="w-full text-left text-sm">
-                  <thead className="bg-slate-50 text-xs text-slate-500 uppercase dark:bg-slate-900 dark:text-slate-400">
-                    <tr>
-                      <th className="px-3 py-1.5 font-medium">PID</th>
-                      <th className="px-3 py-1.5 font-medium">User</th>
-                      <th className="px-3 py-1.5 font-medium">Command</th>
-                      <th className="px-3 py-1.5 text-right font-medium">CPU (≈)</th>
-                      <th className="px-3 py-1.5 text-right font-medium">Memory</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {s.processes.map((p) => (
-                      <tr key={p.pid}>
-                        <td className="px-3 py-1.5 tabular-nums">{p.pid}</td>
-                        <td className="px-3 py-1.5">{p.user}</td>
-                        <td className="px-3 py-1.5 font-mono text-[13px] break-all">{p.comm}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{orDash(p.cpu, formatPercent)}</td>
-                        <td className="px-3 py-1.5 text-right tabular-nums">{formatBytes(p.rssKb * 1024)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <DataTable label="Processes (approximate)" columns={PROC_COLUMNS} rows={s.processes} rowKey={(p) => String(p.pid)} empty="No processes reported." />
             )}
           </>
         )}
-      </Card>
+        {!processesOpen && <p className="text-label text-fg-muted">Processes are read only while this list is open.</p>}
+      </Section>
     </div>
   );
 }

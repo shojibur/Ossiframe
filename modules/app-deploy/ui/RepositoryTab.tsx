@@ -202,7 +202,7 @@ export function RepositoryTab({
             />
           )}
         </Field>
-        <div>
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             disabled={
               !dirty || saving || url.trim() === "" || branch.trim() === ""
@@ -214,7 +214,6 @@ export function RepositoryTab({
           {dirty && (
             <Button
               variant="ghost"
-              className="ml-2"
               disabled={saving}
               onClick={() => {
                 setUrl(app.repoUrl);
@@ -231,7 +230,7 @@ export function RepositoryTab({
       <Section title="Authentication">
         {ssh ? (
           <>
-            <p className="text-sm">
+            <p className="text-body">
               This repository is read with a deploy key that Ossiframe created
               on the server. Add its public key to the repository as a read-only
               deploy key. The private key never leaves the server, and your
@@ -246,7 +245,7 @@ export function RepositoryTab({
                 keyOnly
               />
             ) : (
-              <div>
+              <div className="flex flex-wrap items-center gap-3">
                 <Button
                   variant="secondary"
                   disabled={!connected}
@@ -255,7 +254,7 @@ export function RepositoryTab({
                   Show deploy key
                 </Button>
                 {!connected && (
-                  <span className="ml-3 text-sm text-slate-500">
+                  <span className="text-body text-fg-muted">
                     Connect to the server first.
                   </span>
                 )}
@@ -263,7 +262,7 @@ export function RepositoryTab({
             )}
           </>
         ) : (
-          <p className="text-sm">
+          <p className="text-body">
             Public repository, no key needed. Private HTTPS repositories are not
             supported; use the SSH URL with a deploy key.
           </p>
@@ -279,14 +278,14 @@ export function RepositoryTab({
             </Button>
             <StatusBadge tone={tone}>{label}</StatusBadge>
             {check && (
-              <span className="text-xs text-slate-500">
+              <span className="text-label text-fg-muted">
                 Last checked {check.at.toLocaleString()}
               </span>
             )}
           </div>
           {checkError && <Notice tone="error">{checkError}</Notice>}
           {check && !accessOk && (
-            <p className="text-sm text-slate-600 dark:text-slate-400">
+            <p className="text-body text-fg-muted">
               {check.result.message}
             </p>
           )}
@@ -341,7 +340,7 @@ export function RepositoryTab({
           ]}
         />
         {update === "differs" && (
-          <p className="text-sm text-slate-600 dark:text-slate-400">
+          <p className="text-body text-fg-muted">
             The branch now points at a different commit than the one deployed.
             Usually that means new commits, but the branch may also have been
             reset or rewound. Review the commit on the Git host before
@@ -357,12 +356,12 @@ export function RepositoryTab({
             {checking ? "Checking…" : "Check for updates"}
           </Button>
           {check && (
-            <span className="text-xs text-slate-500">
+            <span className="text-label text-fg-muted">
               Last checked {check.at.toLocaleString()}
             </span>
           )}
         </div>
-        <p className="text-xs text-slate-500">
+        <p className="text-label text-fg-muted">
           Ossiframe contacts the Git host only when you click. It does not check
           in the background.
         </p>
@@ -372,13 +371,13 @@ export function RepositoryTab({
             {planning ? "Preparing plan…" : "Deploy latest"}
           </Button>
           {dirty ? (
-            <span className="text-xs text-slate-500">
+            <span className="text-label text-fg-muted">
               Save or undo the repository settings first.
             </span>
           ) : (
             ssh &&
             !accessOk && (
-              <span className="text-xs text-slate-500">
+              <span className="text-label text-fg-muted">
                 Available after Test access passes.
               </span>
             )
@@ -387,13 +386,13 @@ export function RepositoryTab({
       </Section>
 
       <Section title="Deployment triggers">
-        <div className="flex flex-col gap-2 text-sm">
+        <div className="flex flex-col gap-2 text-body text-fg">
           <label className="flex items-center gap-2">
-            <input type="radio" name="trigger" checked readOnly />
+            <input type="radio" name="trigger" className="accent-accent" checked readOnly />
             Manual (approve each deployment)
           </label>
-          <label className="flex items-center gap-2 text-slate-400">
-            <input type="radio" name="trigger" disabled />
+          <label className="flex items-center gap-2 text-fg-faint">
+            <input type="radio" name="trigger" className="accent-accent" disabled />
             Deploy on push — Coming soon
           </label>
         </div>

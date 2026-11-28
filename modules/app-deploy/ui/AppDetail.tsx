@@ -12,6 +12,8 @@ import {
   AssistButton,
   Badge,
   Button,
+  Checkbox,
+  ErrorState,
   Field,
   Input,
   KeyValue,
@@ -19,6 +21,7 @@ import {
   Metric,
   Mono,
   Notice,
+  PageLink,
   Tabs,
   errorMessage,
   icons,
@@ -29,19 +32,19 @@ import { ApprovePlanDialog, type PlanSummary } from "./ApprovePlanDialog";
 import { DeployKeyCard } from "./DeployKeyCard";
 import { EnvTab } from "./EnvTab";
 import { ReleasesTab, previousRelease, rollbackSummary } from "./ReleasesTab";
-import { RemoveTab } from "./RemoveTab";
 import { RepositoryTab } from "./RepositoryTab";
+import { SettingsTab } from "./SettingsTab";
 import { AppStateBadge, OperationBadge, Section, TYPE_LABEL, releaseDate, releaseTime } from "./parts";
 import { setView } from "./store";
 
-type Tab = "overview" | "deploy" | "repository" | "releases" | "environment" | "remove";
+type Tab = "overview" | "deploy" | "repository" | "releases" | "environment" | "settings";
 const TABS: [Tab, string][] = [
   ["overview", "Overview"],
   ["deploy", "Deploy"],
   ["repository", "Repository"],
   ["releases", "Releases"],
   ["environment", "Environment"],
-  ["remove", "Remove"],
+  ["settings", "Settings"],
 ];
 
 /** Passed to each tab so every change goes through the same review and approval dialog. */
@@ -94,10 +97,10 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
   if (!app) {
     return (
       <div className="flex flex-col gap-3">
-        {error && <Notice tone="error">{error}</Notice>}
         <div>
           <BackLink onClick={back} />
         </div>
+        {error && <ErrorState title="Could not load the application" message={error} />}
         {!error && <LoadingState label="Loading application…" />}
       </div>
     );
@@ -153,7 +156,7 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
       {tab === "repository" && <RepositoryTab app={app} connected={connected} onReview={onReview} onSaved={setApp} />}
       {tab === "releases" && <ReleasesTab app={app} releases={releases} connected={connected} onReview={onReview} />}
       {tab === "environment" && <EnvTab app={app} connected={connected} onReview={onReview} />}
-      {tab === "remove" && <RemoveTab app={app} connected={connected} onReview={onReview} />}
+      {tab === "settings" && <SettingsTab app={app} connected={connected} onReview={onReview} />}
       {review && (
         <ApprovePlanDialog
           serverId={serverId}
@@ -204,9 +207,10 @@ function Overview({
     <div className="flex flex-col gap-5">
       {lastOp?.state === "unknownOutcome" && (
         <Notice tone="warn">
-          The last operation ({localTime(lastOp.createdAt)}) has an unknown outcome. Ossiframe lost track of it and did not retry
-          it. Open the Operation tab at the top of this server's page to Reconcile it or choose "Mark resolved". Deploys and
-          changes stay blocked until then.
+          The last operation ({localTime(lastOp.createdAt)}) has an unknown outcome. It may still be running on the server.
+          Ossiframe lost track of it and did not retry it. Open{" "}
+          <PageLink to="ubuntu-provisioning/operation">Provisioning → Operation</PageLink> to use Reconcile, or choose "Mark
+          resolved" after you inspect the server. Deploys and changes stay blocked until it is resolved.
         </Notice>
       )}
       {verifyFailed && prev && (
@@ -214,7 +218,9 @@ function Overview({
       )}
       {app.state === "failed" && !verifyFailed && lastOp?.state !== "unknownOutcome" && (
         <Notice tone="warn">
-          This application needs attention. Check the last operation in the Operation tab or History tab to see what failed.
+          This application needs attention. Check the last operation in{" "}
+          <PageLink to="ubuntu-provisioning/operation">Provisioning → Operation</PageLink> or{" "}
+          <PageLink to="ubuntu-provisioning/history">Provisioning → History</PageLink> to see what failed.
         </Notice>
       )}
       <div className="grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-3">
@@ -357,15 +363,12 @@ function DeployTab({ app, connected, onReview }: { app: AppDto; connected: boole
         {(p) => <Input {...p} value={branch} placeholder={app.repoBranch} onChange={(e) => setBranch(e.target.value)} />}
       </Field>
       {canMigrate && (
-        <label className="flex items-start gap-2 text-body">
-          <input type="checkbox" className="mt-1" checked={migrate} onChange={(e) => setMigrate(e.target.checked)} />
-          <span>
-            Run database migrations
-            <span className="block text-label text-warn">
-              Migrations change your database and cannot be undone by a rollback. Leave this off unless you need them.
-            </span>
-          </span>
-        </label>
+        <div className="flex flex-col gap-1">
+          <Checkbox label="Run database migrations" checked={migrate} onChange={(e) => setMigrate(e.target.checked)} />
+          <Notice tone="warn">
+            Migrations change your database and cannot be undone by a rollback. Leave this off unless you need them.
+          </Notice>
+        </div>
       )}
     </div>
   );
@@ -386,11 +389,11 @@ function DeployTab({ app, connected, onReview }: { app: AppDto; connected: boole
               : "Fetch the latest code from the repository and switch the site to the new release. The previous release is kept for rollback."}
           </p>
           {options}
-          <div>
+          <div className="flex flex-wrap items-center gap-3">
             <Button disabled={!connected || planning} onClick={() => void deploy()}>
               {planning ? "Preparing plan…" : "Deploy now"}
             </Button>
-            {!connected && <span className="ml-3 text-body text-fg-muted">Connect to the server first.</span>}
+            {!connected && <span className="text-body text-fg-muted">Connect to the server first.</span>}
           </div>
         </Section>
       )}

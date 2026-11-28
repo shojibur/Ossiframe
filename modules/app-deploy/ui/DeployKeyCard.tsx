@@ -77,12 +77,12 @@ export function DeployKeyCard({
     <Section title="Set up access to your private repository">
       {!connected && <Notice tone="warn">Connect to the server to set up the deploy key.</Notice>}
       {error && <Notice tone="error">{error}</Notice>}
-      <ol className="flex flex-col gap-5 text-sm">
+      <ol className="flex flex-col gap-5 text-body">
         <li className="flex flex-col gap-2">
-          <span className="font-medium">1. Copy this public key</span>
+          <span className="font-medium text-fg">1. Copy this public key</span>
           {status ? (
             <>
-              <Mono className="block rounded-md border border-slate-200 bg-slate-50 p-2 dark:border-slate-800 dark:bg-slate-900">
+              <Mono className="block rounded-md border border-border bg-sidebar p-2">
                 {status.publicKey}
               </Mono>
               <div>
@@ -92,18 +92,18 @@ export function DeployKeyCard({
               </div>
             </>
           ) : (
-            <span className="text-slate-500">{connected ? "Loading the key…" : "Not available while disconnected."}</span>
+            <span className="text-fg-muted">{connected ? "Loading the key…" : "Not available while disconnected."}</span>
           )}
-          <span className="text-xs text-slate-500">This is the public half. The private key stays on the server.</span>
+          <span className="text-label text-fg-muted">This is the public half. The private key stays on the server.</span>
         </li>
         <li className="flex flex-col gap-1">
-          <span className="font-medium">2. Add it to the repository{status ? ` on ${status.host}` : ""}</span>
-          <span className="text-slate-600 dark:text-slate-400">{status?.instructions ?? "Instructions appear once the key is loaded."}</span>
+          <span className="font-medium text-fg">2. Add it to the repository{status ? ` on ${status.host}` : ""}</span>
+          <span className="text-fg-muted">{status?.instructions ?? "Instructions appear once the key is loaded."}</span>
         </li>
         {!keyOnly && (
-        <>
+          <>
         <li className="flex flex-col gap-2">
-          <span className="font-medium">3. Check access</span>
+          <span className="font-medium text-fg">3. Check access</span>
           <div>
             <Button variant="secondary" disabled={!connected || checking || !status} onClick={() => void check()}>
               {checking ? "Checking…" : "Check access"}
@@ -112,13 +112,13 @@ export function DeployKeyCard({
           {result && <Notice tone={ok ? "info" : "warn"}>{RESULT[result.result]}</Notice>}
         </li>
         <li className="flex flex-col gap-2">
-          <span className="font-medium">4. Deploy</span>
+          <span className="font-medium text-fg">4. Deploy</span>
           <div>
             <Button disabled={!ok || !connected || deploying} onClick={onDeploy}>
               {deploying ? "Preparing plan…" : "Deploy"}
             </Button>
           </div>
-          {!ok && <span className="text-xs text-slate-500">Available after the access check passes.</span>}
+          {!ok && <span className="text-label text-fg-muted">Available after the access check passes.</span>}
         </li>
         </>
         )}

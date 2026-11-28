@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { appsApi, toIpcError, type AppDto, type ReleaseDto } from "@ossiframe/client";
-import { Button, Mono, Notice, StatusBadge, errorMessage, type Tone } from "@ossiframe/ui";
+import { Button, DataTable, EmptyState, Mono, Notice, StatusBadge, errorMessage, type Tone } from "@ossiframe/ui";
 import type { Review } from "./AppDetail";
 import type { PlanSummary } from "./ApprovePlanDialog";
 import { Section, releaseTime } from "./parts";
@@ -66,38 +66,57 @@ export function ReleasesTab({
     setBusy(null);
   }
 
+  const sorted = [...releases].sort(newestFirst);
   return (
-    <Section title="Releases">
+    <Section title="Releases" aside={releases.length > 0 ? <span className="tabular-nums">{releases.length}</span> : undefined}>
       {error && <Notice tone="error">{error}</Notice>}
+      {!connected && releases.some((r) => eligible(r, currentId)) && (
+        <p className="text-label text-fg-muted">Connect to the server to roll back.</p>
+      )}
       {releases.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">No releases yet. Each deploy creates one, and the last few are kept for rollback.</p>
+        <EmptyState title="No releases yet" description="Each deploy creates one, and the last few are kept for rollback." />
       ) : (
-        <ul className="flex flex-col divide-y divide-slate-200 dark:divide-slate-800">
-          {[...releases].sort(newestFirst).map((r) => {
-            const [tone, label] = STATUS[r.status] ?? ["neutral" as Tone, r.status];
-            return (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-3 py-2 text-sm">
-                <div className="flex flex-col gap-0.5">
-                  <span className="flex flex-wrap items-center gap-2">
-                    <Mono>{r.id}</Mono>
-                    {r.id === currentId && <StatusBadge tone="ok">Current</StatusBadge>}
-                    <StatusBadge tone={tone}>{label}</StatusBadge>
-                  </span>
-                  <span className="text-xs text-slate-500">
-                    {releaseTime(r.id)}. Branch {r.branch}. Commit {r.commitSha ? r.commitSha.slice(0, 7) : "unknown"}.
-                  </span>
-                </div>
-                {eligible(r, currentId) && (
+        <DataTable
+          label="Releases"
+          rows={sorted}
+          rowKey={(r) => r.id}
+          columns={[
+            {
+              key: "release",
+              header: "Release",
+              cell: (r) => (
+                <span className="flex flex-wrap items-center gap-2">
+                  <Mono>{r.id}</Mono>
+                  {r.id === currentId && <StatusBadge tone="ok">Current</StatusBadge>}
+                </span>
+              ),
+            },
+            {
+              key: "status",
+              header: "Status",
+              cell: (r) => {
+                const [tone, label] = STATUS[r.status] ?? ["neutral" as Tone, r.status];
+                return <StatusBadge tone={tone}>{label}</StatusBadge>;
+              },
+            },
+            { key: "deployed", header: "Deployed", cell: (r) => <span className="text-fg-muted">{releaseTime(r.id)}</span> },
+            { key: "branch", header: "Branch", cell: (r) => r.branch },
+            { key: "commit", header: "Commit", cell: (r) => (r.commitSha ? <Mono className="select-text">{r.commitSha.slice(0, 7)}</Mono> : "unknown") },
+            {
+              key: "action",
+              header: <span className="sr-only">Actions</span>,
+              align: "right",
+              cell: (r) =>
+                eligible(r, currentId) ? (
                   <Button size="sm" variant="secondary" disabled={!connected || busy !== null} onClick={() => void rollback(r)}>
                     {busy === r.id ? "Preparing plan…" : "Roll back to this release"}
                   </Button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+                ) : null,
+            },
+          ]}
+        />
       )}
-      <p className="text-xs text-slate-500">Rolling back switches the site to an earlier release. It does not undo database changes.</p>
+      <p className="text-label text-fg-muted">Rolling back switches the site to an earlier release. It does not undo database changes.</p>
     </Section>
   );
 }

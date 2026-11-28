@@ -18,6 +18,7 @@ export function DataTable<T>({
   rowKey,
   empty = "Nothing to show.",
   onRowClick,
+  selectedKey,
   label,
 }: {
   columns: Column<T>[];
@@ -25,6 +26,8 @@ export function DataTable<T>({
   rowKey: (row: T) => string;
   empty?: ReactNode;
   onRowClick?: (row: T) => void;
+  /** Key of the selected row, highlighted and marked `aria-selected`. */
+  selectedKey?: string | null;
   /** Accessible name of the table. */
   label?: string;
 }) {
@@ -54,13 +57,20 @@ export function DataTable<T>({
               </td>
             </tr>
           )}
-          {rows.map((row) => (
+          {rows.map((row) => {
+            const selected = selectedKey != null && rowKey(row) === selectedKey;
+            return (
             <tr
               key={rowKey(row)}
+              aria-selected={selectedKey !== undefined ? selected : undefined}
               tabIndex={onRowClick ? 0 : undefined}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
               onKeyDown={onRowClick ? (e) => onKey(e, row) : undefined}
-              className={cn("h-8 border-b border-border last:border-b-0", onRowClick && `cursor-pointer hover:bg-hover ${focusRing} focus-visible:-outline-offset-2`)}
+              className={cn(
+                "h-8 border-b border-border last:border-b-0",
+                onRowClick && `cursor-pointer hover:bg-hover ${focusRing} focus-visible:-outline-offset-2`,
+                selected && "bg-hover",
+              )}
             >
               {columns.map((c) => (
                 <td key={c.key} className={cn("px-3", c.align === "right" && "text-right tabular-nums", c.className)}>
@@ -68,7 +78,8 @@ export function DataTable<T>({
                 </td>
               ))}
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

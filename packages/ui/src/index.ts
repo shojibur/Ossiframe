@@ -24,3 +24,16 @@ export { isTypingTarget, useModShortcut } from "./shortcuts";
 export { diskUsedPercent, duration, errorMessage, gib, kbToGib, localTime } from "./format";
 export { AssistButton, AssistProvider, useAssist, type AssistButtonProps, type AssistValue } from "./assist";
 export { MetricChart, type MetricChartProps, type MetricSeries } from "./metric-chart";
+export { useWorkspaceNav, PageLink, type WorkspaceNav } from "./workspace-nav";
+export {
+  ApprovalLayout,
+  OperationHeader,
+  StepList,
+  StepOutput,
+  VerificationTable,
+  stepTone,
+  type ApprovalSection,
+  type StepItem,
+  type StepStatus,
+  type VerificationRow,
+} from "./operation";

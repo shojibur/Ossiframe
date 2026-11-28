@@ -16,6 +16,8 @@ import { SeverityBadge, type SeverityLevel } from "./severity-badge";
 import { DisconnectedState, EmptyState, ErrorState, LoadingState, UnavailableState } from "./states";
 import { KeyValue, Mono, Notice, Status, StatusBadge } from "./status";
 import { Tabs } from "./tabs";
+import { ApprovalLayout, OperationHeader, StepList, StepOutput, VerificationTable, stepTone, type StepStatus } from "./operation";
+import { PageLink } from "./workspace-nav";
 import { useTheme, type ThemePreference } from "./theme";
 
 const rows = [
@@ -38,6 +40,17 @@ function Showcase() {
   const [tab, setTab] = useState("software");
   const [dialog, setDialog] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [approval, setApproval] = useState(false);
+  const [step, setStep] = useState("2");
+  const sampleSteps: { id: string; title: string; status: StepStatus; exitCode?: number; duration?: string }[] = [
+    { id: "1", title: "Update package index", status: "succeeded", exitCode: 0, duration: "4.1 s" },
+    { id: "2", title: "Install nginx", status: "failed", exitCode: 100, duration: "9.8 s" },
+    { id: "3", title: "Enable service", status: "skipped" },
+    { id: "4", title: "Reload firewall", status: "pending" },
+    { id: "5", title: "Check ports", status: "running" },
+    { id: "6", title: "Write config", status: "cancelled" },
+    { id: "7", title: "Restart", status: "unknown" },
+  ];
   const panel = useResizable({ storageKey: "ossiframe.gallery.panel", min: 120, max: 320, default: 200, side: "right" });
   return (
     <div className="flex flex-col gap-6 p-5">
@@ -205,6 +218,38 @@ function Showcase() {
         </div>
       </Block>
 
+      <Block title="Operation layout (sample data)">
+        <OperationHeader title="Install software" state="Failed" stateTone={stepTone("failed")} created="10:00:01" started="10:00:03" finished="10:00:20" duration="17 s" actions={<Button variant="secondary">Roll back</Button>} />
+        <StepList steps={sampleSteps} selectedId={step} onSelect={setStep} />
+        <StepOutput title={`Step ${step} output`} output={"E: Unable to locate package sample"} note="Logs are bounded. Only the last part of the output is kept." />
+        <VerificationTable
+          rows={[
+            { component: "nginx", check: "Service is active", essential: true, status: "passed", detail: "active (running)" },
+            { component: "nginx", check: "Port 80 listens", essential: true, status: "failed", detail: "not listening" },
+            { component: "ufw", check: "Rule present", essential: false, status: "unknown" },
+          ]}
+        />
+        <p className="text-body">
+          <PageLink to="sample/missing" fallback="Plain text when the page is unavailable">Link to a page</PageLink> (outside a workspace, so the fallback shows).
+        </p>
+      </Block>
+      <Block title="Approval layout (sample data)">
+        <Button variant="secondary" onClick={() => setApproval(true)}>Open approval</Button>
+        <ApprovalLayout
+          open={approval}
+          onOpenChange={setApproval}
+          title="Approve plan (sample data)"
+          description="Review what will change."
+          sections={[
+            { title: "Target", children: <p>deploy@203.0.113.10:22, host key <Mono>SHA256:abc123</Mono></p> },
+            { title: "Changes", children: <ul className="list-disc pl-5"><li>Install nginx</li><li>Open port 80</li></ul> },
+            { title: "Privileges", children: <p>Runs commands with sudo.</p> },
+          ]}
+          technicalDetails={<Mono>plan-id 0000 digest 0000</Mono>}
+          approveLabel="Approve and run"
+          onApprove={() => setApproval(false)}
+        />
+      </Block>
       <Block title="States">
         <div className="grid grid-cols-2 gap-4">
           <div className="rounded-md border border-border"><LoadingState label="Loading servers…" /></div>
@@ -225,7 +270,7 @@ export function ComponentGallery() {
     <div className="min-h-screen bg-surface text-fg">
       <header className="flex items-center justify-between border-b border-border px-5 py-3">
         <h1 className="text-title font-semibold">Component gallery (development only)</h1>
-        <label className="flex items-center gap-2 text-label text-fg-muted">
+        <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-label text-fg-muted">
           App theme
           <Select value={theme.preference} onChange={(e) => theme.setPreference(e.target.value as ThemePreference)} className="w-28">
             <option value="system">System</option>

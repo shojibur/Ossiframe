@@ -35,10 +35,11 @@ export function SidebarNav({
 
   return (
     <nav aria-label="Pages" onKeyDown={onKeyDown} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-2 py-1">
-      {blocks.map((block) => {
+      {blocks.map((block, blockIndex) => {
         const collapsed = block.group !== null && collapsedGroups[block.group] === true;
         return (
-          <div key={block.group ?? "top"} className="flex flex-col gap-0.5">
+          // Ungrouped pages can form more than one block (before and after a group).
+          <div key={`${blockIndex}:${block.group ?? ""}`} className="flex flex-col gap-0.5">
             {block.group !== null && (
               <button
                 type="button"

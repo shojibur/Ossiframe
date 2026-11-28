@@ -19,7 +19,7 @@ const entries: ModuleUiExports[] = [
   {{module_ui_list}}
 ];
 
-/** Module pages shown as tabs. With no modules the app shows connection info only. */
+/** Module pages shown in the sidebar. With no modules the app shows connection info only. */
 export const pages: ModuleUi[] = entries.flatMap((e) => e.moduleUis ?? (e.moduleUi ? [e.moduleUi] : []));
 
 export const onStale = (id: string) => entries.forEach((e) => e.hooks?.onStale?.(id));

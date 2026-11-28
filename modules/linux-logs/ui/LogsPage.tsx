@@ -1,6 +1,20 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { logsApi, toIpcError, type JournalSince } from "@ossiframe/client";
-import { AssistButton, Button, Input, Notice, errorMessage, localTime } from "@ossiframe/ui";
+import {
+  AssistButton,
+  Button,
+  Checkbox,
+  DisconnectedState,
+  EmptyState,
+  Input,
+  Notice,
+  Select,
+  Toolbar,
+  UnavailableState,
+  cn,
+  errorMessage,
+  localTime,
+} from "@ossiframe/ui";
 import { loadLogs, tailLogs, useLogs, type LogEntry, type LogSource } from "./logs-store";
 
 const SOURCES: { id: LogSource; label: string }[] = [
@@ -63,7 +77,7 @@ const Lines = memo(function Lines({ entries }: { entries: LogEntry[] }) {
     <>
       {entries.map((e) =>
         e.marker ? (
-          <div key={e.id} className="my-0.5 text-amber-700 italic dark:text-amber-400">
+          <div key={e.id} className="my-1 border-y border-dashed border-border-strong bg-hover px-2 py-0.5 text-center font-sans text-label text-fg-muted italic">
             {e.text}
           </div>
         ) : (
@@ -74,8 +88,14 @@ const Lines = memo(function Lines({ entries }: { entries: LogEntry[] }) {
   );
 });
 
-const selectClass =
-  "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
+function Labeled({ label, className, children }: { label: string; className?: string; children: React.ReactNode }) {
+  return (
+    <label className={cn("flex flex-col gap-0.5 text-label font-medium text-fg-muted", className)}>
+      {label}
+      {children}
+    </label>
+  );
+}
 
 export function LogsPage({ serverId, connected }: { serverId: string; connected: boolean }) {
   const state = useLogs(serverId);
@@ -211,129 +231,136 @@ export function LogsPage({ serverId, connected }: { serverId: string; connected:
     [selected, shownLines],
   );
 
+  const lineCount = state.entries.filter((e) => !e.marker).length;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-          Source
-          <select className={selectClass} value={source} onChange={(e) => setSource(e.target.value as LogSource)}>
-            {SOURCES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {source === "journal" && (
-          <>
-            <label className="flex w-40 flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Unit
-              <Input value={unit} placeholder="nginx" maxLength={128} onChange={(e) => setUnit(e.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Priority
-              <select className={selectClass} value={priority} onChange={(e) => setPriority(e.target.value)}>
-                {PRIORITIES.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Time range
-              <select className={selectClass} value={since} onChange={(e) => setSince(e.target.value as "" | JournalSince)}>
-                {RANGES.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex w-48 flex-col gap-1 text-xs font-medium text-slate-700 dark:text-slate-300">
-              Search
-              <Input value={grep} placeholder="text or pattern" maxLength={200} onChange={(e) => setGrep(e.target.value)} />
-            </label>
-          </>
-        )}
-        <Button onClick={load} disabled={!connected || state.loading || formError !== null}>
-          {state.loading ? "Loading…" : "Load"}
-        </Button>
-      </div>
-      {formError && <p className="text-xs text-red-700 dark:text-red-400">{formError}</p>}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <label className="flex items-center gap-1.5 text-sm">
-          <input type="checkbox" checked={tailing} disabled={!connected || !loaded} onChange={(e) => setTail(e.target.checked)} />
-          Live tail
-        </label>
-        {tailing && (
-          <Button variant="secondary" size="sm" onClick={() => setPaused((p) => !p)}>
-            {paused ? "Resume" : "Pause"}
+    <div className="flex flex-col gap-2">
+      <div className="sticky top-0 z-10 -mx-1 flex flex-col gap-2 border-b border-border bg-surface px-1 pb-2">
+        <Toolbar aria-label="Log source and filters" className="items-end">
+          <Labeled label="Source" className="w-36">
+            <Select value={source} onChange={(e) => setSource(e.target.value as LogSource)}>
+              {SOURCES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+          </Labeled>
+          {source === "journal" && (
+            <>
+              <Labeled label="Unit" className="w-32">
+                <Input value={unit} placeholder="nginx" maxLength={128} onChange={(e) => setUnit(e.target.value)} />
+              </Labeled>
+              <Labeled label="Priority" className="w-44">
+                <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                  {PRIORITIES.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.label}
+                    </option>
+                  ))}
+                </Select>
+              </Labeled>
+              <Labeled label="Time range" className="w-40">
+                <Select value={since} onChange={(e) => setSince(e.target.value as "" | JournalSince)}>
+                  {RANGES.map((r) => (
+                    <option key={r.id} value={r.id}>
+                      {r.label}
+                    </option>
+                  ))}
+                </Select>
+              </Labeled>
+              <Labeled label="Search" className="w-44">
+                <Input value={grep} placeholder="text or pattern" maxLength={200} onChange={(e) => setGrep(e.target.value)} />
+              </Labeled>
+            </>
+          )}
+          <Button onClick={load} disabled={!connected || state.loading || formError !== null}>
+            {state.loading ? "Loading…" : "Load"}
           </Button>
-        )}
-        {tailing && (
-          <span className="text-xs text-slate-500">
-            {polling ? "Updating every 2 s" : paused ? "Paused" : visible ? "Waiting" : "Hidden: not updating"}
-          </span>
-        )}
-        <div className="ml-auto flex w-56 items-center gap-2">
-          <Input value={filter} placeholder="Filter loaded lines" aria-label="Filter loaded lines" onChange={(e) => setFilter(e.target.value)} />
-        </div>
-        <Button variant="secondary" size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => void copy()} disabled={shownLines.length === 0}>
-          {selected ? "Copy selection" : "Copy"}
-        </Button>
-        <Button variant="secondary" size="sm" onClick={() => void exportLines()} disabled={shownLines.length === 0 || !connected}>
-          Export
-        </Button>
-        {aiLines.length > 0 && state.query && (
-          <AssistButton serverId={serverId} context={{ kind: "logs", source: state.query.source, lines: aiLines }} label="Log lines">
-            Analyze with AI
-          </AssistButton>
-        )}
+        </Toolbar>
+        {formError && <p className="text-label text-danger">{formError}</p>}
+        <Toolbar aria-label="Log view">
+          <Checkbox
+            checked={tailing}
+            disabled={!connected || !loaded}
+            onChange={(e) => setTail(e.target.checked)}
+            label="Live tail"
+          />
+          {tailing && (
+            <Button variant="secondary" size="sm" onClick={() => setPaused((p) => !p)}>
+              {paused ? "Resume" : "Pause"}
+            </Button>
+          )}
+          {tailing && (
+            <span className="text-label text-fg-muted" role="status">
+              {polling ? "Updating every 2 s" : paused ? "Paused" : visible ? "Waiting" : "Hidden: not updating"}
+            </span>
+          )}
+          <div className="ml-auto flex items-center gap-2">
+            <span className="w-48">
+              <Input value={filter} placeholder="Filter loaded lines" aria-label="Filter loaded lines" onChange={(e) => setFilter(e.target.value)} />
+            </span>
+            <Button variant="secondary" size="sm" onMouseDown={(e) => e.preventDefault()} onClick={() => void copy()} disabled={shownLines.length === 0}>
+              {selected ? "Copy selection" : "Copy"}
+            </Button>
+            <Button variant="secondary" size="sm" onClick={() => void exportLines()} disabled={shownLines.length === 0 || !connected}>
+              Export
+            </Button>
+            {aiLines.length > 0 && state.query && (
+              <AssistButton serverId={serverId} context={{ kind: "logs", source: state.query.source, lines: aiLines }} label="Log lines">
+                Analyze with AI
+              </AssistButton>
+            )}
+          </div>
+        </Toolbar>
       </div>
-
       {state.error && <Notice tone="error">{state.error}</Notice>}
       {saveError && <Notice tone="error">{saveError}</Notice>}
-      {state.unavailable && (
-        <Notice tone="warn">
-          <p>Log not available: {state.unavailable.message}.</p>
-          {state.unavailable.hint && <p className="mt-1 text-xs">{state.unavailable.hint}</p>}
-        </Notice>
+      {!connected && state.entries.length > 0 && <Notice tone="warn">Not connected. These lines may be out of date.</Notice>}
+      {note && (
+        <p className="text-label text-fg-muted" role="status">
+          {note}
+        </p>
       )}
-      {!connected && state.entries.length > 0 && (
-        <Notice tone="warn">Not connected. These lines may be out of date.</Notice>
-      )}
-      {!connected && state.entries.length === 0 && <Notice tone="info">Connect to the server to read logs.</Notice>}
-      {note && <p className="text-xs text-slate-600 dark:text-slate-400">{note}</p>}
-
-      {state.query && (
-        <div className="text-xs text-slate-500">
-          {shownLines.length} of {state.entries.filter((e) => !e.marker).length} lines shown
+      {state.query && !state.unavailable && (
+        <div className="text-label text-fg-muted tabular-nums">
+          {shownLines.length} of {lineCount} lines shown
           {state.observedAt ? ` · read ${localTime(state.observedAt)}` : ""}
           {state.droppedOlder ? " · older lines dropped (the buffer keeps the newest 5,000)" : ""}
         </div>
       )}
-
-      <pre
-        ref={preRef}
-        onScroll={(e) => {
-          const el = e.currentTarget;
-          stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
-        }}
-        className="h-[28rem] overflow-auto rounded-md border border-slate-200 bg-slate-50 p-2 font-mono text-[12px] leading-snug break-all whitespace-pre-wrap text-slate-900 dark:border-slate-800 dark:bg-slate-950 dark:text-slate-100"
-        aria-label="Log lines"
-      >
-        {shown.length === 0 ? (
-          <span className="text-slate-500">{state.query ? "No lines." : "Choose a source and select Load."}</span>
-        ) : (
+      {state.unavailable ? (
+        <UnavailableState
+          title="Log not available"
+          reason={
+            <>
+              <p>{state.unavailable.message}.</p>
+              {state.unavailable.hint && <p className="text-label">{state.unavailable.hint}</p>}
+            </>
+          }
+        />
+      ) : !connected && state.entries.length === 0 ? (
+        <DisconnectedState message="Connect to the server to read logs." />
+      ) : !state.query ? (
+        <EmptyState title="No log loaded" description="Choose a source and select Load." />
+      ) : shown.length === 0 ? (
+        <EmptyState title="No lines" description={needle ? "No loaded line matches the filter." : undefined} />
+      ) : (
+        <pre
+          ref={preRef}
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
+          }}
+          tabIndex={0}
+          className="h-[min(60vh,40rem)] min-h-64 overflow-auto rounded-md border border-border bg-sidebar px-2 py-1 font-mono text-[12px] leading-[1.35] break-all whitespace-pre-wrap text-fg focus-visible:outline-2 focus-visible:outline-focus"
+          aria-label="Log lines"
+        >
           <Lines entries={shown} />
-        )}
-      </pre>
-      <p className="text-xs text-slate-500">
+        </pre>
+      )}
+      <p className="text-label text-fg-muted">
         Logs can contain sensitive data. Lines are read with the SSH user's own permissions and shown as plain text.
       </p>
     </div>
   );
 }
-

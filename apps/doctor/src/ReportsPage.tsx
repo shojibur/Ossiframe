@@ -4,7 +4,17 @@
 // <pre>; it is never injected into the app DOM as HTML.
 import { useRef, useState } from "react";
 import { api, toIpcError } from "@ossiframe/client";
-import { Button, Notice, errorMessage, localTime } from "@ossiframe/ui";
+import {
+  Button,
+  Checkbox,
+  Code,
+  Notice,
+  PageLink,
+  Section,
+  Status,
+  errorMessage,
+  localTime,
+} from "@ossiframe/ui";
 import type { ResourcesEvidence } from "./audit-types";
 import { buildReport, saveReport, type ReportFormat, type ReportInput } from "./report-api";
 import { incompleteLabel, coverageLabel, useScanEntry, useServerEndpoint } from "./scan-store";
@@ -137,31 +147,37 @@ export function ReportsPage({ serverId, connected }: { serverId: string; connect
   }
 
   return (
-    <div className="flex flex-col gap-4">
-      <section className="flex flex-col gap-2 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-        <h2 className="text-sm font-semibold">Report</h2>
-        <p className="text-sm text-slate-700 dark:text-slate-300">
+    <div className="flex flex-col gap-5">
+      <Section title="Report">
+        <p className="text-body text-fg">
           A report is a snapshot of the latest assessment of this server, saved as a JSON or HTML file. Review the
           report before you share it. Ossiframe does not check the text read from the server for sensitive data.
         </p>
-        <h3 className="mt-1 text-xs font-semibold text-slate-500 uppercase dark:text-slate-400">What the report contains</h3>
-        <ul className="list-disc pl-5 text-sm text-slate-700 dark:text-slate-300">
+        <h3 className="text-label font-semibold text-fg-muted">What the report contains</h3>
+        <ul className="list-disc pl-5 text-body text-fg">
           {CONTENTS.map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
-        <p className="text-xs text-slate-500">
+        <p className="text-label text-fg-muted">
           It does not contain passwords, passphrases, key files or key paths, or the SSH username.
         </p>
-      </section>
-
+      </Section>
       {entry.scanId === 0 || running || !hasScan ? (
         <Notice tone="warn">
-          {running
-            ? "An assessment is running. Wait for it to finish or cancel it to create a report."
-            : connected
-              ? "No assessment results for this server yet. Run an assessment from the Overview page to create a report."
-              : "No assessment results for this server. Connect and run an assessment from the Overview page to create a report."}
+          {running ? (
+            "An assessment is running. Wait for it to finish or cancel it to create a report."
+          ) : (
+            <>
+              {connected
+                ? "No assessment results for this server yet. Run an assessment from the "
+                : "No assessment results for this server. Connect and run an assessment from the "}
+              <PageLink to="linux-inventory" fallback="Overview">
+                Overview
+              </PageLink>{" "}
+              page to create a report.
+            </>
+          )}
         </Notice>
       ) : (
         <>
@@ -176,68 +192,61 @@ export function ReportsPage({ serverId, connected }: { serverId: string; connect
               {entry.staleAt ? ` (connection lost ${localTime(entry.staleAt)})` : ""}. The report will say so.
             </Notice>
           )}
-          {coverage && <p className="text-sm text-slate-700 dark:text-slate-300">{coverage}</p>}
+          {coverage && <p className="text-body text-fg">{coverage}</p>}
         </>
       )}
-
-      <section className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
-        <label className="flex items-start gap-2 text-sm">
-          <input
-            type="checkbox"
-            className="mt-1"
+      <Section title="Export">
+        <div className="flex flex-col gap-1">
+          <Checkbox
             checked={redact}
             disabled={busy}
             onChange={(e) => setRedact(e.target.checked)}
+            label={<span className="font-medium">Omit connection address</span>}
           />
-          <span>
-            <span className="font-medium">Omit connection address</span>
-            <span className="block text-xs text-slate-500">
-              Removes only the configured connection address. Hostnames, service names, package versions, ports,
-              process names and file paths remain. The report is not anonymized. Review it before sharing.
-            </span>
-          </span>
-        </label>
-
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <span>Preview format:</span>
-          {(["json", "html"] as const).map((f) => (
-            <label key={f} className="flex items-center gap-1.5">
-              <input
-                type="radio"
-                name="report-format"
-                checked={format === f}
-                disabled={busy}
-                onChange={() => void changeFormat(f)}
-              />
-              {f === "json" ? "JSON" : "HTML source"}
-            </label>
-          ))}
+          <p className="pl-5.5 text-label text-fg-muted">
+            Removes only the configured connection address. Hostnames, service names, package versions, ports,
+            process names and file paths remain. The report is not anonymized. Review it before sharing.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 text-body">
+          <span id="report-format-label" className="text-fg-muted">Preview format</span>
+          <div role="radiogroup" aria-labelledby="report-format-label" className="flex items-center gap-3">
+            {(["json", "html"] as const).map((f) => (
+              <label key={f} className="flex items-center gap-1.5 text-fg">
+                <input
+                  type="radio"
+                  name="report-format"
+                  className="accent-accent"
+                  checked={format === f}
+                  disabled={busy}
+                  onChange={() => void changeFormat(f)}
+                />
+                {f === "json" ? "JSON" : "HTML source"}
+              </label>
+            ))}
+          </div>
           <Button variant="secondary" disabled={!hasScan || busy} onClick={() => void prepare()}>
             {snapshot ? "Refresh report" : "Prepare report"}
           </Button>
+          {busy && <Status tone="busy">Working…</Status>}
         </div>
-
         {outdated && (
           <Notice tone="warn">
             The assessment or the setting changed after this preview. Refresh the report before exporting.
           </Notice>
         )}
         {feedback && <Notice tone={feedback.tone}>{feedback.text}</Notice>}
-
         {preview && (
           <>
-            <p className="text-xs text-slate-500">
+            <p className="text-label text-fg-muted">
               Preview ({preview.format === "json" ? "JSON" : "HTML source, shown as text"}) of the snapshot frozen
               {snapshot ? ` from scan started ${localTime(snapshot.report.scan.startedAt)}` : ""}
               {snapshot?.redact ? ", connection address omitted" : ", connection address included"}. The saved file
               is built again when you export, so its generation time differs.
             </p>
-            <pre className="max-h-96 overflow-auto rounded-md border border-slate-200 bg-slate-50 p-3 text-xs break-words whitespace-pre-wrap dark:border-slate-800 dark:bg-slate-900">
-              {preview.text}
-            </pre>
+            <Code maxHeight={384}>{preview.text}</Code>
           </>
         )}
-
         <div className="flex flex-wrap gap-2">
           <Button disabled={!canExport} onClick={() => void exportAs("json")}>
             Export JSON
@@ -247,9 +256,9 @@ export function ReportsPage({ serverId, connected }: { serverId: string; connect
           </Button>
         </div>
         {!canExport && hasScan && !outdated && (
-          <p className="text-xs text-slate-500">Prepare the report to enable export.</p>
+          <p className="text-label text-fg-muted">Prepare the report to enable export.</p>
         )}
-      </section>
+      </Section>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import type { OperationState } from "@ossiframe/client";
-import { StatusBadge, type Tone } from "@ossiframe/ui";
+import { StatusBadge, type StepStatus, type Tone } from "@ossiframe/ui";
 
 /** The shared design-system section (title row and divider, not a card). */
 export { Section } from "@ossiframe/ui";
@@ -24,6 +24,11 @@ const APP_STATE: Record<string, [Tone, string]> = {
   removed: ["neutral", "Removed"],
 };
 
+/** Display label of an application state. */
+export function appStateLabel(state: string): string {
+  return APP_STATE[state]?.[1] ?? state;
+}
+
 export function AppStateBadge({ state }: { state: string }) {
   const [tone, label] = APP_STATE[state] ?? ["neutral", state];
   return <StatusBadge tone={tone}>{label}</StatusBadge>;
@@ -39,9 +44,32 @@ const OP_STATE: Record<OperationState, [Tone, string]> = {
   unknownOutcome: ["warn", "Outcome unknown"],
 };
 
+/** Label and tone of an operation state, for `OperationHeader`. */
+export function operationStateInfo(state: OperationState): { tone: Tone; label: string } {
+  const [tone, label] = OP_STATE[state];
+  return { tone, label };
+}
+
 export function OperationBadge({ state }: { state: OperationState }) {
   const [tone, label] = OP_STATE[state];
   return <StatusBadge tone={tone}>{label}</StatusBadge>;
+}
+
+/** Maps an operation step status string from the backend to the shared `StepStatus`. */
+export function toStepStatus(status: string): StepStatus {
+  switch (status) {
+    case "succeeded":
+    case "failed":
+    case "running":
+    case "skipped":
+    case "cancelled":
+      return status;
+    case "unknownOutcome":
+    case "unknown":
+      return "unknown";
+    default:
+      return "pending";
+  }
 }
 
 export const TYPE_LABEL: Record<string, string> = { laravel: "Laravel", php: "PHP", static: "Static" };

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
-import { Button, Dialog, KeyValue, Mono, Notice, errorMessage } from "@ossiframe/ui";
+import { Button, DataTable, Dialog, EmptyState, KeyValue, Metric, Mono, Notice, PageLink, Section, Toolbar, errorMessage } from "@ossiframe/ui";
 import { ApproveDialog } from "./ApproveDialog";
-import { Bullets, Section, Table, Td, mb } from "./parts";
+import { Bullets, mb } from "./parts";
 import { approvePlan, clearError, discardPlan, releaseStaleLock, useServerEntry } from "./store";
 
 function useNow(intervalMs: number): number {
@@ -33,10 +33,18 @@ export function PlanPage({ serverId, connected }: { serverId: string; connected:
       <div className="flex flex-col gap-4">
         {err && <Notice tone="error">{errorMessage(err)}</Notice>}
         {lockBusy && <StaleLock onRelease={() => setReleasing(true)} />}
-        <p className="text-sm text-slate-500">
-          There is no plan to review. Choose what to add on the Software page and select Review install plan. A plan expires after a
-          few minutes and can be approved once.
-        </p>
+        <EmptyState
+          title="There is no plan to review"
+          description={
+            <>
+              Choose what to add on{" "}
+              <PageLink to="ubuntu-provisioning/software" fallback="the Software tab">
+                the Software tab
+              </PageLink>{" "}
+              and select Review install plan. A plan expires after a few minutes and can be approved once.
+            </>
+          }
+        />
         {releasing && <ReleaseDialog serverId={serverId} onClose={() => setReleasing(false)} />}
       </div>
     );
@@ -52,7 +60,12 @@ export function PlanPage({ serverId, connected }: { serverId: string; connected:
       {err && <Notice tone="error">{errorMessage(err)}</Notice>}
       {lockBusy && <StaleLock onRelease={() => setReleasing(true)} />}
       {expired ? (
-        <Notice tone="warn">This plan expired and nothing was changed. Create a new one on the Software page.</Notice>
+        <Notice tone="warn">This plan expired and nothing was changed. Create a new one on{" "}
+          <PageLink to="ubuntu-provisioning/software" fallback="the Software tab">
+            the Software tab
+          </PageLink>
+          .
+        </Notice>
       ) : (
         <Notice tone="info">
           Nothing has been changed yet. This plan expires in <span className="tabular-nums">{remaining(left)}</span>.
@@ -77,80 +90,85 @@ export function PlanPage({ serverId, connected }: { serverId: string; connected:
 
       <Section title={`Packages to install (${plan.packages.length})`}>
         {plan.packages.length === 0 ? (
-          <p className="text-sm text-slate-500">Nothing to install. Approving only checks that the selected components work.</p>
+          <p className="text-body text-fg-muted">Nothing to install. Approving only checks that the selected components work.</p>
         ) : (
           <>
-            <p className="font-mono text-[13px] break-words">{plan.packages.map((p) => p.name).join(" ")}</p>
-            <p className="text-xs text-slate-500">APT may install additional dependencies that are not listed here.</p>
+            <p className="font-mono text-label break-words text-fg">{plan.packages.map((p) => p.name).join(" ")}</p>
+            <p className="text-label text-fg-muted">APT may install additional dependencies that are not listed here.</p>
           </>
         )}
       </Section>
 
       <Section title="Expected service changes">
         {plan.services.length === 0 ? (
-          <p className="text-sm text-slate-500">None listed.</p>
+          <p className="text-body text-fg-muted">None listed.</p>
         ) : (
-          <Table head={["Service", "Effect"]}>
-            {plan.services.map((s) => (
-              <tr key={s.unit}>
-                <Td mono>{s.unit}</Td>
-                <Td>{s.effect}</Td>
-              </tr>
-            ))}
-          </Table>
+          <DataTable
+            label="Expected service changes"
+            rows={plan.services}
+            rowKey={(s) => s.unit}
+            columns={[
+              { key: "unit", header: "Service", cell: (s) => <Mono>{s.unit}</Mono> },
+              { key: "effect", header: "Effect", cell: (s) => s.effect },
+            ]}
+          />
         )}
       </Section>
 
       <Section title="Steps">
         {plan.steps.length === 0 ? (
-          <p className="text-sm text-slate-500">No steps. Verification only.</p>
+          <p className="text-body text-fg-muted">No steps. Verification only.</p>
         ) : (
-          <ol className="list-decimal space-y-1 pl-5 text-sm">
-            {plan.steps.map((s) => (
-              <li key={s.id}>{s.title}</li>
-            ))}
-          </ol>
+          <DataTable
+            label="Steps"
+            rows={plan.steps.map((s, i) => ({ n: i + 1, id: s.id, title: s.title }))}
+            rowKey={(s) => s.id}
+            columns={[
+              { key: "n", header: "#", className: "w-10 text-fg-muted tabular-nums", cell: (s) => s.n },
+              { key: "title", header: "Step", cell: (s) => s.title },
+            ]}
+          />
         )}
       </Section>
 
       <Section title="Privileges and resources">
         {plan.privileges.length === 0 ? (
-          <p className="text-sm text-slate-500">No command runs as root.</p>
+          <p className="text-body text-fg-muted">No command runs as root.</p>
         ) : (
           <Bullets items={plan.privileges} />
         )}
-        <p className="text-sm">
-          About {mb(plan.resources.diskMbNeeded)} of disk and at least {mb(plan.resources.memMbMin)} of memory.
-        </p>
+        <div className="flex flex-wrap gap-x-10 gap-y-3">
+          <Metric label="Disk needed (about)" value={mb(plan.resources.diskMbNeeded)} />
+          <Metric label="Memory (at least)" value={mb(plan.resources.memMbMin)} />
+        </div>
       </Section>
 
       <Section title="Limitations">
         {plan.limitations.length === 0 ? (
-          <p className="text-sm text-slate-500">Nothing is installed, so there is nothing to roll back.</p>
+          <p className="text-body text-fg-muted">Nothing is installed, so there is nothing to roll back.</p>
         ) : (
           <Bullets items={plan.limitations} />
         )}
       </Section>
 
-      <details className="text-sm">
-        <summary className="cursor-pointer text-slate-600 dark:text-slate-400">Technical details</summary>
-        <div className="mt-2 flex flex-col gap-1">
-          <span className="text-xs text-slate-500">Plan digest (SHA-256)</span>
+      <details className="rounded-md border border-border text-body">
+        <summary className="cursor-pointer px-3 py-1.5 text-label font-medium text-fg-muted hover:text-fg">Technical details</summary>
+        <div className="flex flex-col gap-1 border-t border-border px-3 py-2">
+          <span className="text-label text-fg-muted">Plan digest (SHA-256)</span>
           <Mono>{dto.digest}</Mono>
-          <span className="text-xs text-slate-500">Plan id</span>
+          <span className="text-label text-fg-muted">Plan id</span>
           <Mono>{dto.planId}</Mono>
         </div>
       </details>
-
-      <div className="flex flex-wrap gap-2">
+      <Toolbar>
         <Button disabled={!connected || expired || busyApprove} onClick={() => setReviewing(true)}>
           Review and approve…
         </Button>
         <Button variant="secondary" disabled={busyApprove} onClick={() => discardPlan(serverId)}>
           Discard plan
         </Button>
-        {!connected && <span className="self-center text-sm text-slate-500">Connect to approve.</span>}
-      </div>
+        {!connected && <span className="text-body text-fg-muted">Connect to approve.</span>}
+      </Toolbar>
 
       {reviewing && !expired && (
         <ApproveDialog
@@ -171,7 +189,7 @@ export function PlanPage({ serverId, connected }: { serverId: string; connected:
 function StaleLock({ onRelease }: { onRelease: () => void }) {
   return (
     <div className="flex flex-wrap items-center gap-3">
-      <span className="text-sm text-slate-600 dark:text-slate-400">
+      <span className="text-body text-fg-muted">
         If the holder above is an Ossiframe operation that no longer exists, the lock may be stale.
       </span>
       <Button size="sm" variant="secondary" onClick={onRelease}>
@@ -195,7 +213,7 @@ function ReleaseDialog({ serverId, onClose }: { serverId: string; onClose: () =>
             Cancel
           </Button>
           <Button
-            variant="destructive"
+            variant="danger"
             disabled={busy}
             onClick={() => {
               setBusy(true);
@@ -210,7 +228,7 @@ function ReleaseDialog({ serverId, onClose }: { serverId: string; onClose: () =>
         </>
       }
     >
-      <p className="text-sm">
+      <p className="text-body text-fg">
         The app checks the server first and refuses to release the lock while an Ossiframe step unit, an apt or dpkg process or a
         held package lock file exists. The decision and the evidence are recorded.
       </p>

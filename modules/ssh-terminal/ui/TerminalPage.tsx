@@ -1,6 +1,16 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { TERMINAL_LIMITS, type TerminalCloseReason } from "@ossiframe/client";
-import { Button, Dialog, Notice, cn } from "@ossiframe/ui";
+import {
+  Button,
+  Code,
+  Dialog,
+  DisconnectedState,
+  EmptyState,
+  IconButton,
+  Kbd,
+  cn,
+  icons,
+} from "@ossiframe/ui";
 import { TerminalView } from "./TerminalView";
 import {
   MAX_PASTE_CHARS,
@@ -35,6 +45,26 @@ function preview(text: string): { lines: string[]; count: number } {
   const all = text.split(/\r\n|\r|\n/);
   const lines = all.slice(0, PREVIEW_LINES).map((l) => (l.length > PREVIEW_LINE_CHARS ? `${l.slice(0, PREVIEW_LINE_CHARS)}…` : l));
   return { lines, count: all.length };
+}
+
+const { CircleAlert, Info, Plus, X } = icons;
+
+/** Slim one-line banner under the tab strip. */
+function Banner({ tone, children, action }: { tone: "info" | "warn"; children: ReactNode; action?: ReactNode }) {
+  const Icon = tone === "warn" ? CircleAlert : Info;
+  return (
+    <div
+      role={tone === "warn" ? "alert" : "status"}
+      className={cn(
+        "flex min-h-7 items-center gap-2 rounded-md border px-2.5 py-1 text-label text-fg",
+        tone === "warn" ? "border-warn/50 bg-warn/10" : "border-border bg-sidebar",
+      )}
+    >
+      <Icon aria-hidden size={14} className={cn("shrink-0", tone === "warn" ? "text-warn" : "text-info")} />
+      <span className="min-w-0 flex-1">{children}</span>
+      {action}
+    </div>
+  );
 }
 
 /** The Terminal tab of Deploy and of generated apps that opt in. */
@@ -101,56 +131,68 @@ export function TerminalPage({ serverId, connected }: { serverId: string; connec
     if (activeId === t.id) setActiveId(null);
   };
 
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const onTabsKey = (e: ReactKeyboardEvent) => {
+    if (tabs.length === 0) return;
+    const i = Math.max(0, tabs.findIndex((t) => t.id === active?.id));
+    let next = -1;
+    if (e.key === "ArrowRight") next = (i + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (i - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    const t = tabs[next];
+    if (!t) return;
+    e.preventDefault();
+    setActiveId(t.id);
+    tabRefs.current[t.id]?.focus();
+  };
   const p = pending ? preview(pending.text) : null;
-
+  const showStrip = tabs.length > 0 || connected;
   return (
-    <div className={cn("flex flex-col gap-3", full && "fixed inset-0 z-30 gap-2 bg-white p-3 dark:bg-slate-950")}>
-      {!connected && tabs.length === 0 && <Notice tone="info">Connect to this server to open a terminal.</Notice>}
-
-      {(tabs.length > 0 || connected) && (
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="tablist" className="flex flex-wrap items-center gap-1">
-            {tabs.map((t) => (
-              <div
-                key={t.id}
-                className={cn(
-                  "flex items-center rounded-md border text-sm",
-                  t.id === active?.id
-                    ? "border-slate-400 bg-slate-100 dark:border-slate-600 dark:bg-slate-800"
-                    : "border-slate-200 dark:border-slate-800",
-                )}
-              >
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={t.id === active?.id}
-                  className="px-2.5 py-1"
-                  onClick={() => setActiveId(t.id)}
+    <div className={cn("flex flex-col gap-2", full && "fixed inset-0 z-30 bg-surface p-3")}>
+      {!connected && tabs.length === 0 && <DisconnectedState message="Connect to this server to open a terminal." />}
+      {showStrip && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border">
+          <div role="tablist" aria-label="Terminals" onKeyDown={onTabsKey} className="flex min-w-0 flex-wrap items-center gap-1">
+            {tabs.map((t) => {
+              const selected = t.id === active?.id;
+              return (
+                <div
+                  key={t.id}
+                  className={cn(
+                    "-mb-px flex items-center border-b-2",
+                    selected ? "border-accent text-fg" : "border-transparent text-fg-muted hover:text-fg",
+                  )}
                 >
-                  {t.title}
-                  {t.status === "closed" ? " (ended)" : ""}
-                </button>
-                <button
-                  type="button"
-                  aria-label={`Close ${t.title}`}
-                  title="Close"
-                  className="px-1.5 py-1 text-slate-500 hover:text-slate-900 dark:hover:text-slate-100"
-                  onClick={() => closeActive(t)}
-                >
-                  ×
-                </button>
-              </div>
-            ))}
+                  <button
+                    ref={(el) => {
+                      tabRefs.current[t.id] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    tabIndex={selected ? 0 : -1}
+                    className="h-8 rounded-sm px-2 text-body focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-focus"
+                    onClick={() => setActiveId(t.id)}
+                  >
+                    {t.title}
+                    {t.status === "closed" ? " (ended)" : ""}
+                  </button>
+                  <IconButton size="sm" label={`Close ${t.title}`} icon={<X size={14} />} onClick={() => closeActive(t)} />
+                </div>
+              );
+            })}
             <Button
               size="sm"
-              variant="secondary"
+              variant="ghost"
               onClick={open}
               disabled={!connected || tabs.length >= TERMINAL_LIMITS.maxPerServer}
             >
+              <Plus aria-hidden size={14} />
               New terminal
             </Button>
           </div>
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex items-center gap-1 pb-1">
             <Button size="sm" variant="ghost" disabled={!active} onClick={() => active && copySelection(active.id)}>
               Copy
             </Button>
@@ -169,58 +211,52 @@ export function TerminalPage({ serverId, connected }: { serverId: string; connec
           </div>
         </div>
       )}
-
       {tabs.length === 0 && connected && (
-        <div className="flex flex-col items-start gap-2">
-          <p className="text-sm text-slate-600 dark:text-slate-400">
-            A terminal gives you a shell on this server over the existing SSH connection.
-          </p>
-          <Button onClick={open}>Open terminal</Button>
-        </div>
+        <EmptyState
+          title="No terminal open"
+          description="A terminal gives you a shell on this server over the existing SSH connection."
+          action={<Button onClick={open}>Open terminal</Button>}
+        />
       )}
-
-      {note && <Notice tone="warn">{note}</Notice>}
-
+      {note && <Banner tone="warn">{note}</Banner>}
       {active?.status === "open" && active.user !== null && (
-        <Notice tone="info">
-          Commands you type run directly on the server as {active.user}. Ossiframe does not review them.
-        </Notice>
+        <Banner tone="info">Commands you type run directly on the server as {active.user}. Ossiframe does not review them.</Banner>
       )}
       {active?.status === "open" && active.operationActive && (
-        <Notice tone="warn">
-          An Ossiframe operation is running or needs review on this server. Commands you type here can interfere with it.
-        </Notice>
+        <Banner tone="warn">An Ossiframe operation is running or needs review on this server. Commands you type here can interfere with it.</Banner>
       )}
       {active?.status === "closed" && (
-        <Notice tone={active.reason === "exited" || active.reason === "closedByUser" ? "info" : "warn"}>
-          <div className="flex flex-wrap items-center gap-3">
-            <span>{active.error ?? endedText(active.reason, active.exitCode)}</span>
-            {connected && (
+        <Banner
+          tone={active.reason === "exited" || active.reason === "closedByUser" ? "info" : "warn"}
+          action={
+            connected ? (
               <Button size="sm" onClick={() => restartTab(active.id)}>
                 New session
               </Button>
-            )}
-          </div>
-        </Notice>
+            ) : undefined
+          }
+        >
+          Session ended. {active.error ?? endedText(active.reason, active.exitCode)}
+        </Banner>
       )}
-
       {active && (
         <div
-          className={cn(
-            "min-h-0 rounded-md bg-[#0b1120] p-2",
-            full ? "flex-1" : "h-[480px]",
-          )}
+          data-terminal
+          className={cn("min-h-0 rounded-md border border-border bg-surface p-2", full ? "flex-1" : "h-[480px]")}
         >
           <TerminalView key={active.id} tabId={active.id} onPaste={requestPaste} onExitFullscreen={() => setFull(false)} />
         </div>
       )}
-
+      {full && (
+        <p className="text-label text-fg-muted">
+          <Kbd>Esc</Kbd> outside the terminal or <Kbd>Shift</Kbd> <Kbd>Esc</Kbd> inside it leaves full screen.
+        </p>
+      )}
       <Dialog
         open={pending !== null}
         onOpenChange={(o) => !o && setPending(null)}
         title="Paste multiple lines?"
         description="Pasted lines run as soon as they reach the shell. Check them first."
-        className="z-50"
         footer={
           <>
             <Button variant="secondary" onClick={() => setPending(null)}>
@@ -232,13 +268,11 @@ export function TerminalPage({ serverId, connected }: { serverId: string; connec
       >
         {p && pending && (
           <div className="flex flex-col gap-1">
-            <p className="text-xs text-slate-500">
+            <p className="text-label text-fg-muted">
               {p.count} lines, {pending.text.length.toLocaleString()} characters
               {p.count > PREVIEW_LINES ? `. The first ${PREVIEW_LINES} lines are shown.` : "."}
             </p>
-            <pre className="max-h-64 overflow-auto rounded-md bg-slate-100 p-2 font-mono text-xs break-all whitespace-pre-wrap dark:bg-slate-800">
-              {p.lines.join("\n")}
-            </pre>
+            <Code maxHeight={256}>{p.lines.join("\n")}</Code>
           </div>
         )}
       </Dialog>

@@ -1,6 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
 import type { AiContextInput } from "@ossiframe/client";
-import { AssistProvider, Button, ResizeHandle, useResizable, type AssistValue } from "@ossiframe/ui";
+import { AssistProvider, ResizeHandle, useResizable, type AssistValue } from "@ossiframe/ui";
 import { AssistPanel } from "./AssistPanel";
 
 interface Opened {
@@ -13,7 +13,7 @@ interface Opened {
 
 /**
  * Implements the assistant hook for apps. Wrap the app UI in it. `open()` shows a
- * right-side panel. It does not contact the AI provider: the panel asks the user
+ * right-side panel next to the app, which narrows to make room. It does not contact the AI provider: the panel asks the user
  * to click Send first.
  */
 export function CopilotProvider({ children }: { children: ReactNode }) {
@@ -27,25 +27,27 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   );
   return (
     <AssistProvider value={value}>
-      {children}
-      {opened && (
+      {/* The panel sits beside the app and narrows it, so it never covers page content. */}
+      <div className="flex h-screen">
+        <div className="min-w-0 flex-1">{children}</div>
+        {opened && (
         <aside
           aria-label="AI assistant"
-          style={{ width: `min(${panel.width}px, 100vw)` }}
-          className="fixed top-0 right-0 z-40 flex h-screen flex-col border-l border-border bg-raised text-fg shadow-lg"
+          style={{ width: `min(${panel.width}px, 60vw)` }}
+          className="relative flex h-screen shrink-0 flex-col border-l border-border bg-raised text-fg"
         >
           <ResizeHandle resizable={panel} label="Resize assistant panel" />
-          <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-section font-semibold">AI assistant</h2>
-              <Button variant="ghost" size="sm" onClick={() => setOpened(null)}>
-                Close
-              </Button>
-          </div>
-          <AssistPanel key={opened.nonce} serverId={opened.serverId} context={opened.context} label={opened.label} />
-          </div>
+          <AssistPanel
+            key={opened.nonce}
+            serverId={opened.serverId}
+            context={opened.context}
+            label={opened.label}
+            onClose={() => setOpened(null)}
+            className="h-full"
+          />
         </aside>
-      )}
+        )}
+      </div>
     </AssistProvider>
   );
 }

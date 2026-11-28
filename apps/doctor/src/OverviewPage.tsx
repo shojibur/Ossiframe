@@ -8,10 +8,12 @@ import {
   Metric,
   Mono,
   Notice,
+  PageLink,
   Section,
   SeverityBadge,
   Status,
   localTime,
+  useWorkspaceNav,
   type StatusTone,
 } from "@ossiframe/ui";
 import {
@@ -19,12 +21,11 @@ import {
   SystemSection,
 } from "../../../modules/linux-inventory/ui/Overview";
 import { useServerEntry } from "../../../modules/linux-inventory/ui/info-store";
-import type { CheckResult, Severity } from "./audit-types";
+import { AUDIT_MODULE_ID, type CheckResult, type Severity } from "./audit-types";
 import {
   allChecks,
   auditStepsOf,
   cancelScan,
-  coverageLabel,
   incompleteLabel,
   scanStatus,
   startScan,
@@ -42,6 +43,7 @@ const SEVERITY_RANK: Record<Severity, number> = {
   info: 4,
 };
 const TOP_FINDINGS = 8;
+const DIAGNOSTICS_PAGE = `${AUDIT_MODULE_ID}:diagnostics`;
 
 const NA = <span className="text-fg-faint">n/a</span>;
 
@@ -72,24 +74,32 @@ function AssessmentSection({
   const sum = summarize(entry);
   const status = scanStatus(entry);
   const incomplete = incompleteLabel(entry);
-  const coverage = coverageLabel(entry);
+  const nav = useWorkspaceNav();
   const total = entry.steps.length;
   const index = entry.current ? entry.steps.indexOf(entry.current) + 1 : 0;
   const errorSteps = Object.entries(entry.stepErrors);
   const tone: StatusTone = running
     ? "busy"
     : status === "complete"
-      ? "ok"
+      ? sum.coverage.notAssessed > 0
+        ? "warn"
+        : "ok"
       : status === "incomplete"
         ? "warn"
         : "neutral";
-  const statusText = running
+  const notAssessed = sum.coverage.notAssessed;
+  const statusWord = running
     ? "Running"
     : status === "complete"
       ? "Complete"
       : status === "incomplete"
         ? "Incomplete"
         : "Not run";
+  // One statement: scan status and coverage together. Not assessed is never shown as passed.
+  const statusText =
+    !running && status !== null && notAssessed > 0
+      ? `${statusWord} · ${notAssessed} ${notAssessed === 1 ? "check" : "checks"} not assessed`
+      : statusWord;
   const { all, top } = topFindings(allChecks(entry));
 
   const aside = (
@@ -175,10 +185,7 @@ function AssessmentSection({
       ) : (
         <>
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Status tone={tone}>Scan status: {statusText}</Status>
-            {coverage && (
-              <span className="text-body text-fg-muted">{coverage}</span>
-            )}
+            <Status tone={tone}>{statusText}</Status>
           </div>
           <div
             className="flex flex-wrap items-center gap-x-5 gap-y-2"
@@ -198,6 +205,11 @@ function AssessmentSection({
             label="Top findings"
             rows={top}
             rowKey={(c) => `${c.ruleId}/${c.resource ?? ""}`}
+            onRowClick={
+              nav.canGoTo(DIAGNOSTICS_PAGE)
+                ? () => nav.goTo(DIAGNOSTICS_PAGE)
+                : undefined
+            }
             empty="No findings were reported. Checks that were not assessed are not covered by this result."
             columns={[
               {
@@ -226,10 +238,14 @@ function AssessmentSection({
               },
             ]}
           />
-          {all.length > top.length && (
+          {all.length > 0 && (
             <p className="text-label text-fg-muted">
-              Showing the {top.length} most severe of {all.length} findings. The
-              full list is on the Diagnostics page.
+              {all.length > top.length
+                ? `Showing the ${top.length} most severe of ${all.length} findings. `
+                : ""}
+              <PageLink to={DIAGNOSTICS_PAGE} fallback="Findings are listed on the Diagnostics page.">
+                View all in Diagnostics
+              </PageLink>
             </p>
           )}
           <KeyValue

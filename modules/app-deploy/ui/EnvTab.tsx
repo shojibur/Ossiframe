@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { appsApi, toIpcError, type AppDto, type EnvChange, type EnvEntryDto } from "@ossiframe/client";
-import { Button, Input, Mono, Notice, StatusBadge, errorMessage } from "@ossiframe/ui";
+import { Button, Input, LoadingState, Mono, Notice, StatusBadge, errorMessage } from "@ossiframe/ui";
 import type { Review } from "./AppDetail";
 import { Section } from "./parts";
 
@@ -125,30 +125,32 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
       {error && <Notice tone="error">{error}</Notice>}
       {localProblem && <Notice tone="warn">{localProblem}</Notice>}
       {entries === null ? (
-        !error && <p className="text-sm text-slate-500">Loading…</p>
+        !error && <LoadingState label="Loading environment…" rows={3} />
       ) : entries.length === 0 && added.length === 0 ? (
-        <p className="text-sm text-slate-600 dark:text-slate-400">No environment variables found. Add one below.</p>
+        <p className="text-body text-fg-muted">No environment variables found. Add one below.</p>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
+        <div className="overflow-x-auto rounded-md border border-border">
+          <table aria-label="Environment variables" className="w-full text-left text-body">
             <thead>
-              <tr className="text-xs text-slate-500">
-                <th className="py-1 pr-3 font-medium">Key</th>
-                <th className="py-1 pr-3 font-medium">Value</th>
-                <th className="py-1 font-medium" />
+              <tr className="bg-sidebar text-label text-fg-muted">
+                <th scope="col" className="px-3 py-1.5 font-medium">Key</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">Value</th>
+                <th scope="col" className="px-3 py-1.5 font-medium">
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
               {entries.map((e) => {
                 const removed = deletes.has(e.key);
                 return (
-                  <tr key={e.key} className="border-t border-slate-200 align-top dark:border-slate-800">
-                    <td className={`py-2 pr-3 ${removed ? "line-through opacity-60" : ""}`}>
+                  <tr key={e.key} className="border-t border-border align-top">
+                    <td className={`px-3 py-2 ${removed ? "line-through opacity-60" : ""}`}>
                       <Mono>{e.key}</Mono>
                     </td>
-                    <td className="py-2 pr-3">
+                    <td className="px-3 py-2">
                       {removed ? (
-                        <span className="text-xs text-slate-500">Will be removed</span>
+                        <span className="text-label text-fg-muted">Will be removed</span>
                       ) : e.secret ? (
                         replacing.has(e.key) ? (
                           <Input
@@ -161,7 +163,7 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
                           />
                         ) : (
                           <span className="flex flex-wrap items-center gap-2">
-                            <span className="text-slate-500">•••••• (hidden)</span>
+                            <span className="text-fg-muted">•••••• (hidden)</span>
                             <StatusBadge tone={e.isSet ? "ok" : "neutral"}>{e.isSet ? "Set" : "Not set"}</StatusBadge>
                           </span>
                         )
@@ -173,7 +175,7 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
                         />
                       )}
                     </td>
-                    <td className="flex flex-wrap justify-end gap-1 py-2">
+                    <td className="flex flex-wrap justify-end gap-1 px-3 py-2">
                       {e.secret && !removed && (
                         <Button
                           size="sm"
@@ -197,8 +199,8 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
                 );
               })}
               {added.map((a, i) => (
-                <tr key={`new-${i}`} className="border-t border-slate-200 align-top dark:border-slate-800">
-                  <td className="py-2 pr-3">
+                <tr key={`new-${i}`} className="border-t border-border align-top">
+                  <td className="px-3 py-2">
                     <Input
                       aria-label="New key"
                       placeholder="KEY_NAME"
@@ -206,7 +208,7 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
                       onChange={(ev) => setAdded(added.map((x, n) => (n === i ? { ...x, key: ev.target.value } : x)))}
                     />
                   </td>
-                  <td className="py-2 pr-3">
+                  <td className="px-3 py-2">
                     <Input
                       aria-label="New value"
                       placeholder="Value"
@@ -214,7 +216,7 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
                       onChange={(ev) => setAdded(added.map((x, n) => (n === i ? { ...x, value: ev.target.value } : x)))}
                     />
                   </td>
-                  <td className="py-2 text-right">
+                  <td className="px-3 py-2 text-right">
                     <Button size="sm" variant="ghost" onClick={() => setAdded(added.filter((_, n) => n !== i))}>
                       Remove row
                     </Button>
@@ -236,7 +238,7 @@ export function EnvTab({ app, connected, onReview }: { app: AppDto; connected: b
           Discard
         </Button>
       </div>
-      <p className="text-xs text-slate-500">
+      <p className="text-label text-fg-muted">
         Secret values are never shown. You can only replace them. Changes are reviewed and approved before anything is written.
         {app.appType === "laravel" ? " For Laravel, the config cache will be refreshed after the change." : ""}
       </p>
