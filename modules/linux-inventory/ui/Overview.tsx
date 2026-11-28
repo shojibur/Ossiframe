@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { api, type DiskInfo, type ServerInfo } from "@ossiframe/client";
-import { Button, KeyValue, Notice, diskUsedPercent, duration, gib, kbToGib, localTime } from "@ossiframe/ui";
+import { AssistButton, Button, KeyValue, Notice, diskUsedPercent, duration, gib, kbToGib, localTime } from "@ossiframe/ui";
 import { loadServerInfo, useServerEntry } from "./info-store";
 
 function unavailable(info: ServerInfo, probes: string[]): ReactNode {
@@ -107,6 +107,9 @@ export function Overview({ serverId, connected }: { serverId: string; connected:
           ) : (
             <Button onClick={() => void loadServerInfo(serverId)}>Refresh</Button>
           )}
+          <AssistButton serverId={serverId} context={{ kind: "server" }} label="This server">
+            Analyze with AI
+          </AssistButton>
         </div>
       )}
 

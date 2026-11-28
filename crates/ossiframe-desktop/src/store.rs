@@ -302,6 +302,37 @@ impl Store {
         Ok(())
     }
 
+    /// Reads a value from the generic `meta` key/value table.
+    pub fn get_meta(&self, key: &str) -> Result<Option<String>, StoreError> {
+        Ok(self
+            .db()
+            .query_row("SELECT value FROM meta WHERE key=?1", [key], |r| r.get(0))
+            .optional()?)
+    }
+
+    /// Writes a value to the `meta` table. Never store secrets here. The
+    /// `installation_id` key is reserved and cannot be changed.
+    pub fn set_meta(&self, key: &str, value: &str) -> Result<(), StoreError> {
+        if key == "installation_id" {
+            return Err(StoreError::Db("reserved meta key".into()));
+        }
+        self.db().execute(
+            "INSERT INTO meta (key, value) VALUES (?1, ?2)
+             ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            params![key, value],
+        )?;
+        Ok(())
+    }
+
+    /// Deletes a `meta` entry. Deleting a missing key succeeds.
+    pub fn delete_meta(&self, key: &str) -> Result<(), StoreError> {
+        if key == "installation_id" {
+            return Err(StoreError::Db("reserved meta key".into()));
+        }
+        self.db().execute("DELETE FROM meta WHERE key=?1", [key])?;
+        Ok(())
+    }
+
     /// True while the server has an operation that is pending, running,
     /// verifying or has an unknown outcome.
     pub fn has_unresolved_operation(&self, server_id: &str) -> Result<bool, StoreError> {
@@ -491,6 +522,20 @@ pub(crate) mod tests {
             created_at: now(),
             updated_at: now(),
         }
+    }
+
+    #[test]
+    fn meta_round_trip_and_reserved_key() {
+        let s = Store::open_in_memory().unwrap();
+        assert_eq!(s.get_meta("k").unwrap(), None);
+        s.set_meta("k", "a").unwrap();
+        s.set_meta("k", "b").unwrap();
+        assert_eq!(s.get_meta("k").unwrap().as_deref(), Some("b"));
+        s.delete_meta("k").unwrap();
+        s.delete_meta("k").unwrap();
+        assert_eq!(s.get_meta("k").unwrap(), None);
+        assert!(s.set_meta("installation_id", "x").is_err());
+        assert!(s.delete_meta("installation_id").is_err());
     }
 
     fn key(b: u8) -> PresentedHostKey {

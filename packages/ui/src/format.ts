@@ -1,4 +1,4 @@
-import type { IpcError, PlanReason } from "@ossiframe/client";
+import type { AiReason, IpcError, PlanReason } from "@ossiframe/client";
 
 export function gib(bytes: number): string {
   return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
@@ -63,6 +63,27 @@ function planMessage(reason: PlanReason, detail: string): string {
   }
 }
 
+function aiMessage(reason: AiReason, detail: string): string {
+  switch (reason) {
+    case "noProvider":
+      return "Choose an AI provider in AI settings.";
+    case "noKey":
+      return "Add your API key in AI settings.";
+    case "noConsent":
+      return "Accept the data-sharing consent for this server first.";
+    case "notConnected":
+      return "Connect to the server first.";
+    case "contextMismatch":
+      return "That item does not belong to the selected server.";
+    case "provider":
+      return detail ? `The AI provider returned an error: ${detail}` : "The AI provider returned an error.";
+    case "cancelled":
+      return "Cancelled.";
+    case "limit":
+      return detail ? `Stopped at a safety limit: ${detail}` : "Stopped at a safety limit.";
+  }
+}
+
 /** Plain-text message for an IPC error. */
 export function errorMessage(e: IpcError): string {
   switch (e.kind) {
@@ -108,6 +129,8 @@ export function errorMessage(e: IpcError): string {
       return `The operation failed: ${e.message}`;
     case "plan":
       return planMessage(e.reason, e.message);
+    case "ai":
+      return aiMessage(e.reason, e.message);
     case "internal":
       return "Something went wrong.";
   }

@@ -125,6 +125,23 @@ const PROVISION_COMMANDS: [&str; 10] = [
     "provision_list_operations",
 ];
 
+/// Command names the `ai-assistant` module adds (kept equal to
+/// `ossiframe_mod_ai_assistant::commands::COMMAND_NAMES` by a test).
+const AI_COMMANDS: [&str; 10] = [
+    "ai_get_settings",
+    "ai_set_provider",
+    "ai_set_key",
+    "ai_delete_key",
+    "ai_get_consent",
+    "ai_set_consent",
+    "ai_start",
+    "ai_ask",
+    "ai_cancel",
+    "ai_clear",
+];
+const AI_MODULE: &str = "ai-assistant";
+const AI_PATH: &str = "ossiframe_mod_ai_assistant";
+
 /// The template tokens, filled from validated inputs. The provisioning tokens
 /// are empty unless a privileged module is selected (the caller has already
 /// checked `--enable-provisioning`), so the default output has none of them.
@@ -139,6 +156,25 @@ pub fn starter_tokens(
 ) -> Tokens {
     let prov = modules.iter().find(|m| m.entry.privileged);
     let on = prov.is_some();
+    let ai = modules.iter().any(|m| m.id().as_str() == AI_MODULE);
+    let audit = modules.iter().any(|m| m.id().as_str() == "linux-audit");
+    let when_ai = |lines: Vec<String>| if ai { lines } else { Vec::new() };
+    // Extra `.chain(..)` calls for the test lists, in a fixed order.
+    let mut chain = String::from("COMMAND_NAMES.iter()");
+    let mut extra_len = String::from("COMMAND_NAMES.len()");
+    if on {
+        chain.push_str(".chain(PROVISION_COMMAND_NAMES)");
+        extra_len.push_str(" + PROVISION_COMMAND_NAMES.len()");
+    }
+    if ai {
+        chain.push_str(".chain(&AI_COMMAND_NAMES)");
+        extra_len.push_str(" + AI_COMMAND_NAMES.len()");
+    }
+    let loop_expr = if on || ai {
+        chain.clone()
+    } else {
+        "COMMAND_NAMES".to_owned()
+    };
     let ossiframe_deps = vec![
         dep_line("ossiframe-core", source, "crates/ossiframe-core", ""),
         dep_line(
@@ -163,7 +199,14 @@ pub fn starter_tokens(
                     m.id()
                 )
             } else {
-                dep_line(m.entry.crate_name, source, m.entry.crate_dir, "")
+                // `records` (operation records for "Diagnose failure") needs
+                // the desktop operation engine, so only provisioning apps get it.
+                let extra = match (m.entry.tauri_feature, on) {
+                    (true, true) => ", features = [\"records\"]",
+                    (true, false) => ", features = [\"tauri\"]",
+                    (false, _) => "",
+                };
+                dep_line(m.entry.crate_name, source, m.entry.crate_dir, extra)
             }
         })
         .collect();
@@ -176,32 +219,11 @@ pub fn starter_tokens(
         .inline("identifier", identifier)
         .inline("package_name", package_name)
         .inline("lib_name", lib_name)
-        .inline("setup_try", if on { "?;" } else { "" })
-        .inline(
-            "command_names_iter",
-            if on {
-                "COMMAND_NAMES.iter().chain(PROVISION_COMMAND_NAMES)"
-            } else {
-                "COMMAND_NAMES.iter()"
-            },
-        )
-        .inline(
-            "command_names_loop",
-            if on {
-                "COMMAND_NAMES.iter().chain(PROVISION_COMMAND_NAMES)"
-            } else {
-                "COMMAND_NAMES"
-            },
-        )
-        .inline(
-            "command_names_len",
-            if on {
-                "COMMAND_NAMES.len() + PROVISION_COMMAND_NAMES.len()"
-            } else {
-                "COMMAND_NAMES.len()"
-            },
-        )
-        .inline("permissions_comma", if on { "," } else { "" })
+        .inline("setup_try", if on || ai { "?;" } else { "" })
+        .inline("command_names_iter", chain)
+        .inline("command_names_loop", loop_expr)
+        .inline("command_names_len", extra_len)
+        .inline("permissions_comma", if on || ai { "," } else { "" })
         .lines(
             "provision_uses",
             when(vec![
@@ -212,8 +234,9 @@ pub fn starter_tokens(
         .lines(
             "provision_setup",
             when(vec![format!(
-                "provisioning::setup(app, Arc::new({}))",
-                prov.map_or("", |m| m.entry.type_path)
+                "provisioning::setup(app, Arc::new({})){}",
+                prov.map_or("", |m| m.entry.type_path),
+                if ai { "?;" } else { "" }
             )]),
         )
         .lines(
@@ -230,7 +253,7 @@ pub fn starter_tokens(
                 names()
                     .enumerate()
                     .map(|(i, n)| {
-                        let sep = if i == last { "" } else { "," };
+                        let sep = if i == last && !ai { "" } else { "," };
                         format!("\"allow-{}\"{sep}", n.replace('_', "-"))
                     })
                     .collect(),
@@ -241,6 +264,70 @@ pub fn starter_tokens(
             when(vec![
                 "use ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES;".to_owned(),
             ]),
+        )
+        .lines(
+            "ai_setup",
+            when_ai(if audit {
+                vec![
+                    format!("{AI_PATH}::commands::setup(app, {{"),
+                    "    // Explicit read-only tool allowlist. Nothing else is a tool.".to_owned(),
+                    format!("    let mut tools = {AI_PATH}::tools::inventory::all();"),
+                    format!("    tools.extend({AI_PATH}::tools::audit::all());"),
+                    "    tools".to_owned(),
+                    "})".to_owned(),
+                ]
+            } else {
+                vec![
+                    "// Explicit read-only tool allowlist. Nothing else is a tool.".to_owned(),
+                    format!("{AI_PATH}::commands::setup(app, {AI_PATH}::tools::inventory::all())"),
+                ]
+            }),
+        )
+        .lines(
+            "ai_handlers",
+            when_ai(
+                AI_COMMANDS
+                    .iter()
+                    .map(|n| format!("{AI_PATH}::commands::{n},"))
+                    .collect(),
+            ),
+        )
+        .lines(
+            "ai_build_names",
+            when_ai(AI_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines(
+            "ai_permissions",
+            when_ai(
+                AI_COMMANDS
+                    .iter()
+                    .enumerate()
+                    .map(|(i, n)| {
+                        let sep = if i == AI_COMMANDS.len() - 1 { "" } else { "," };
+                        format!("\"allow-{}\"{sep}", n.replace('_', "-"))
+                    })
+                    .collect(),
+            ),
+        )
+        .lines(
+            "ai_test_uses",
+            when_ai(vec![format!(
+                "use {AI_PATH}::commands::COMMAND_NAMES as AI_COMMAND_NAMES;"
+            )]),
+        )
+        .lines(
+            "copilot_import",
+            when_ai(vec![
+                "import { CopilotProvider } from \"./modules/ai-assistant\";".to_owned(),
+            ]),
+        )
+        .lines(
+            "copilot_open",
+            when_ai(vec!["<CopilotProvider>".to_owned()]),
+        )
+        .lines(
+            "copilot_close",
+            when_ai(vec!["</CopilotProvider>".to_owned()]),
         )
         .lines("ossiframe_deps", ossiframe_deps)
         .lines("module_deps", module_deps)
@@ -331,6 +418,93 @@ mod tests {
         assert!(
             on.contains("\"allow-provision-list-operations\"\n"),
             "last has no comma"
+        );
+    }
+
+    #[test]
+    fn ai_tokens_are_empty_without_the_module_and_filled_with_it() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let probe = "{{module_deps}}\n{{ai_setup}}\n{{ai_handlers}}\n{{ai_build_names}}\n{{ai_permissions}}\n{{ai_test_uses}}\n{{copilot_import}}\n{{copilot_open}}\n{{copilot_close}}\n[{{setup_try}}{{permissions_comma}}{{command_names_iter}}|{{command_names_loop}}|{{command_names_len}}]\n";
+        let off = render(probe, &tokens_for(&src, &["linux-audit"], false)).unwrap();
+        assert!(
+            !off.contains("ai_") && !off.contains("ai-assistant") && !off.contains("Copilot"),
+            "{off}"
+        );
+        assert!(
+            off.ends_with("[COMMAND_NAMES.iter()|COMMAND_NAMES|COMMAND_NAMES.len()]\n"),
+            "{off}"
+        );
+        // Inventory only: no audit tools.
+        let on = render(probe, &tokens_for(&src, &["ai-assistant"], false)).unwrap();
+        assert!(on.contains("ossiframe-mod-ai-assistant = { git = "));
+        assert!(on.contains("features = [\"tauri\"] }"), "{on}");
+        assert!(on.contains("tools::inventory::all())"), "{on}");
+        assert!(!on.contains("tools::audit"), "{on}");
+        for n in AI_COMMANDS {
+            let perm = format!("\"allow-{}\"", n.replace('_', "-"));
+            for needle in [
+                format!("ossiframe_mod_ai_assistant::commands::{n},"),
+                format!("\"{n}\","),
+                perm,
+            ] {
+                assert!(on.contains(&needle), "missing {needle}");
+            }
+        }
+        assert!(on.contains("\"allow-ai-clear\"\n"), "last has no comma");
+        assert!(on.contains("[?;,COMMAND_NAMES.iter().chain(&AI_COMMAND_NAMES)|"));
+        assert!(on.ends_with("COMMAND_NAMES.len() + AI_COMMAND_NAMES.len()]\n"));
+        assert!(on.contains("<CopilotProvider>") && on.contains("</CopilotProvider>"));
+        // With linux-audit the allowlist adds the audit tools.
+        let both = render(
+            probe,
+            &tokens_for(&src, &["ai-assistant", "linux-audit"], false),
+        )
+        .unwrap();
+        assert!(both.contains("tools.extend(ossiframe_mod_ai_assistant::tools::audit::all());"));
+    }
+
+    #[test]
+    fn ai_command_list_equals_the_module_source() {
+        let src = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../modules/ai-assistant/src/commands.rs"),
+        )
+        .unwrap();
+        let block = src
+            .split("pub const COMMAND_NAMES: [&str; 10] = [")
+            .nth(1)
+            .expect("COMMAND_NAMES");
+        let names: Vec<&str> = block
+            .split("];")
+            .next()
+            .unwrap()
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .collect();
+        assert_eq!(names, AI_COMMANDS);
+    }
+
+    #[test]
+    fn ai_with_provisioning_keeps_commas_valid() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let probe = "{{provision_setup}}\n{{provision_permissions}}\n{{ai_permissions}}\n";
+        let out = render(
+            probe,
+            &tokens_for(&src, &["ubuntu-provisioning", "ai-assistant"], false),
+        )
+        .unwrap();
+        assert!(
+            out.contains("Arc::new(ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning))?;"),
+            "{out}"
+        );
+        assert!(
+            out.contains("\"allow-provision-list-operations\",\n"),
+            "{out}"
         );
     }
 
@@ -454,6 +628,9 @@ mod tests {
             "src-tauri/Cargo.toml.tmpl",
             "src-tauri/src/lib.rs",
             "src/modules.ts",
+            "src/App.tsx",
+            "src-tauri/build.rs",
+            "src-tauri/capabilities/main.json",
             "src-tauri/tauri.conf.json",
             "README.md",
             "package.json",

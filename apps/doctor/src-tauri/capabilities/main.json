@@ -17,6 +17,16 @@
     "allow-run-operation",
     "allow-list-modules",
     "allow-build-report",
-    "allow-save-report"
+    "allow-save-report",
+    "allow-ai-get-settings",
+    "allow-ai-set-provider",
+    "allow-ai-set-key",
+    "allow-ai-delete-key",
+    "allow-ai-get-consent",
+    "allow-ai-set-consent",
+    "allow-ai-start",
+    "allow-ai-ask",
+    "allow-ai-cancel",
+    "allow-ai-clear"
   ]
 }

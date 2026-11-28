@@ -137,12 +137,19 @@ jobs:
           cargo run -q -p ossiframe-cli -- new "$out/provision" \
             --name "Gen Provision" --identifier com.example.genprov \
             --modules linux-inventory,ubuntu-provisioning --enable-provisioning --rev "$REV"
+          cargo run -q -p ossiframe-cli -- new "$out/assistant" \
+            --name "Gen Assistant" --identifier com.example.genai \
+            --modules ai-assistant --rev "$REV"
 
       - name: Read-only app exposes no provisioning command
         run: |
           d="$RUNNER_TEMP/generated/readonly/src-tauri"
           if grep -nE 'provision_|allow-provision-' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
             echo "error: read-only app exposes provisioning" >&2
+            exit 1
+          fi
+          if grep -nE 'commands::ai_|"ai_[a-z_]+"|allow-ai-|ossiframe_mod_ai_assistant' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
+            echo "error: read-only app exposes AI assistant commands" >&2
             exit 1
           fi
 
@@ -156,11 +163,24 @@ jobs:
           n="$(grep -oE 'allow-provision-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
           [ "$n" -eq 10 ] || { echo "error: capability has $n provisioning permissions, expected 10" >&2; exit 1; }
 
+      - name: Assistant app exposes the ten AI commands and no provisioning command
+        run: |
+          d="$RUNNER_TEMP/generated/assistant/src-tauri"
+          if grep -nE 'provision_|allow-provision-' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
+            echo "error: assistant app exposes provisioning" >&2
+            exit 1
+          fi
+          n="$(grep -oE 'commands::ai_[a-z_]+' "$d/src/lib.rs" | sort -u | wc -l | tr -d ' ')"
+          [ "$n" -eq 10 ] || { echo "error: lib.rs has $n ai commands, expected 10" >&2; exit 1; }
+          n="$(grep -oE '"ai_[a-z_]+"' "$d/build.rs" | sort -u | wc -l | tr -d ' ')"
+          [ "$n" -eq 10 ] || { echo "error: build.rs has $n ai commands, expected 10" >&2; exit 1; }
+          n="$(grep -oE 'allow-ai-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
+          [ "$n" -eq 10 ] || { echo "error: capability has $n ai permissions, expected 10" >&2; exit 1; }
       - name: Build generated apps
         env:
           CARGO_TARGET_DIR: ${{ runner.temp }}/generated-target
         run: |
-          for app in readonly provision; do
+          for app in readonly provision assistant; do
             echo "::group::$app"
             cd "$RUNNER_TEMP/generated/$app"
             (cd src-tauri && cargo check)

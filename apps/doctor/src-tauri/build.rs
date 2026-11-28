@@ -18,6 +18,17 @@ fn main() {
         // Doctor-only.
         "build_report",
         "save_report",
+        // AI copilot (S07). Optional; read-only tools only.
+        "ai_get_settings",
+        "ai_set_provider",
+        "ai_set_key",
+        "ai_delete_key",
+        "ai_get_consent",
+        "ai_set_consent",
+        "ai_start",
+        "ai_ask",
+        "ai_cancel",
+        "ai_clear",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

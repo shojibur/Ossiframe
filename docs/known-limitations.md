@@ -47,6 +47,11 @@ Source: `docs/verification/s04-infrastructure-provisioning.md`.
   - Doctor against a provisioned server.
 - The dpkg health check reads package states without root. It does not cover the missing-metadata checks of `dpkg --audit`.
 
+### AI copilot (S07)
+Source: `.kiro/specs/07-ai-assistant/`. Implemented, but no request has been made to a provider from Doctor or Deploy with a real key, and no result is recorded in `docs/verification/`. Not checked:
+- Doctor: Analyze with AI, Explain finding and chat.
+- Deploy: Diagnose failure and Ask about this app.
+- The consent dialog, redaction of what is sent, Cancel, the wrong-key error, and that opening pages sends nothing.
 ### Application deployment (S05)
 
 Source: `docs/verification/s05-application-deployment.md`. One static app was created and deployed on a real server with both health checks passing. Not verified yet:
@@ -67,6 +72,12 @@ Source: `docs/verification/s05-application-deployment.md`. One static app was cr
 - No firewall changes. (S04 approval dialog)
 - Passwordless sudo is required. (S04 requirements)
 
+### AI copilot (S07)
+- Log masking is best effort. A secret in a log line can be missed, so log tools need a separate consent that is off by default.
+- Laravel application logs are not available to the copilot. Only service logs and the NGINX error log are.
+- Local models and providers other than Anthropic and OpenAI are not supported.
+- The API key is stored per provider and per app. Doctor and Deploy do not share one.
+- Conversations are kept in memory only and are cleared on disconnect, Clear and exit.
 ### Application deployment (S05)
 
 Source: S05 `tasks.md` notes and `design.md`.

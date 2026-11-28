@@ -8,7 +8,7 @@ import {
   type PlanDto,
   type ReleaseDto,
 } from "@ossiframe/client";
-import { Button, Field, Input, KeyValue, Mono, Notice, errorMessage, localTime } from "@ossiframe/ui";
+import { AssistButton, Button, Field, Input, KeyValue, Mono, Notice, errorMessage, localTime } from "@ossiframe/ui";
 import { ApprovePlanDialog, type PlanSummary } from "./ApprovePlanDialog";
 import { DeployKeyCard } from "./DeployKeyCard";
 import { EnvTab } from "./EnvTab";
@@ -114,7 +114,7 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
           </button>
         ))}
       </div>
-      {tab === "overview" && <Overview app={app} releases={releases} lastOp={lastOp} onReview={onReview} setTab={setTab} connected={connected} />}
+      {tab === "overview" && <Overview serverId={serverId} app={app} releases={releases} lastOp={lastOp} onReview={onReview} setTab={setTab} connected={connected} />}
       {tab === "deploy" && <DeployTab app={app} connected={connected} onReview={onReview} />}
       {tab === "releases" && <ReleasesTab app={app} releases={releases} connected={connected} onReview={onReview} />}
       {tab === "environment" && <EnvTab app={app} connected={connected} onReview={onReview} />}
@@ -133,6 +133,7 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
 }
 
 function Overview({
+  serverId,
   app,
   releases,
   lastOp,
@@ -140,6 +141,7 @@ function Overview({
   setTab,
   connected,
 }: {
+  serverId: string;
   app: AppDto;
   releases: ReleaseDto[];
   lastOp: OperationSummaryDto | null;
@@ -151,8 +153,19 @@ function Overview({
   const prev = previousRelease(releases, cur?.id ?? null);
   // The switch happened, then a check failed: the new release is live and the app is marked failed.
   const verifyFailed = app.state === "failed" && cur !== null && lastOp?.state === "failed" && cur.operationId === lastOp.id;
+  const needsDiagnosis = verifyFailed || lastOp?.state === "failed" || lastOp?.state === "unknownOutcome";
   return (
     <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap gap-2">
+        {needsDiagnosis && (
+          <AssistButton serverId={serverId} context={{ kind: "app", appId: app.id }} label={`Application ${app.slug}`}>
+            Diagnose failure
+          </AssistButton>
+        )}
+        <AssistButton serverId={serverId} context={{ kind: "app", appId: app.id }} label={`Application ${app.slug}`}>
+          Ask about this app
+        </AssistButton>
+      </div>
       {lastOp?.state === "unknownOutcome" && (
         <Notice tone="warn">
           The last operation ({localTime(lastOp.createdAt)}) has an unknown outcome. Ossiframe lost track of it and did not retry

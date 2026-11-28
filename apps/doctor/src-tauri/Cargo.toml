@@ -16,6 +16,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 ossiframe-core = { version = "0.1.0", path = "../../../crates/ossiframe-core" }
 ossiframe-desktop = { version = "0.1.0", path = "../../../crates/ossiframe-desktop", features = ["tauri"] }
+ossiframe-mod-ai-assistant = { version = "0.1.0", path = "../../../modules/ai-assistant", features = ["tauri"] }
 ossiframe-mod-linux-audit = { version = "0.1.0", path = "../../../modules/linux-audit" }
 ossiframe-mod-linux-inventory = { version = "0.1.0", path = "../../../modules/linux-inventory" }
 serde = { version = "1.0.229", features = ["derive"] }

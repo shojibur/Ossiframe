@@ -1,9 +1,10 @@
 // Doctor Overview: assessment controls and summary above the inventory overview.
 import type { ReactNode } from "react";
-import { Button, Notice, SeverityBadge, StatusBadge, localTime, type Tone } from "@ossiframe/ui";
+import { AssistButton, Button, Notice, SeverityBadge, StatusBadge, localTime, type Tone } from "@ossiframe/ui";
 import { Overview as InventoryOverview } from "../../../modules/linux-inventory/ui/Overview";
 import type { Severity } from "./audit-types";
 import {
+  auditStepsOf,
   cancelScan,
   coverageLabel,
   incompleteLabel,
@@ -117,6 +118,17 @@ function ScanPanel({ serverId, connected }: { serverId: string; connected: boole
               <Num label="Errors" value={sum.outcomes.error} />
             </Card>
           </div>
+          {!running && (
+            <div>
+              <AssistButton
+                serverId={serverId}
+                context={{ kind: "auditReport", steps: auditStepsOf(entry) }}
+                label="Assessment results"
+              >
+                Analyze with AI
+              </AssistButton>
+            </div>
+          )}
           <p className="text-xs text-slate-500">
             Coverage is separate from scan status. A finished scan can still leave checks not assessed, and no result
             here means the server is free of issues.

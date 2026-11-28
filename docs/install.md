@@ -50,8 +50,10 @@ Not yet observed: whether an ad-hoc signed build asks again after each update.
 
 | App    | Local data                                            | Keychain items                 |
 | ------ | ----------------------------------------------------- | ------------------------------ |
-| Doctor | `~/Library/Application Support/dev.ossiframe.doctor/` | service `dev.ossiframe.doctor` |
-| Deploy | `~/Library/Application Support/dev.ossiframe.deploy/` | service `dev.ossiframe.deploy` |
+| Doctor | `~/Library/Application Support/dev.ossiframe.doctor/` | service `dev.ossiframe.doctor`; AI keys `ai-key:anthropic`, `ai-key:openai` (only if you add one) |
+| Deploy | `~/Library/Application Support/dev.ossiframe.deploy/` | service `dev.ossiframe.deploy`; AI keys `ai-key:anthropic`, `ai-key:openai` (only if you add one) |
+
+An AI provider key is optional. If you add one in an app's AI settings, it is stored in that app's keychain service as an item named `ai-key:<provider>`. Each app and provider has its own key.
 
 The data folder holds a SQLite database with server profiles and pinned host keys, plus, for Deploy, operation history and application records. It holds no secrets.
 

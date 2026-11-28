@@ -61,6 +61,16 @@ export interface GitHostFingerprint {
   sha256: string;
 }
 
+export type AiReason =
+  | "noProvider"
+  | "noKey"
+  | "noConsent"
+  | "notConnected"
+  | "contextMismatch"
+  | "provider"
+  | "cancelled"
+  | "limit";
+
 export type IpcError =
   | { kind: "validation"; field: string; message: string }
   | { kind: "notFound" }
@@ -96,6 +106,7 @@ export type IpcError =
       /** Only present for `gitHostKeyUnconfirmed`. */
       fingerprints?: GitHostFingerprint[];
     }
+  | { kind: "ai"; reason: AiReason; message: string }
   | { kind: "internal" };
 
 export interface OsInfo {

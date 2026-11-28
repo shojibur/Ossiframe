@@ -9,7 +9,7 @@
 //   A different endpoint never shows them, and another server's results are never read.
 // - Scan status (did every step run) is separate from coverage (how many checks were assessed).
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { api, toIpcError, type Server } from "@ossiframe/client";
+import { api, toIpcError, type AiAuditStep, type Server } from "@ossiframe/client";
 import { errorMessage } from "@ossiframe/ui";
 import {
   AUDIT_MODULE_ID,
@@ -328,4 +328,15 @@ export function clearServer(serverId: string) {
   const next = new Map(entries);
   next.delete(serverId);
   emit(next);
+}
+
+/** Scan results in the shape the assistant accepts. Step evidence blobs are left out. */
+export function auditStepsOf(entry: ScanEntry): AiAuditStep[] {
+  const out: AiAuditStep[] = [];
+  for (const step of entry.steps) {
+    const r = entry.results[step];
+    if (!r) continue;
+    out.push({ step, observedAt: r.observedAt, checks: r.checks });
+  }
+  return out;
 }

@@ -125,7 +125,12 @@ pub(crate) enum Probe {
     Abort(ExecError),
 }
 
-async fn probe(exec: &dyn Executor, program: &str, args: &[&str], cancel: &CancelToken) -> Probe {
+pub(crate) async fn probe(
+    exec: &dyn Executor,
+    program: &str,
+    args: &[&str],
+    cancel: &CancelToken,
+) -> Probe {
     probe_with(exec, program, args, cancel, false).await
 }
 

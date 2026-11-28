@@ -32,15 +32,15 @@ cargo run -p ossiframe-cli -- new ../acme-audit \
 
 Flags of `new`:
 
-| Flag                       | Meaning                                                                                                                                                                                                                                      |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--name`                   | Product name, 1 to 64 chars, starts with a letter (`A-Z a-z 0-9 space _ -`).                                                                                                                                                                 |
-| `--identifier`             | Reverse-DNS id such as `dev.example.acme`. Lowercase segments. `dev.ossiframe.*` is refused unless `--allow-ossiframe-namespace`.                                                                                                            |
-| `--modules a,b`            | Optional modules (comma separated). Today: `linux-inventory`, `linux-audit`, and `ubuntu-provisioning` with `--enable-provisioning` (see [Module catalog](#module-catalog)). Required dependencies are added automatically. Default is none. |
-| `--enable-provisioning`    | Required to include `ubuntu-provisioning`, and valid only together with it. Off by default.                                                                                                                                                  |
-| `--with-example-module`    | Copies the example `ports` module into `<dir>/modules/ports/`.                                                                                                                                                                               |
-| `--rev <40-hex>`           | Ossiframe commit to pin. Default: `HEAD` of this checkout.                                                                                                                                                                                   |
-| `--ossiframe-local <path>` | Use path dependencies on a local Ossiframe checkout. Cannot be combined with `--rev`.                                                                                                                                                        |
+| Flag                       | Meaning                                                                                                                                                                                                                                                      |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `--name`                   | Product name, 1 to 64 chars, starts with a letter (`A-Z a-z 0-9 space _ -`).                                                                                                                                                                                 |
+| `--identifier`             | Reverse-DNS id such as `dev.example.acme`. Lowercase segments. `dev.ossiframe.*` is refused unless `--allow-ossiframe-namespace`.                                                                                                                            |
+| `--modules a,b`            | Optional modules (comma separated). Today: `linux-inventory`, `linux-audit`, `ai-assistant`, and `ubuntu-provisioning` with `--enable-provisioning` (see [Module catalog](#module-catalog)). Required dependencies are added automatically. Default is none. |
+| `--enable-provisioning`    | Required to include `ubuntu-provisioning`, and valid only together with it. Off by default.                                                                                                                                                                  |
+| `--with-example-module`    | Copies the example `ports` module into `<dir>/modules/ports/`.                                                                                                                                                                                               |
+| `--rev <40-hex>`           | Ossiframe commit to pin. Default: `HEAD` of this checkout.                                                                                                                                                                                                   |
+| `--ossiframe-local <path>` | Use path dependencies on a local Ossiframe checkout. Cannot be combined with `--rev`.                                                                                                                                                                        |
 
 Invalid input stops with a one-line error and writes nothing.
 
@@ -53,9 +53,10 @@ The `linux-inventory`, `linux-audit` and `ports` operations are read-only, take 
 | `linux-inventory`                          | none              | `server-info` (hostname, OS, kernel, CPU, memory, root disk), `services` (systemd services and their state), `listening-sockets` (TCP/UDP listeners with binding class and visible process), `software` (server software known to the dpkg database). Includes a UI page.                                                                                                                                                                                                                                        |
 | `linux-audit`                              | `linux-inventory` | Eight steps, in scan order: `resources`, `services`, `network`, `software`, `ssh`, `firewall`, `updates`, `certificates`. No UI page.                                                                                                                                                                                                                                                                                                                                                                            |
 | `ubuntu-provisioning`                      | `linux-inventory` | Installs a base stack (Git, NGINX, PHP 8.3 CLI and FPM, Composer, MySQL, optional Redis) from the Ubuntu 24.04 archive through preflight, plan and approval. It runs commands as root through `sudo -n`. It registers no `run_operation` operations; the app uses the `provision_*` commands. Has UI pages in `modules/ubuntu-provisioning/ui/`. One full install was verified on a fresh Ubuntu 24.04 server; recovery and locking checks are still pending (see [known-limitations.md](known-limitations.md)). |
+| `ai-assistant`                             | `linux-inventory` | Optional bring-your-own-key AI copilot (Anthropic, OpenAI). Registers no operations. Adds ten `ai_*` commands, an Assistant tab and copilot buttons (UI in `modules/ai-assistant/ui/`). Needs no `--enable-provisioning`. Tools are read-only and listed by the app; see [AI copilot](#ai-copilot). Not verified live yet.                                                                                                                                                                                       |
 | `ports` (example, `--with-example-module`) | none              | The simple third-party example copied into your app. It is not part of the catalog; use it as the model for your own module.                                                                                                                                                                                                                                                                                                                                                                                     |
 
-Selecting `linux-audit` adds `linux-inventory` to the generated app automatically, ordered before it.
+Selecting `linux-audit` or `ai-assistant` adds `linux-inventory` to the generated app automatically, ordered before it.
 
 ### Provisioning is opt-in
 
@@ -128,6 +129,15 @@ cargo test          # run inside src-tauri
 ```
 
 Only connect to servers you are authorized to access.
+
+## AI copilot
+`ai-assistant` is optional. It depends only on `ossiframe-core`; its `tauri` feature adds the commands, and its `records` feature also lets "Diagnose failure" read operation records. `records` needs the desktop operation engine, so the generator enables it only together with `--enable-provisioning`. The app, not the module, decides which operations the model may call. Nothing is a tool by default.
+- Pass an explicit `Vec<ToolSpec>` to `ossiframe_mod_ai_assistant::commands::setup(app, tools)` after `tauri_support::setup`. `tools::inventory::all()` and `tools::audit::all()` are ready-made lists for `linux-inventory` and `linux-audit`. The generator passes the inventory tools, plus the audit tools when `linux-audit` is selected.
+- Each `ToolSpec` names a `(module, operation)` pair, says whether it is `sensitive` (log tools, offered only after separate log consent) and carries a JSON schema for its arguments. `setup` fails if a pair is not registered. The owning module still validates the arguments, and the call runs through `run_operation` with the read-only executor.
+- To add a read-only tool from your own module: register the module, write an operation that validates its arguments and bounds its output, then add `ToolSpec` values for it to the list you pass to `setup`. Do not add operations that change a server.
+- List the ten `ai_*` command names (`commands::COMMAND_NAMES`) in `generate_handler!`, `build.rs` and the capability, as the generator does.
+- Wrap the UI in `CopilotProvider` and list the module's `moduleUi` and `hooks` in `src/modules.ts`. Without the provider, copilot buttons render nothing.
+See [security.md](security.md) for what is sent to the provider.
 
 ## Add your own module
 

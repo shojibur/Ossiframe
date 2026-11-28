@@ -4,11 +4,14 @@
 //! `ossiframe-desktop`. None of them accepts a program, shell command, file
 //! path to read, URL or privilege level. Doctor adds two report commands that
 //! take a typed report request and never a path or file content. Its modules
-//! are `linux-inventory` and `linux-audit`.
+//! are `linux-inventory` and `linux-audit`. The optional AI copilot adds the
+//! ten typed `ai_*` commands. Its tools are the read-only inventory and audit
+//! operations listed explicitly in `run`.
 pub mod report_commands;
 
 use ossiframe_core::Registry;
 use ossiframe_desktop::tauri_support::{AppSetup, commands, setup};
+use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
 use ossiframe_mod_linux_audit::LinuxAudit;
 use ossiframe_mod_linux_inventory::LinuxInventory;
 
@@ -17,6 +20,7 @@ pub fn run() {
     let registry = Registry::builder()
         .register(LinuxInventory)
         .register(LinuxAudit)
+        .register(AiAssistant)
         .build()
         .expect("module registry");
     tauri::Builder::default()
@@ -30,7 +34,11 @@ pub fn run() {
                     db_file: "doctor.sqlite3",
                     registry,
                 },
-            )
+            )?;
+            // Explicit allowlist: every tool is read-only. Nothing else is a tool.
+            let mut allowed = tools::inventory::all();
+            allowed.extend(tools::audit::all());
+            ai::setup(app, allowed)
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_servers,
@@ -46,6 +54,16 @@ pub fn run() {
             commands::list_modules,
             report_commands::build_report,
             report_commands::save_report,
+            ai::ai_get_settings,
+            ai::ai_set_provider,
+            ai::ai_set_key,
+            ai::ai_delete_key,
+            ai::ai_get_consent,
+            ai::ai_set_consent,
+            ai::ai_start,
+            ai::ai_ask,
+            ai::ai_cancel,
+            ai::ai_clear,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ossiframe Doctor");
@@ -54,6 +72,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
+    use ossiframe_mod_ai_assistant::commands::COMMAND_NAMES as AI_COMMAND_NAMES;
     use std::collections::BTreeSet;
 
     fn kebab(name: &str) -> String {
@@ -66,12 +85,13 @@ mod tests {
         COMMAND_NAMES
             .iter()
             .chain(DOCTOR_COMMANDS)
+            .chain(&AI_COMMAND_NAMES)
             .map(|n| kebab(n))
             .collect()
     }
 
     #[test]
-    fn capability_allows_exactly_the_shared_and_report_commands() {
+    fn capability_allows_exactly_the_shared_report_and_ai_commands() {
         let text = include_str!("../capabilities/main.json");
         let json: serde_json::Value = serde_json::from_str(text).expect("capability json");
         let allowed: BTreeSet<String> = json["permissions"]
@@ -86,9 +106,13 @@ mod tests {
     }
 
     #[test]
-    fn build_manifest_lists_exactly_the_shared_and_report_commands() {
+    fn build_manifest_lists_exactly_the_shared_report_and_ai_commands() {
         let text = include_str!("../build.rs");
-        for name in COMMAND_NAMES.iter().chain(DOCTOR_COMMANDS) {
+        for name in COMMAND_NAMES
+            .iter()
+            .chain(DOCTOR_COMMANDS)
+            .chain(&AI_COMMAND_NAMES)
+        {
             assert!(
                 text.contains(&format!("\"{name}\"")),
                 "build.rs lacks {name}"
@@ -96,14 +120,60 @@ mod tests {
         }
         assert_eq!(
             text.matches("        \"").count(),
-            COMMAND_NAMES.len() + DOCTOR_COMMANDS.len()
+            COMMAND_NAMES.len() + DOCTOR_COMMANDS.len() + AI_COMMAND_NAMES.len()
         );
+    }
+
+    /// Every `ai_*` name in the handler, build manifest and capability is one
+    /// of the module's ten commands, and all ten are present. Doctor adds no
+    /// other copilot command.
+    #[test]
+    fn ai_commands_are_exactly_the_module_command_names() {
+        let expected: BTreeSet<String> = AI_COMMAND_NAMES.iter().map(|n| (*n).to_owned()).collect();
+        assert_eq!(expected.len(), 10);
+        let handler = production_source();
+        let build = include_str!("../build.rs");
+        let capability = include_str!("../capabilities/main.json");
+        // Names as they appear in each file: `ai::ai_x,` / `"ai_x",` / `"allow-ai-x"`.
+        let names_in = |text: &str, prefix: &str, kebab_case: bool| -> BTreeSet<String> {
+            text.match_indices(prefix)
+                .map(|(i, _)| {
+                    let rest = &text[i + prefix.len()..];
+                    let end = rest
+                        .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_' || c == '-'))
+                        .unwrap_or(rest.len());
+                    let name = format!("ai{}", &rest[..end]);
+                    if kebab_case {
+                        name.replace('-', "_")
+                    } else {
+                        name
+                    }
+                })
+                .collect()
+        };
+        assert_eq!(names_in(handler, "ai::ai", false), expected);
+        assert_eq!(names_in(build, "\"ai", false), expected);
+        assert_eq!(names_in(capability, "\"allow-ai", true), expected);
+    }
+
+    #[test]
+    fn ai_tools_are_inventory_and_audit_and_registered_by_the_assistant_module() {
+        let handler = production_source();
+        assert!(handler.contains("tools::inventory::all()"));
+        assert!(handler.contains("tools::audit::all()"));
+        assert!(handler.contains(".register(AiAssistant)"));
+        // No other module's tools: only the two Doctor modules are listed.
+        assert_eq!(handler.matches("tools::").count(), 2);
     }
 
     // Provisioning boundary (S04).
     //
     // `PROVISION_COMMAND_NAMES` only exists when `ossiframe-desktop` is built
-    // with its `provisioning` feature, which Doctor must not enable. The names
+    // with its `provisioning` feature, which Doctor must not enable itself.
+    // Doctor uses the assistant's `tauri` feature, not `records`, so Doctor
+    // built alone does not enable it. Doctor never calls `provisioning::setup`,
+    // registers no `provision_*` command and depends on neither
+    // `ubuntu-provisioning` nor `app-deploy`. The names
     // are therefore read from the desktop crate's source text and cross-checked
     // against a hardcoded copy, so a renamed or added command fails here.
     //
@@ -230,6 +300,7 @@ mod tests {
     #[test]
     fn manifest_does_not_depend_on_app_deploy_module() {
         let toml = include_str!("../Cargo.toml");
+        assert!(!toml.contains("ossiframe-mod-ubuntu-provisioning"));
         assert!(!toml.contains("ossiframe-mod-app-deploy"));
         assert!(!toml.contains("app_deploy"));
     }

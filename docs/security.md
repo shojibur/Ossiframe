@@ -9,6 +9,7 @@ Ossiframe apps hold credentials that are often root-equivalent. Controls below a
 | WebView → Rust backend | Typed, intent-level IPC only. Backend validates every field. No command returns a secret. No generic shell or file IPC. Minimal Tauri capabilities and strict CSP. |
 | Rust → keychain | Only `ossiframe-desktop`'s vault code reads or writes secrets. |
 | Rust → SQLite | No secrets stored. |
+| Rust → AI provider (optional) | HTTPS to a fixed host, user-triggered, after consent, with redacted data. See [AI copilot data flow](#ai-copilot-data-flow-s07-optional). |
 | Desktop → server | SSH with a pinned host key. Remote output is untrusted input, rendered as text. |
 | Management user → app users | Application code (deploy scripts, Composer, Artisan) never runs as root. |
 | Server → internet | Packages from the Ubuntu archive only, until a decision adds another source. |
@@ -22,6 +23,17 @@ Ossiframe apps hold credentials that are often root-equivalent. Controls below a
 - Pinned host keys are public data and are stored in SQLite.
 - Losing a keychain entry is recovered through the user's original credentials or provider console.
 
+## AI copilot data flow (S07, optional)
+Not verified live yet. Without a saved key nothing below happens.
+- **What leaves the machine.** Only when you click a copilot button or send a message, the app sends the selected context and the results of read-only tools to the provider you chose (Anthropic or OpenAI) over HTTPS, to that provider's fixed host. The frontend cannot set a URL, a prompt template, a tool name or a command.
+- **Consent.** Before the first request for a server and provider, a dialog shows what is sent. Nothing is sent until you accept. You can withdraw consent. You can view the exact data sent with each answer, and each answer lists its evidence sources.
+- **Redaction.** By default the connection address, server IPs and hostname are replaced with placeholders. The app never sends `.env` keys or values, database passwords, API keys, private keys, the SSH key path or the SSH username. Log lines get best-effort secret masking, and lines with authentication headers are dropped. Masking is pattern-based and can miss a secret.
+- **Logs.** Log tools (service logs, NGINX error log) are offered to the provider only after a separate consent choice, which is off by default.
+- **API key.** Stored only in the OS keychain, under the app's service name, in the entry `ai-key:<provider>`. The IPC can set, check and delete a key but never read it. The key is loaded per request, sent only in the auth header, and never written to SQLite, logs, IPC responses or `Debug` output.
+- **Tools.** The app lists its tools explicitly. They are read-only operations run through the read-only executor. Doctor lists the `linux-inventory` and `linux-audit` operations. Deploy lists the `linux-inventory` operations. The copilot never runs a command it recommends and never creates, approves or runs a plan.
+- **No automatic requests.** Opening a page, connecting, finishing a scan, an operation failing or a timer never contacts a provider. A failed request is not retried.
+- **Limits per question.** 8 tool calls, 9 provider requests, 128 KiB sent, 60 s per request, 3 minutes in total. You can cancel at any time. Conversations stay in memory and are cleared on disconnect, Clear or exit.
+- **Untrusted content.** Context and tool results are sent marked as untrusted data. They cannot add tools or change limits.
 ## Privilege
 
 | Stage | Identity | Privilege |
@@ -72,6 +84,7 @@ Limits, stated plainly:
 | Public database exposure | Bind to localhost by default; Doctor flags public bindings |
 | Supply chain | Committed lockfiles, `cargo audit`, pinned CI actions |
 | Leaky reports | Redact secrets and env values in exports |
+| Data sent to an AI provider | Opt-in key; per server and provider consent; redaction; log consent off by default; user-triggered only; read-only tools; HTTPS to a fixed host |
 
 Out of scope: malware already running as the user on the desktop; kernel-level isolation between hosted apps.
 

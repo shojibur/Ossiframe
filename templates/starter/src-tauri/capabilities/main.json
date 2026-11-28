@@ -17,5 +17,6 @@
     "allow-run-operation",
     "allow-list-modules"{{permissions_comma}}
     {{provision_permissions}}
+    {{ai_permissions}}
   ]
 }

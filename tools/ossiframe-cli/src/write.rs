@@ -443,6 +443,20 @@ mod tests {
         ] {
             assert!(!read(&base, rel).contains("provision"), "{rel}");
         }
+        for rel in [
+            "src-tauri/Cargo.toml",
+            "src-tauri/build.rs",
+            "src-tauri/capabilities/main.json",
+            "src-tauri/src/lib.rs",
+            "src/modules.ts",
+            "src/App.tsx",
+        ] {
+            let text = read(&base, rel);
+            for needle in ["ai_", "ai-assistant", "ai_assistant", "Copilot"] {
+                assert!(!text.contains(needle), "{rel} contains {needle}");
+            }
+        }
+        assert!(!base.join("app/src/modules/ai-assistant").exists());
         assert!(!base.join("app/src/modules/ubuntu-provisioning").exists());
         assert!(read(&base, "OSSIFRAME-LICENSE").contains("MIT License"));
         fs::remove_dir_all(&base).unwrap();
@@ -478,6 +492,90 @@ mod tests {
         assert!(lic.contains("- src/modules/ubuntu-provisioning\n"), "{lic}");
         assert!(lic.contains("MIT License"));
         fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn ai_assistant_output_has_feature_commands_ui_and_license_listing() {
+        let base = generate_with("ai", &["ai-assistant"]);
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(
+            cargo.contains("ossiframe-mod-ai-assistant = { git = "),
+            "{cargo}"
+        );
+        assert!(cargo.contains("features = [\"tauri\"] }"), "{cargo}");
+        assert!(cargo.contains("ossiframe-mod-linux-inventory = { git = "));
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        let build = read(&base, "src-tauri/build.rs");
+        let cap = read(&base, "src-tauri/capabilities/main.json");
+        assert!(lib.contains(".register(ossiframe_mod_ai_assistant::AiAssistant)"));
+        assert!(lib.contains("ossiframe_mod_ai_assistant::commands::setup(app, ossiframe_mod_ai_assistant::tools::inventory::all())"), "{lib}");
+        assert!(lib.contains("tools::inventory::all()"));
+        assert!(!lib.contains("tools::audit"), "no linux-audit selected");
+        assert!(lib.contains(")?;\n"), "setup result is propagated");
+        serde_check(&cap);
+        let names = ai_command_names();
+        assert_eq!(names.len(), 10);
+        for n in &names {
+            assert!(
+                lib.contains(&format!("ossiframe_mod_ai_assistant::commands::{n},")),
+                "handler {n}"
+            );
+            assert!(build.contains(&format!("\"{n}\",")), "build {n}");
+            assert!(
+                cap.contains(&format!("\"allow-{}\"", n.replace('_', "-"))),
+                "capability {n}"
+            );
+        }
+        assert!(
+            !lib.contains("provision")
+                && !build.contains("provision")
+                && !cap.contains("provision")
+        );
+        assert!(base.join("app/src/modules/ai-assistant/index.ts").is_file());
+        assert!(
+            base.join("app/src/modules/ai-assistant/CopilotProvider.tsx")
+                .is_file()
+        );
+        assert!(read(&base, "src/modules.ts").contains("ui_ai_assistant"));
+        let app = read(&base, "src/App.tsx");
+        assert!(app.contains("<CopilotProvider>") && app.contains("</CopilotProvider>"));
+        assert!(app.contains("from \"./modules/ai-assistant\""));
+        let lic = read(&base, "OSSIFRAME-LICENSE");
+        assert!(lic.contains("- src/modules/ai-assistant\n"), "{lic}");
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn ai_assistant_with_linux_audit_lists_audit_tools() {
+        let base = generate_with("aiaudit", &["ai-assistant", "linux-audit"]);
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        assert!(
+            lib.contains("tools.extend(ossiframe_mod_ai_assistant::tools::audit::all());"),
+            "{lib}"
+        );
+        fs::remove_dir_all(&base).unwrap();
+    }
+
+    /// The ten names, read from the module source.
+    fn ai_command_names() -> Vec<String> {
+        let src = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../modules/ai-assistant/src/commands.rs"),
+        )
+        .unwrap();
+        let block = src
+            .split("pub const COMMAND_NAMES: [&str; 10] = [")
+            .nth(1)
+            .unwrap();
+        block
+            .split("];")
+            .next()
+            .unwrap()
+            .split('"')
+            .skip(1)
+            .step_by(2)
+            .map(str::to_owned)
+            .collect()
     }
 
     /// The capability file must stay valid JSON (comma placement).

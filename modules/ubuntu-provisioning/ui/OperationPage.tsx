@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { provisioningApi, toIpcError, type EvidenceReport, type OperationDetailDto, type VerificationDoc } from "@ossiframe/client";
-import { Button, Dialog, KeyValue, Notice, StatusBadge, errorMessage, localTime, type Tone } from "@ossiframe/ui";
+import { AssistButton, Button, Dialog, KeyValue, Notice, StatusBadge, errorMessage, localTime, type Tone } from "@ossiframe/ui";
 import { OperationStateBadge, Section, Table, Td } from "./parts";
 import { cancelOperation, ensureOperation, refreshOperation, useServerEntry } from "./store";
 
@@ -63,6 +63,13 @@ export function OperationPage({ serverId, connected }: { serverId: string; conne
         )}
       </Section>
 
+      {(op.state === "failed" || op.state === "unknownOutcome") && (
+        <div>
+          <AssistButton serverId={serverId} context={{ kind: "operation", operationId: op.id }} label="This operation">
+            Diagnose failure
+          </AssistButton>
+        </div>
+      )}
       {op.state === "unknownOutcome" && <UnknownOutcome op={op} connected={connected} />}
 
       <Section title="Steps">

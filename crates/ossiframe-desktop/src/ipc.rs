@@ -172,6 +172,20 @@ pub enum PlanReason {
     GitHostKeyUnconfirmed,
 }
 
+/// Why an AI assistant request was refused or failed (S07).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum AiReason {
+    NoProvider,
+    NoKey,
+    NoConsent,
+    NotConnected,
+    ContextMismatch,
+    Provider,
+    Cancelled,
+    Limit,
+}
+
 /// A scanned SSH host key of a Git host, shown so the user can compare its
 /// fingerprint with the host's published one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -250,6 +264,10 @@ pub enum IpcError {
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         fingerprints: Vec<GitHostFingerprint>,
     },
+    /// An AI assistant request was refused or failed. The message is short
+    /// and never contains a key or raw server output.
+    #[error("assistant: {message}")]
+    Ai { reason: AiReason, message: String },
     #[error("internal error")]
     Internal,
 }

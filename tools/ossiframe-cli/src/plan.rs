@@ -30,6 +30,8 @@ pub struct CatalogEntry {
     pub is_example: bool,
     /// Needs root on the server. Only generated with `--enable-provisioning`.
     pub privileged: bool,
+    /// The app enables this crate's `tauri` feature (it ships Tauri commands).
+    pub tauri_feature: bool,
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -42,6 +44,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             ui_dir: Some("modules/linux-inventory/ui"),
             is_example: false,
             privileged: false,
+            tauri_feature: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_audit::LinuxAudit.manifest(),
@@ -51,6 +54,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             ui_dir: None,
             is_example: false,
             privileged: false,
+            tauri_feature: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ports_example::Ports.manifest(),
@@ -60,6 +64,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             ui_dir: Some("examples/custom-module/ui"),
             is_example: true,
             privileged: false,
+            tauri_feature: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning.manifest(),
@@ -69,6 +74,18 @@ pub fn catalog() -> Vec<CatalogEntry> {
             ui_dir: Some("modules/ubuntu-provisioning/ui"),
             is_example: false,
             privileged: true,
+            tauri_feature: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_ai_assistant::AiAssistant.manifest(),
+            crate_name: "ossiframe-mod-ai-assistant",
+            type_path: "ossiframe_mod_ai_assistant::AiAssistant",
+            crate_dir: "modules/ai-assistant",
+            ui_dir: Some("modules/ai-assistant/ui"),
+            is_example: false,
+            // Read-only tools only; it needs no root and no --enable-provisioning.
+            privileged: false,
+            tauri_feature: true,
         },
     ]
 }
@@ -269,6 +286,7 @@ mod tests {
             ui_dir: None,
             is_example: example,
             privileged: false,
+            tauri_feature: false,
         }
     }
     fn ids(v: &[ResolvedModule]) -> Vec<&str> {
@@ -296,6 +314,20 @@ mod tests {
         assert!(m[1].entry.ui_dir.is_none());
     }
 
+    #[test]
+    fn ai_assistant_resolves_with_inventory_and_needs_no_provisioning_flag() {
+        let m = resolve_modules(&catalog(), &[id("ai-assistant")], false).unwrap();
+        assert_eq!(ids(&m), ["linux-inventory", "ai-assistant"]);
+        assert_eq!(m[1].ui_alias, "ui_ai_assistant");
+        assert_eq!(m[1].entry.crate_dir, "modules/ai-assistant");
+        assert_eq!(m[1].entry.ui_dir, Some("modules/ai-assistant/ui"));
+        assert!(m[1].entry.tauri_feature && !m[0].entry.tauri_feature);
+        assert!(check_privileged(&m, false).is_ok());
+        // With linux-audit too: both resolve, inventory only once, dependencies first.
+        let m =
+            resolve_modules(&catalog(), &[id("ai-assistant"), id("linux-audit")], false).unwrap();
+        assert_eq!(ids(&m), ["linux-inventory", "ai-assistant", "linux-audit"]);
+    }
     #[test]
     fn privileged_module_needs_the_flag_and_the_flag_needs_the_module() {
         let m = resolve_modules(&catalog(), &[id("ubuntu-provisioning")], false).unwrap();

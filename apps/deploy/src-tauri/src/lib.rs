@@ -5,12 +5,15 @@
 //! `app_*` commands of this app. None of them accepts a program, shell
 //! command, path, URL or privilege level. Modules are `linux-inventory`,
 //! `ubuntu-provisioning` and `app-deploy` (the last one is reached only
-//! through the `app_*` commands).
+//! through the `app_*` commands). The optional AI copilot adds ten typed `ai_*`
+//! commands. Its tools are the read-only `linux-inventory` operations listed
+//! explicitly in `run`; Deploy has no `linux-audit`.
 pub mod apps;
 
 use ossiframe_core::Registry;
 use ossiframe_desktop::provisioning::commands as provision;
 use ossiframe_desktop::tauri_support::{AppSetup, commands, setup};
+use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
 use ossiframe_mod_linux_inventory::LinuxInventory;
 use ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning;
 
@@ -19,6 +22,7 @@ pub fn run() {
     let registry = Registry::builder()
         .register(LinuxInventory)
         .register(UbuntuProvisioning)
+        .register(AiAssistant)
         .build()
         .expect("module registry");
     tauri::Builder::default()
@@ -30,7 +34,9 @@ pub fn run() {
                     registry,
                 },
             )?;
-            apps::setup(app)
+            apps::setup(app)?;
+            // Explicit allowlist: the read-only inventory tools only.
+            ai::setup(app, tools::inventory::all())
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_servers,
@@ -67,6 +73,16 @@ pub fn run() {
             apps::commands::app_list_releases,
             apps::commands::app_deploy_key_status,
             apps::commands::app_check_access,
+            ai::ai_get_settings,
+            ai::ai_set_provider,
+            ai::ai_set_key,
+            ai::ai_delete_key,
+            ai::ai_get_consent,
+            ai::ai_set_consent,
+            ai::ai_start,
+            ai::ai_ask,
+            ai::ai_cancel,
+            ai::ai_clear,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ossiframe Deploy");
@@ -77,6 +93,7 @@ mod tests {
     use crate::apps::APP_COMMAND_NAMES;
     use ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES;
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
+    use ossiframe_mod_ai_assistant::commands::COMMAND_NAMES as AI_COMMAND_NAMES;
     use std::collections::BTreeSet;
 
     fn kebab(name: &str) -> String {
@@ -88,6 +105,7 @@ mod tests {
             .iter()
             .chain(PROVISION_COMMAND_NAMES)
             .chain(APP_COMMAND_NAMES)
+            .chain(&AI_COMMAND_NAMES)
             .map(|n| kebab(n))
             .collect()
     }
@@ -104,7 +122,7 @@ mod tests {
     }
 
     #[test]
-    fn capability_allows_exactly_the_shared_provision_and_app_commands() {
+    fn capability_allows_exactly_the_shared_provision_app_and_ai_commands() {
         let allowed: BTreeSet<String> = permissions()
             .iter()
             .filter_map(|p| p.strip_prefix("allow-"))
@@ -119,12 +137,13 @@ mod tests {
     }
 
     #[test]
-    fn build_manifest_lists_exactly_the_shared_provision_and_app_commands() {
+    fn build_manifest_lists_exactly_the_shared_provision_app_and_ai_commands() {
         let text = include_str!("../build.rs");
         for name in COMMAND_NAMES
             .iter()
             .chain(PROVISION_COMMAND_NAMES)
             .chain(APP_COMMAND_NAMES)
+            .chain(&AI_COMMAND_NAMES)
         {
             assert!(
                 text.contains(&format!("\"{name}\"")),
@@ -133,8 +152,28 @@ mod tests {
         }
         assert_eq!(
             text.matches("        \"").count(),
-            COMMAND_NAMES.len() + PROVISION_COMMAND_NAMES.len() + APP_COMMAND_NAMES.len()
+            COMMAND_NAMES.len()
+                + PROVISION_COMMAND_NAMES.len()
+                + APP_COMMAND_NAMES.len()
+                + AI_COMMAND_NAMES.len()
         );
+    }
+
+    #[test]
+    fn handler_registers_exactly_the_ai_commands_and_the_inventory_tools() {
+        let src = include_str!("lib.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("test module marker")];
+        for name in AI_COMMAND_NAMES {
+            assert!(
+                prod.contains(&format!("ai::{name},")),
+                "handler lacks {name}"
+            );
+        }
+        assert_eq!(prod.matches("ai::ai_").count(), AI_COMMAND_NAMES.len());
+        assert!(prod.contains("tools::inventory::all()"));
+        // Deploy has no linux-audit, so no audit tools.
+        assert!(!prod.contains("tools::audit"));
+        assert_eq!(prod.matches("tools::").count(), 1);
     }
 
     #[test]

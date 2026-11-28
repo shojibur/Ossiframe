@@ -26,6 +26,7 @@ pub fn run() {
                 },
             ){{setup_try}}
             {{provision_setup}}
+            {{ai_setup}}
         })
         .invoke_handler(tauri::generate_handler![
             commands::list_servers,
@@ -40,6 +41,7 @@ pub fn run() {
             commands::run_operation,
             commands::list_modules,
             {{provision_handlers}}
+            {{ai_handlers}}
         ])
         .run(tauri::generate_context!())
         .expect("error while running {{product_name}}");
@@ -48,6 +50,7 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     {{provision_test_uses}}
+    {{ai_test_uses}}
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use std::collections::BTreeSet;
 

@@ -7,7 +7,7 @@ import {
   type AppSummaryDto,
   type OperationDetailDto,
 } from "@ossiframe/client";
-import { Button, Notice, errorMessage } from "@ossiframe/ui";
+import { AssistButton, Button, Notice, errorMessage } from "@ossiframe/ui";
 import { OperationBadge, Section } from "./parts";
 import { setView } from "./store";
 
@@ -139,6 +139,11 @@ export function OperationView({
                 <Button variant="secondary" onClick={back}>
                   Back to applications
                 </Button>
+                {(op.state === "failed" || op.state === "unknownOutcome") && (
+                  <AssistButton serverId={serverId} context={{ kind: "operation", operationId }} label={`Operation for ${slug}`}>
+                    Diagnose failure
+                  </AssistButton>
+                )}
               </div>
             )}
           </Section>

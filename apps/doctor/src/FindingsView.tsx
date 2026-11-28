@@ -2,9 +2,10 @@
 // and Security (a category preset). All strings from the server or the audit are rendered as
 // text; nothing here uses HTML injection.
 import { useMemo, useState } from "react";
-import { Input, KeyValue, Notice, SeverityBadge, StatusBadge, cn, localTime, type Tone } from "@ossiframe/ui";
+import { AssistButton, Input, KeyValue, Notice, SeverityBadge, StatusBadge, cn, localTime, type Tone } from "@ossiframe/ui";
 import type { Category, CheckResult, Outcome, Severity } from "./audit-types";
 import {
+  auditStepsOf,
   coverageLabel,
   incompleteLabel,
   type ScanEntry,
@@ -71,6 +72,8 @@ function matches(row: Row, q: string): boolean {
   return [c.title, c.ruleId, c.resource ?? "", c.explanation, c.category].some((s) => s.toLowerCase().includes(q));
 }
 
+/** Findings and checks that could not be assessed. */
+const EXPLAINABLE = new Set<Outcome>(["finding", "unavailable", "incomplete", "error"]);
 const selectClass =
   "h-9 rounded-md border border-slate-300 bg-white px-2 text-sm text-slate-900 focus-visible:outline-2 focus-visible:outline-sky-600 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100";
 
@@ -82,7 +85,7 @@ function Count({ label, value }: { label: string; value: number }) {
   );
 }
 
-function Detail({ row, stale }: { row: Row; stale: boolean }) {
+function Detail({ row, stale, serverId }: { row: Row; stale: boolean; serverId: string }) {
   const c = row.check;
   return (
     <div className="flex flex-col gap-3 rounded-lg border border-slate-200 p-4 dark:border-slate-800">
@@ -97,6 +100,11 @@ function Detail({ row, stale }: { row: Row; stale: boolean }) {
           >
             Inferred
           </span>
+        )}
+        {EXPLAINABLE.has(c.outcome) && (
+          <AssistButton serverId={serverId} context={{ kind: "finding", check: c }} label={`Finding: ${c.title}`}>
+            Explain finding
+          </AssistButton>
         )}
       </div>
       <KeyValue
@@ -269,6 +277,15 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
         <span className="text-xs text-slate-500">
           {visible.length} of {all.length}
         </span>
+        {entry.state !== "running" && (
+          <AssistButton
+            serverId={serverId}
+            context={{ kind: "auditReport", steps: auditStepsOf(entry) }}
+            label="Assessment results"
+          >
+            Analyze with AI
+          </AssistButton>
+        )}
       </div>
 
       {all.length === 0 ? (
@@ -309,7 +326,7 @@ export function FindingsView({ serverId, connected, categories, noun }: Findings
           </ul>
           <div>
             {detail ? (
-              <Detail row={detail} stale={entry.stale} />
+              <Detail row={detail} stale={entry.stale} serverId={serverId} />
             ) : (
               <p className="text-sm text-slate-500">Select a check to see its evidence and explanation.</p>
             )}

@@ -17,6 +17,7 @@ tauri-build = { version = "2", features = [] }
 async-trait = "0.1.92"
 ossiframe-core = { version = "0.1.0", path = "../../../crates/ossiframe-core" }
 ossiframe-desktop = { version = "0.1.0", path = "../../../crates/ossiframe-desktop", features = ["tauri", "provisioning"] }
+ossiframe-mod-ai-assistant = { version = "0.1.0", path = "../../../modules/ai-assistant", features = ["records"] }
 ossiframe-mod-app-deploy = { version = "0.1.0", path = "../../../modules/app-deploy" }
 ossiframe-mod-linux-inventory = { version = "0.1.0", path = "../../../modules/linux-inventory" }
 ossiframe-mod-ubuntu-provisioning = { version = "0.1.0", path = "../../../modules/ubuntu-provisioning" }

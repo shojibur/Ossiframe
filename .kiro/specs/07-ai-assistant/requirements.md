@@ -36,7 +36,7 @@ S07 adds an optional AI infrastructure copilot module to Doctor and Deploy. With
 
 ### Requirement 4: Read-only tools
 
-1. THE Tools SHALL be exactly the registered no-argument operations plus the argument-taking read-only operations the app lists, run through `run_operation` and the `ReadOnly` executor, with arguments validated by the owning module.
+1. THE Tools SHALL be exactly the read-only operations the app explicitly lists, including no-argument ones, run through `run_operation` and the `ReadOnly` executor, with arguments validated by the owning module. No operation SHALL be a Tool by default.
 2. WHEN the Provider requests a tool that is not listed, or invalid arguments, THE copilot SHALL run nothing and SHALL report the error to the Provider.
 3. `linux-inventory` SHALL provide `service-status`, `service-logs` (at most 200 lines), `nginx-error-log` (at most 200 lines) and `http-check`, all unprivileged and reporting a permission error as `unavailable`.
 4. THE copilot SHALL never run a command it recommends and SHALL never create, approve or execute a plan.
@@ -46,9 +46,11 @@ S07 adds an optional AI infrastructure copilot module to Doctor and Deploy. With
 
 1. Contexts SHALL be typed: `auditReport` and `finding` SHALL be the module's result types; `operation` and `app` SHALL be ids loaded from the store by the backend.
 2. THE copilot SHALL never send `.env` keys or values, database passwords, API keys, private keys, the SSH key path or the SSH username.
-3. BY default, the connection address, server IPs and hostname SHALL be replaced with placeholders; log lines SHALL get best-effort secret masking.
+3. BY default, the connection address, server IPs and hostname SHALL be replaced with placeholders; log lines SHALL get best-effort secret masking, and lines with authentication headers SHALL be dropped.
 4. BEFORE the first request for a server and Provider, THE app SHALL show the Consent dialog and SHALL send nothing until the user accepts. Consent SHALL be withdrawable.
 5. EACH answer SHALL list its evidence sources and SHALL let the user view the exact data sent.
+6. Log Tools SHALL be offered to the Provider only when the user has separately allowed logs in the Consent dialog; this choice SHALL be off by default.
+7. `operation` and `app` contexts SHALL be refused unless their record belongs to the selected server.
 
 ### Requirement 6: Answers
 
@@ -59,7 +61,7 @@ S07 adds an optional AI infrastructure copilot module to Doctor and Deploy. With
 
 ### Requirement 7: Limits
 
-1. Per question: at most 8 tool calls, 16 KiB per tool result, 32 KiB initial context, 2,000 output tokens per request, 60 s per request and 3 minutes in total. Conversations SHALL keep the last 10 messages.
+1. Per question: at most 8 tool calls, 9 Provider requests, 16 KiB per tool result, 32 KiB initial context, 128 KiB sent in total, 2,000 output tokens per request, 60 s per request and 3 minutes in total. Conversations SHALL keep the last 10 messages.
 2. THE user SHALL be able to cancel at any time.
 3. Provider errors SHALL be shown as short messages without the key or request body.
 
@@ -75,7 +77,7 @@ S07 adds an optional AI infrastructure copilot module to Doctor and Deploy. With
 
 ### Requirement 10: History
 
-1. Conversations SHALL be kept in memory only, per server, and cleared on disconnect, Clear and app exit.
+1. Conversations SHALL be kept in memory only, keyed by server id, pinned host key fingerprint and Provider, and cleared on disconnect, Clear and app exit. A changed host key or Provider SHALL start a new conversation.
 
 ### Requirement 11: Verification
 
