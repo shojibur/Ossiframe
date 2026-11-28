@@ -2,85 +2,81 @@
 
 ## Introduction
 
-S07 adds an optional AI assistant module. The user supplies their own API key for Anthropic or OpenAI. The assistant summarizes a server and answers questions about it by running only the app's registered read-only operations. These requirements are derived from `design.md`.
+S07 adds an optional AI infrastructure copilot module to Doctor and Deploy. With the user's own Anthropic or OpenAI key, it analyzes servers, explains findings, diagnoses failed operations, troubleshoots applications and answers questions, using existing results and explicitly registered read-only operations only. These requirements are derived from `design.md`.
 
 ## Glossary
 
-- **Assistant_Module**: crate `modules/ai-assistant` (`ossiframe-mod-ai-assistant`) and its UI.
+- **Copilot_Module**: crate `modules/ai-assistant` (`ossiframe-mod-ai-assistant`) and its UI.
 - **Provider**: Anthropic (Messages API) or OpenAI (Responses API).
-- **Tool**: a registered read-only operation exposed to the Provider by `(module, operation)`, with no arguments.
-- **Consent**: the user's stored choice, per server and Provider, to send tool results to that Provider.
+- **Tool**: an explicitly registered read-only operation the Provider may call, by `(module, operation)`.
+- **Context**: one of `server`, `auditReport`, `finding`, `operation`, `app`, built from data Ossiframe already holds.
+- **Consent**: the user's stored choice, per server and Provider, to send data to that Provider.
 
 ## Requirements
 
 ### Requirement 1: Optional, bring your own key
 
-**User Story:** As a user, I want to use my own AI account, so that Ossiframe needs no AI service of its own.
-
-#### Acceptance Criteria
-
-1. WITHOUT a saved key, THE app SHALL work as before, and the Assistant tab SHALL explain that the user's own key is needed.
-2. THE API key SHALL be stored only in the OS keychain, and SHALL never appear in SQLite, logs, IPC responses, fixtures, docs or `Debug` output.
+1. WITHOUT a saved key, THE apps SHALL work as before, and copilot buttons SHALL open AI setup instead of sending anything.
+2. THE API key SHALL be stored only in the OS keychain and SHALL never appear in SQLite, logs, IPC responses, fixtures, docs or `Debug` output.
 3. THE IPC SHALL allow setting, checking and deleting a key, and SHALL NOT allow reading it.
 4. THE key SHALL be sent only in the auth header of HTTPS requests to the selected Provider's fixed host.
 
-### Requirement 2: Read-only tools
+### Requirement 2: User-triggered only
 
-**User Story:** As a user, I want the AI to look at my server without being able to change it.
+1. EVERY Provider request SHALL follow a user click on a copilot button or a sent message.
+2. Opening a page, connecting, finishing a scan, an operation failing or a timer SHALL NOT cause a Provider request.
+3. THE copilot SHALL NOT retry a failed Provider request automatically.
 
-#### Acceptance Criteria
+### Requirement 3: Entry points
 
-1. THE Tools SHALL be exactly the registered operations that take no arguments, excluding the Assistant_Module's own, and SHALL be run through `run_operation` and the `ReadOnly` executor.
-2. WHEN the Provider requests a tool name that is not in the list, THE assistant SHALL reject it without running anything.
-3. THE assistant SHALL never run a command it or the Provider suggests. Suggested commands SHALL be shown as text only.
-4. Doctor SHALL expose no mutating command after adding the module.
+1. Doctor SHALL offer "Analyze with AI" on scan results and the server overview, and "Explain finding" on each finding and not-assessed check.
+2. Deploy SHALL offer "Diagnose failure" on Failed and UnknownOutcome operations and on apps whose last operation or verification failed, "Ask about this app" on app detail, and "Analyze with AI" on the server overview.
+3. Both apps SHALL offer an Assistant tab for chat.
+4. Pages in modules other than the Copilot_Module SHALL show these buttons only when the app provides the copilot, and SHALL NOT depend on the Copilot_Module.
 
-### Requirement 3: Data sent and consent
+### Requirement 4: Read-only tools
 
-**User Story:** As a user, I want to know and control what server data goes to the AI provider.
+1. THE Tools SHALL be exactly the registered no-argument operations plus the argument-taking read-only operations the app lists, run through `run_operation` and the `ReadOnly` executor, with arguments validated by the owning module.
+2. WHEN the Provider requests a tool that is not listed, or invalid arguments, THE copilot SHALL run nothing and SHALL report the error to the Provider.
+3. `linux-inventory` SHALL provide `service-status`, `service-logs` (at most 200 lines), `nginx-error-log` (at most 200 lines) and `http-check`, all unprivileged and reporting a permission error as `unavailable`.
+4. THE copilot SHALL never run a command it recommends and SHALL never create, approve or execute a plan.
+5. Doctor SHALL still expose no mutating command.
 
-#### Acceptance Criteria
+### Requirement 5: Context and data minimization
 
-1. BEFORE the first request for a server and Provider, THE app SHALL show the Consent dialog and SHALL send nothing until the user accepts.
-2. BY default, THE assistant SHALL replace the server's connection address and hostname with placeholders in everything sent. The user MAY turn this off in the Consent dialog.
-3. EACH answer SHALL list the tools used and SHALL let the user view the exact redacted data sent.
-4. THE user SHALL be able to withdraw Consent.
+1. Contexts SHALL be typed: `auditReport` and `finding` SHALL be the module's result types; `operation` and `app` SHALL be ids loaded from the store by the backend.
+2. THE copilot SHALL never send `.env` keys or values, database passwords, API keys, private keys, the SSH key path or the SSH username.
+3. BY default, the connection address, server IPs and hostname SHALL be replaced with placeholders; log lines SHALL get best-effort secret masking.
+4. BEFORE the first request for a server and Provider, THE app SHALL show the Consent dialog and SHALL send nothing until the user accepts. Consent SHALL be withdrawable.
+5. EACH answer SHALL list its evidence sources and SHALL let the user view the exact data sent.
 
-### Requirement 4: Summarize and ask
+### Requirement 6: Answers
 
-**User Story:** As a user, I want a plain summary of a server and answers to my questions about it.
+1. Answers SHALL contain Evidence (each item naming its source), Possible causes and Recommendations, or SHALL state that the evidence is not enough and which check would help.
+2. Recommendations SHALL prefer existing Ossiframe actions by name, and SHALL mark shell commands as not run by Ossiframe.
+3. Diagnosis of UnknownOutcome operations SHALL follow Ossiframe's recovery rules (no killing apt or dpkg, no `dpkg --configure -a` without inspection, use Reconcile and Mark resolved).
+4. Answers SHALL render as plain text and SHALL show the Provider's reported token usage.
 
-#### Acceptance Criteria
+### Requirement 7: Limits
 
-1. "Summarize" SHALL produce a plain-text summary of the server and its main audit findings.
-2. "Ask" SHALL answer a free-text question (at most 2,000 characters) using the Tools.
-3. EACH question SHALL be limited to 8 tool calls, 16 KiB per tool result, 60 seconds per Provider request and 3 minutes in total, and SHALL be cancellable.
-4. Answers SHALL render as plain text, and SHALL show the token usage the Provider reports.
-5. Provider errors (wrong key, rate limit, network) SHALL be shown as short messages without the key or the full request.
+1. Per question: at most 8 tool calls, 16 KiB per tool result, 32 KiB initial context, 2,000 output tokens per request, 60 s per request and 3 minutes in total. Conversations SHALL keep the last 10 messages.
+2. THE user SHALL be able to cancel at any time.
+3. Provider errors SHALL be shown as short messages without the key or request body.
 
-### Requirement 5: Untrusted content
+### Requirement 8: Untrusted content
 
-**User Story:** As a user, I want server output and AI output treated as untrusted.
+1. Context and tool results SHALL be sent as data marked untrusted.
+2. Neither SHALL be able to add Tools, change limits or trigger anything outside the listed Tools.
 
-#### Acceptance Criteria
+### Requirement 9: Reuse
 
-1. Tool results SHALL be sent as data, with an instruction that they are untrusted.
-2. Neither tool results nor Provider output SHALL be able to add Tools, change limits or trigger anything other than listed Tools.
+1. THE Copilot_Module SHALL require no change to `ossiframe-core` and SHALL use no RAG, vector database, embeddings or agent framework.
+2. THE generator SHALL offer `--modules ai-assistant`, and the generated app SHALL build in standalone mode.
 
-### Requirement 6: Reuse
+### Requirement 10: History
 
-**User Story:** As a framework user, I want to add the assistant to my own app.
+1. Conversations SHALL be kept in memory only, per server, and cleared on disconnect, Clear and app exit.
 
-#### Acceptance Criteria
+### Requirement 11: Verification
 
-1. THE Assistant_Module SHALL require no change to `ossiframe-core`.
-2. THE generator SHALL offer `--modules ai-assistant` and the generated app SHALL build in standalone mode.
-3. Read-only operations of a new module SHALL become Tools without changes to the Assistant_Module.
-
-### Requirement 7: History
-
-1. Conversations SHALL be kept in memory only, per server, and SHALL be cleared on disconnect, Clear and app exit.
-
-### Requirement 8: Verification
-
-1. A live check with the user's own key on the read-only Doctor server SHALL cover Summarize, two questions, the tools and data sent, redaction, Cancel and a wrong-key error, recorded without the key.
+1. A live check with the user's own key SHALL cover, on the read-only Doctor server, Analyze, Explain finding and chat; and on the Deploy server, Diagnose failure and Ask about this app. It SHALL check evidence sources, data sent, redaction, Cancel, a wrong-key error, and that opening pages made no Provider request. Results SHALL be recorded without the key.
