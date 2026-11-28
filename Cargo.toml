@@ -3,6 +3,15 @@ resolver = "3"
 members = ["crates/*", "modules/*", "examples/*", "tools/*", "apps/doctor/src-tauri", "apps/deploy/src-tauri"]
 exclude = ["templates"]
 
+# Debug builds keep line numbers (for backtraces) but not full debug info,
+# which is the largest part of target/. Dependencies get none. Use a debugger
+# build by overriding locally if needed. Release builds are unaffected.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
 [workspace.package]
 version = "0.1.0"
 edition = "2024"
