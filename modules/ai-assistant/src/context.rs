@@ -8,9 +8,11 @@
 //! dependency would pull in `linux-inventory` for nothing. Unknown fields are
 //! ignored and the per-step `evidence` blob is not part of the context.
 use crate::cut_str;
-use crate::redact::Redactor;
+use crate::redact::{Redactor, mask_logs};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
+/// Note added to an operation bundle when consent does not allow logs.
+pub const STEP_OUTPUT_WITHHELD: &str = "Step output withheld: logs are not allowed in AI consent.";
 /// Cap for the initial context bundle.
 pub const MAX_CONTEXT_BYTES: usize = 32 * 1024;
 /// Cap for each step output inside an operation context.
@@ -171,7 +173,12 @@ impl Context {
     /// JSON text `{"kind":..,"untrusted_data":..}`: redacted, at most
     /// [`MAX_CONTEXT_BYTES`]. When cut, a note is appended and the text is no
     /// longer valid JSON.
-    pub fn bundle(&self, redactor: &Redactor) -> String {
+    ///
+    /// Stored step output is included only when `allow_logs` is true (the
+    /// validated consent), after log masking and redaction. Otherwise it is
+    /// omitted and a note says so.
+    pub fn bundle(&self, redactor: &Redactor, allow_logs: bool) -> String {
+        let mut notes: Vec<&str> = Vec::new();
         let data = match self {
             Context::Server => json!({"note": "No data attached. Use the read-only tools."}),
             Context::AuditReport { steps } => json!({"steps": steps}),
@@ -179,16 +186,25 @@ impl Context {
             Context::Operation(op) => {
                 let mut op = op.clone();
                 for s in &mut op.steps {
-                    if let Some(o) = &mut s.output {
-                        *o = cut_str(o, MAX_STEP_OUTPUT_BYTES).to_owned();
+                    if !allow_logs {
+                        s.output = None;
+                    } else if let Some(o) = &mut s.output {
+                        let masked = mask_logs(o);
+                        *o = cut_str(&masked, MAX_STEP_OUTPUT_BYTES).to_owned();
                     }
+                }
+                if !allow_logs {
+                    notes.push(STEP_OUTPUT_WITHHELD);
                 }
                 serde_json::to_value(op).unwrap_or(Value::Null)
             }
             Context::App(app) => serde_json::to_value(app).unwrap_or(Value::Null),
         };
-        let value =
+        let mut value =
             json!({"kind": self.kind_name(), "untrusted_data": redactor.redact_value(&data)});
+        if !notes.is_empty() {
+            value["notes"] = json!(notes);
+        }
         cap(value.to_string(), MAX_CONTEXT_BYTES)
     }
 }
@@ -273,7 +289,7 @@ mod tests {
             Context::Operation(op()),
             app,
         ] {
-            let b = c.bundle(&Redactor::default()).to_lowercase();
+            let b = c.bundle(&Redactor::default(), true).to_lowercase();
             for bad in [
                 "password",
                 "\"env\"",
@@ -295,7 +311,7 @@ mod tests {
         };
         let mut c = check();
         c.evidence = vec!["from 203.0.113.9 password=abc".into()];
-        let b = Context::Finding { check: c }.bundle(&r);
+        let b = Context::Finding { check: c }.bundle(&r, true);
         assert!(!b.contains("203.0.113.9") && !b.contains("abc"));
         assert!(b.contains("<server-address>"));
         let big = Context::AuditReport {
@@ -305,14 +321,28 @@ mod tests {
                 checks: (0..400).map(|_| check()).collect(),
             }],
         };
-        let b = big.bundle(&r);
+        let b = big.bundle(&r, true);
         assert!(b.len() <= MAX_CONTEXT_BYTES);
         assert!(b.ends_with("[truncated: size limit reached]"));
     }
     #[test]
     fn step_output_is_cut() {
-        let b = Context::Operation(op()).bundle(&Redactor::default());
+        let b = Context::Operation(op()).bundle(&Redactor::default(), true);
         assert!(b.len() < 4_000, "{}", b.len());
+    }
+    #[test]
+    fn step_output_needs_allow_logs_and_is_masked() {
+        let mut o = op();
+        o.steps[0].output =
+            Some("Authorization: Bearer abc\nok line\ndb password=hunter2 end".into());
+        let c = Context::Operation(o);
+        let off = c.bundle(&Redactor::default(), false);
+        assert!(off.contains(STEP_OUTPUT_WITHHELD) && off.contains("Install"));
+        assert!(!off.contains("ok line") && !off.contains("hunter2"));
+        assert!(off.contains("100"));
+        let on = c.bundle(&Redactor::default(), true);
+        assert!(on.contains("ok line") && !on.contains(STEP_OUTPUT_WITHHELD));
+        assert!(!on.contains("hunter2") && !on.contains("Bearer"));
     }
     #[test]
     fn deserializes_tagged_kinds_and_notes_mention_recovery() {

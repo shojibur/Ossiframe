@@ -73,6 +73,7 @@ pub fn run() {
             apps::commands::app_list_releases,
             apps::commands::app_deploy_key_status,
             apps::commands::app_check_access,
+            apps::commands::app_update_repo,
             ai::ai_get_settings,
             ai::ai_set_provider,
             ai::ai_set_key,

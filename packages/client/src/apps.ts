@@ -50,6 +50,8 @@ export interface AppDto {
   domain: string;
   repoUrl: string;
   repoBranch: string;
+  /** Host of the repository URL, for display. */
+  repoHost: string;
   entryFile: string;
   state: string;
   hasDatabase: boolean;
@@ -103,6 +105,10 @@ export interface AccessCheckDto {
   result: AccessResult;
   passed: boolean;
   message: string;
+  /** Head commit of the branch on the Git host (40 hex), when the check passed. */
+  remoteCommit: string | null;
+  /** Commit of the current release, when known. */
+  deployedCommit: string | null;
 }
 
 export interface DeployKeyStatus {
@@ -146,4 +152,10 @@ export const appsApi = {
   listReleases: (appId: string) => call<ReleaseDto[]>("app_list_releases", { appId }),
   deployKeyStatus: (appId: string) => call<DeployKeyStatus>("app_deploy_key_status", { appId }),
   checkAccess: (appId: string) => call<AccessCheckDto>("app_check_access", { appId }),
+  /**
+   * Changes the repository URL and branch (local metadata only; nothing is sent to the
+   * server). The URL must keep its access type (HTTPS or SSH) and host.
+   */
+  updateRepo: (appId: string, repoUrl: string, repoBranch: string) =>
+    call<AppDto>("app_update_repo", { appId, repoUrl, repoBranch }),
 };

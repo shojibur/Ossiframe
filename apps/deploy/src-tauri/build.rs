@@ -41,6 +41,7 @@ fn main() {
         "app_list_releases",
         "app_deploy_key_status",
         "app_check_access",
+        "app_update_repo",
         // AI copilot (S07). Optional; read-only tools only.
         "ai_get_settings",
         "ai_set_provider",

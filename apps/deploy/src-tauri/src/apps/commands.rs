@@ -51,7 +51,8 @@ use ossiframe_mod_app_deploy::env::{
     EnvContext, EnvEntryDto, EnvError, env_path, env_write_steps, read_env,
 };
 use ossiframe_mod_app_deploy::git_access::{
-    DeployKeyStatus, GitAccessError, check_access, deploy_key_status, plan_host_keys,
+    DeployKeyStatus, GitAccessError, check_access, check_access_head, deploy_key_status,
+    plan_host_keys, same_git_origin,
 };
 use ossiframe_mod_app_deploy::identity::app_user;
 use ossiframe_mod_app_deploy::paths::AppRoot;
@@ -83,6 +84,7 @@ pub const APP_COMMAND_NAMES: &[&str] = &[
     "app_list_releases",
     "app_deploy_key_status",
     "app_check_access",
+    "app_update_repo",
 ];
 
 // ---- server access ------------------------------------------------------------------
@@ -472,17 +474,62 @@ impl Apps {
     }
 
     /// "Check access": the read-only `git ls-remote` of the deploy-key gate.
-    /// No plan, nothing is changed.
+    /// No plan, nothing is changed. Also returns the remote head of the
+    /// branch, next to the commit that is deployed.
     pub async fn check_access(&self, app_id: &str) -> Result<AccessCheckDto, IpcError> {
         let app = self.app(app_id)?;
         let url = ossiframe_core::GitUrl::parse(&app.repo_url)?;
         let branch = BranchName::parse(&app.repo_branch)?;
         let (_, link) = self.connected(&app.server_id)?;
         self.verified_user(&link, &app).await?;
-        check_access(&*link, &CancelToken::new(), &slug_of(&app)?, &url, &branch)
-            .await
-            .map(Into::into)
-            .map_err(op_err)
+        let (result, remote) =
+            check_access_head(&*link, &CancelToken::new(), &slug_of(&app)?, &url, &branch)
+                .await
+                .map_err(op_err)?;
+        let deployed = app.current_release_id.as_deref().and_then(|c| {
+            self.store
+                .list_releases(&app.id)
+                .ok()?
+                .into_iter()
+                .find(|r| r.id == c)?
+                .commit_sha
+        });
+        Ok(AccessCheckDto::new(result, remote, deployed))
+    }
+
+    /// Changes the repository URL and branch. Local metadata only; nothing is
+    /// sent to the server. The URL may change only within the same access
+    /// type, host and port, so the pinned host keys and the deploy key stay
+    /// valid. Anything else needs a new application.
+    pub fn update_repo(
+        &self,
+        app_id: &str,
+        repo_url: &str,
+        repo_branch: &str,
+    ) -> Result<AppDto, IpcError> {
+        let url = ossiframe_core::GitUrl::parse(repo_url.trim())?;
+        let branch = BranchName::parse(repo_branch.trim())?;
+        let app = self.app(app_id)?;
+        require_state(&app, &IDLE_STATES)?;
+        if self
+            .store
+            .has_unresolved_operation(&app.server_id)
+            .map_err(|e| storage(&e))?
+        {
+            return Err(blocked(
+                "an operation on this server is running or unresolved; try again when it is done",
+            ));
+        }
+        let old = ossiframe_core::GitUrl::parse(&app.repo_url)?;
+        if !same_git_origin(&old, &url) {
+            return Err(blocked(
+                "the repository host or access type (HTTPS or SSH) cannot be changed here, because the host keys and deploy key are set up per host; create a new application instead",
+            ));
+        }
+        self.store
+            .set_app_repo(&app.id, url.as_str(), branch.as_str())
+            .map_err(|e| storage(&e))?;
+        self.get(&app.id)
     }
 
     // -- plans -----------------------------------------------------------------
@@ -1053,6 +1100,16 @@ pub async fn app_check_access(
     app_id: String,
 ) -> Result<AccessCheckDto, IpcError> {
     state.check_access(&app_id).await
+}
+
+#[tauri::command]
+pub async fn app_update_repo(
+    state: AppState<'_>,
+    app_id: String,
+    repo_url: String,
+    repo_branch: String,
+) -> Result<AppDto, IpcError> {
+    state.update_repo(&app_id, &repo_url, &repo_branch)
 }
 
 #[cfg(test)]

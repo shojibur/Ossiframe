@@ -90,6 +90,8 @@ Source: S05 `tasks.md` notes and `design.md`.
 - No database password rotation.
 - PHP-FPM `pm.max_children` is fixed at 5 per app.
 - Private repositories need SSH with a deploy key. Private HTTPS repositories are not supported.
+- The Repository tab can change the branch, or the URL within the same access type, host and port. Switching between HTTPS and SSH or to another Git host needs a new application.
+- Deployments are manual and approved each time. Deploy on push, webhooks, GitHub account sign-in and repository browsing are not available yet.
 - One operation at a time per server. Two apps on one server cannot deploy at the same time.
 - Rollback switches code only. It does not undo database migrations.
 - A failed health check after the switch leaves the new release live; you roll back yourself.

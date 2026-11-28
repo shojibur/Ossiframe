@@ -228,7 +228,7 @@ fn command_parameters_are_typed_ids_names_and_flags_only() {
         }
     }
     assert!(seen > 20);
-    assert_eq!(APP_COMMAND_NAMES.len(), 13);
+    assert_eq!(APP_COMMAND_NAMES.len(), 14);
     // An environment change carries a key, a value and a delete flag only.
     let bad: Result<EnvChangeDto, _> =
         serde_json::from_str(r#"{"key":"A","value":"b","command":"rm -rf /"}"#);
@@ -444,5 +444,116 @@ fn an_ssh_create_waits_for_the_deploy_key_and_pins_the_host_keys() {
     assert!(
         !ids.contains(&"release-clone"),
         "no clone before the key is added"
+    );
+}
+fn stored_app(store: &Store, url: &str) -> String {
+    let p = params();
+    let id = "11111111-1111-4111-8111-111111111111";
+    let built = build_create(
+        &p.parse().unwrap(),
+        SERVER,
+        id,
+        &HostKeys::None,
+        &DbPassword::parse(PASSWORD).unwrap(),
+        ReleaseId::now(),
+    )
+    .unwrap();
+    store.insert_app(&built.app).unwrap();
+    store.set_app_repo(id, url, "main").unwrap();
+    store.set_app_state(id, APP_STATE_ACTIVE).unwrap();
+    id.to_owned()
+}
+#[test]
+fn update_repo_changes_branch_and_url_within_the_same_origin_only() {
+    let (a, store) = apps(nothing);
+    let id = stored_app(&store, "git@github.com:o/r.git");
+    let dto = a
+        .update_repo(&id, "git@github.com:o/other.git", " release/1 ")
+        .unwrap();
+    assert_eq!(dto.repo_url, "git@github.com:o/other.git");
+    assert_eq!(dto.repo_branch, "release/1");
+    assert_eq!(dto.repo_host, "github.com");
+    // Another host, or HTTPS instead of SSH, would break the deploy key setup.
+    for url in [
+        "git@gitlab.com:o/r.git",
+        "https://github.com/o/r",
+        "ssh://git@github.com:2222/o/r",
+    ] {
+        let err = a.update_repo(&id, url, "main").unwrap_err();
+        assert_eq!(plan_reason(&err), Some(PlanReason::Blocked), "{url}");
+    }
+    assert_eq!(a.get(&id).unwrap().repo_url, "git@github.com:o/other.git");
+}
+#[test]
+fn update_repo_rejects_hostile_input_and_busy_apps() {
+    let (a, store) = apps(nothing);
+    let id = stored_app(&store, "https://github.com/o/r");
+    for (url, branch) in [
+        ("--upload-pack=x", "main"),
+        ("https://user:pw@github.com/o/r", "main"),
+        ("https://github.com/o/r;id", "main"),
+        ("https://github.com/o/r", "--x"),
+        ("https://github.com/o/r", "a b"),
+        ("https://github.com/o/r", "a..b"),
+        ("https://github.com/o/r", "main\nx"),
+    ] {
+        assert!(
+            matches!(
+                a.update_repo(&id, url, branch),
+                Err(IpcError::Validation { .. })
+            ),
+            "{url} {branch:?}"
+        );
+    }
+    assert!(
+        a.update_repo("nope", "https://github.com/o/r", "main")
+            .is_err()
+    );
+    store.set_app_state(&id, APP_STATE_DEPLOYING).unwrap();
+    let err = a
+        .update_repo(&id, "https://github.com/o/r", "dev")
+        .unwrap_err();
+    assert_eq!(plan_reason(&err), Some(PlanReason::Blocked));
+    assert_eq!(a.get(&id).unwrap().repo_branch, "main");
+}
+#[test]
+fn repository_responses_hold_no_private_key_material() {
+    let ok = serde_json::to_value(AccessCheckDto::new(
+        ossiframe_mod_app_deploy::git_access::AccessResult::Ok,
+        Some("a".repeat(40)),
+        None,
+    ))
+    .unwrap();
+    let mut keys: Vec<_> = ok.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(
+        keys,
+        [
+            "deployedCommit",
+            "message",
+            "passed",
+            "remoteCommit",
+            "result"
+        ]
+    );
+    let status = serde_json::to_value(DeployKeyStatus {
+        host: "github.com".into(),
+        public_key: "ssh-ed25519 AAAA x".into(),
+        instructions: String::new(),
+        access: ossiframe_mod_app_deploy::git_access::AccessResult::Ok,
+        access_message: String::new(),
+    })
+    .unwrap();
+    let mut keys: Vec<_> = status.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(
+        keys,
+        [
+            "access",
+            "accessMessage",
+            "host",
+            "instructions",
+            "publicKey"
+        ]
     );
 }

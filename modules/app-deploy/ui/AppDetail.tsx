@@ -14,13 +14,15 @@ import { DeployKeyCard } from "./DeployKeyCard";
 import { EnvTab } from "./EnvTab";
 import { ReleasesTab, previousRelease, rollbackSummary } from "./ReleasesTab";
 import { RemoveTab } from "./RemoveTab";
+import { RepositoryTab } from "./RepositoryTab";
 import { AppStateBadge, OperationBadge, Section, TYPE_LABEL, releaseTime } from "./parts";
 import { setView } from "./store";
 
-type Tab = "overview" | "deploy" | "releases" | "environment" | "remove";
+type Tab = "overview" | "deploy" | "repository" | "releases" | "environment" | "remove";
 const TABS: [Tab, string][] = [
   ["overview", "Overview"],
   ["deploy", "Deploy"],
+  ["repository", "Repository"],
   ["releases", "Releases"],
   ["environment", "Environment"],
   ["remove", "Remove"],
@@ -116,6 +118,7 @@ export function AppDetail({ serverId, appId, connected }: { serverId: string; ap
       </div>
       {tab === "overview" && <Overview serverId={serverId} app={app} releases={releases} lastOp={lastOp} onReview={onReview} setTab={setTab} connected={connected} />}
       {tab === "deploy" && <DeployTab app={app} connected={connected} onReview={onReview} />}
+      {tab === "repository" && <RepositoryTab app={app} connected={connected} onReview={onReview} onSaved={setApp} />}
       {tab === "releases" && <ReleasesTab app={app} releases={releases} connected={connected} onReview={onReview} />}
       {tab === "environment" && <EnvTab app={app} connected={connected} onReview={onReview} />}
       {tab === "remove" && <RemoveTab app={app} connected={connected} onReview={onReview} />}

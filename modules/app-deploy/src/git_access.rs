@@ -484,19 +484,50 @@ pub fn parse_ls_remote(
     }
 }
 
+/// The commit id of `refs/heads/<branch>` in `git ls-remote --heads` output.
+/// Only an exact ref match with a 40-character lowercase hex id counts;
+/// anything else is `None`. Remote output is untrusted.
+pub fn parse_remote_head(stdout: &str, branch: &BranchName) -> Option<String> {
+    let want = format!("refs/heads/{}", branch.as_str());
+    stdout.lines().find_map(|l| {
+        let mut f = l.split_whitespace();
+        let (sha, name) = (f.next()?, f.next()?);
+        let hex = sha.len() == 40 && sha.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
+        (name == want && f.next().is_none() && hex).then(|| sha.to_owned())
+    })
+}
+
+async fn run_check_head(
+    exec: &dyn Executor,
+    cancel: &CancelToken,
+    cmd: &CommandSpec,
+    branch: &BranchName,
+) -> Result<(AccessResult, Option<String>), OperationError> {
+    match exec.run(cmd, cancel).await {
+        Ok(r) if r.truncated => Ok((AccessResult::Failed, None)),
+        Ok(r) => {
+            let result = parse_ls_remote(&r.exit, &r.stdout, &r.stderr, branch);
+            let head = result
+                .passed()
+                .then(|| parse_remote_head(&r.stdout, branch))
+                .flatten();
+            Ok((result, head))
+        }
+        Err(ExecError::Timeout) => Ok((AccessResult::Unreachable, None)),
+        Err(ExecError::Channel(_) | ExecError::PrivilegeDenied) => Ok((AccessResult::Failed, None)),
+        Err(e @ (ExecError::Cancelled | ExecError::ConnectionLost)) => Err(OperationError::Exec(e)),
+    }
+}
+
 async fn run_check(
     exec: &dyn Executor,
     cancel: &CancelToken,
     cmd: &CommandSpec,
     branch: &BranchName,
 ) -> Result<AccessResult, OperationError> {
-    match exec.run(cmd, cancel).await {
-        Ok(r) if r.truncated => Ok(AccessResult::Failed),
-        Ok(r) => Ok(parse_ls_remote(&r.exit, &r.stdout, &r.stderr, branch)),
-        Err(ExecError::Timeout) => Ok(AccessResult::Unreachable),
-        Err(ExecError::Channel(_) | ExecError::PrivilegeDenied) => Ok(AccessResult::Failed),
-        Err(e @ (ExecError::Cancelled | ExecError::ConnectionLost)) => Err(OperationError::Exec(e)),
-    }
+    run_check_head(exec, cancel, cmd, branch)
+        .await
+        .map(|(r, _)| r)
 }
 
 /// "Check access": runs the gate command and returns its parsed result.
@@ -510,6 +541,48 @@ pub async fn check_access(
     let cmd = ls_remote_command(slug, url, branch)
         .map_err(|e| OperationError::InvalidArguments(e.to_string()))?;
     run_check(exec, cancel, &cmd, branch).await
+}
+
+/// Like [`check_access`], and also returns the remote head commit of the
+/// branch when the check passed.
+pub async fn check_access_head(
+    exec: &dyn Executor,
+    cancel: &CancelToken,
+    slug: &AppSlug,
+    url: &GitUrl,
+    branch: &BranchName,
+) -> Result<(AccessResult, Option<String>), OperationError> {
+    let cmd = ls_remote_command(slug, url, branch)
+        .map_err(|e| OperationError::InvalidArguments(e.to_string()))?;
+    run_check_head(exec, cancel, &cmd, branch).await
+}
+
+/// Lower-case host of a Git URL, without port or user.
+pub fn git_host(url: &GitUrl) -> String {
+    if let Some((host, _)) = ssh_endpoint(url) {
+        return host.as_str().to_ascii_lowercase();
+    }
+    https_authority(url)
+        .rsplit_once(':')
+        .map_or(https_authority(url), |(h, _)| h)
+        .to_ascii_lowercase()
+}
+
+fn https_authority(url: &GitUrl) -> &str {
+    let rest = url.as_str().strip_prefix("https://").unwrap_or_default();
+    rest.split('/').next().unwrap_or_default()
+}
+
+/// Whether two URLs use the same access type and the same host and port, so
+/// switching between them needs no new host keys or deploy key.
+pub fn same_git_origin(a: &GitUrl, b: &GitUrl) -> bool {
+    match (ssh_endpoint(a), ssh_endpoint(b)) {
+        (Some((h1, p1)), Some((h2, p2))) => {
+            h1.as_str().eq_ignore_ascii_case(h2.as_str()) && p1 == p2
+        }
+        (None, None) => https_authority(a).eq_ignore_ascii_case(https_authority(b)),
+        _ => false,
+    }
 }
 
 /// Deploy and clone stay blocked for an SSH URL until the access check
@@ -1060,5 +1133,62 @@ mod tests {
         assert!(instructions("gitlab.com").contains("Settings → Repository → Deploy keys"));
         assert!(instructions("bitbucket.org").contains("Access keys"));
         assert!(instructions("git.example.com").contains("read-only"));
+    }
+
+    #[test]
+    fn remote_head_takes_only_an_exact_branch_and_a_40_hex_id() {
+        let main = BranchName::parse("main").unwrap();
+        let sha = "0123456789abcdef0123456789abcdef01234567";
+        let out = format!(
+            "{} refs/heads/main-old\n{sha} refs/heads/main\n",
+            "f".repeat(40)
+        );
+        assert_eq!(parse_remote_head(&out, &main).as_deref(), Some(sha));
+        assert_eq!(parse_remote_head("", &main), None);
+        for bad in [
+            format!("{} refs/heads/main\n", "A".repeat(40)),
+            format!("{} refs/heads/main\n", "a".repeat(39)),
+            format!("{} refs/heads/main\n", "a".repeat(41)),
+            format!("{} refs/heads/main extra\n", "a".repeat(40)),
+            format!("{} refs/tags/main\n", "a".repeat(40)),
+            format!("{} refs/heads/dev\n", "a".repeat(40)),
+            format!("{}\x1b[2J refs/heads/main\n", "a".repeat(30)),
+        ] {
+            assert_eq!(parse_remote_head(&bad, &main), None, "{bad:?}");
+        }
+    }
+
+    #[test]
+    fn same_origin_needs_the_same_access_type_host_and_port() {
+        let u = |s: &str| GitUrl::parse(s).unwrap();
+        assert!(same_git_origin(
+            &u("git@github.com:o/r.git"),
+            &u("ssh://git@GitHub.com/o/other.git")
+        ));
+        assert!(same_git_origin(
+            &u("https://github.com/o/r"),
+            &u("https://github.com/p/q")
+        ));
+        assert!(!same_git_origin(
+            &u("https://github.com/o/r"),
+            &u("git@github.com:o/r.git")
+        ));
+        assert!(!same_git_origin(
+            &u("git@github.com:o/r.git"),
+            &u("git@gitlab.com:o/r.git")
+        ));
+        assert!(!same_git_origin(
+            &u("ssh://git@git.example.com:2222/o/r"),
+            &u("git@git.example.com:o/r")
+        ));
+        assert!(!same_git_origin(
+            &u("https://github.com/o/r"),
+            &u("https://github.com.evil.example/o/r")
+        ));
+        assert_eq!(
+            git_host(&u("https://Git.Example.com:8443/o/r")),
+            "git.example.com"
+        );
+        assert_eq!(git_host(&u("git@github.com:o/r")), "github.com");
     }
 }

@@ -9,7 +9,7 @@ use ossiframe_desktop::ipc::IpcError;
 use ossiframe_desktop::store::{AppRecord, ReleaseRecord};
 use ossiframe_mod_app_deploy::app_type::AppType;
 use ossiframe_mod_app_deploy::env::{EnvChange, EnvKey, EnvOp, EnvValue};
-use ossiframe_mod_app_deploy::git_access::AccessResult;
+use ossiframe_mod_app_deploy::git_access::{AccessResult, git_host};
 use ossiframe_mod_app_deploy::identity::app_slug;
 use ossiframe_mod_app_deploy::paths::EntryFile;
 use ossiframe_mod_app_deploy::release::ReleaseId;
@@ -220,6 +220,8 @@ pub struct AppDto {
     pub domain: String,
     pub repo_url: String,
     pub repo_branch: String,
+    /// Host of the repository URL, for display.
+    pub repo_host: String,
     pub entry_file: String,
     pub state: String,
     /// Only whether a database exists, never its password.
@@ -241,6 +243,9 @@ impl AppDto {
             domain: a.domain.clone(),
             repo_url: a.repo_url.clone(),
             repo_branch: a.repo_branch.clone(),
+            repo_host: GitUrl::parse(&a.repo_url)
+                .map(|u| git_host(&u))
+                .unwrap_or_default(),
             entry_file: a.entry_file.clone(),
             state: a.state.clone(),
             has_database: a.db_enabled,
@@ -269,21 +274,25 @@ impl AppSummaryDto {
     }
 }
 
-/// Result of `app_check_access`: a fixed outcome and its fixed message.
+/// Result of `app_check_access`: a fixed outcome and its fixed message, the
+/// remote head of the branch (40-hex only) and the deployed commit.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct AccessCheckDto {
     pub result: AccessResult,
     pub passed: bool,
     pub message: String,
+    pub remote_commit: Option<String>,
+    pub deployed_commit: Option<String>,
 }
-
-impl From<AccessResult> for AccessCheckDto {
-    fn from(r: AccessResult) -> Self {
+impl AccessCheckDto {
+    pub fn new(r: AccessResult, remote: Option<String>, deployed: Option<String>) -> Self {
         Self {
             result: r,
             passed: r.passed(),
             message: r.message().to_owned(),
+            remote_commit: remote,
+            deployed_commit: deployed,
         }
     }
 }

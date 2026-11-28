@@ -30,6 +30,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::fmt;
 use std::net::IpAddr;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use tauri::{Manager, Runtime, State};
 
@@ -641,8 +642,36 @@ impl Copilot {
         lock(&self.conversations).retain(|k, _| !(k.0 == server_id && k.2 == kind));
     }
 
+    /// Stores a consent. When it differs from the stored one in `accepted`,
+    /// `redact` or `allow_logs`, the server's active request is cancelled and
+    /// every conversation for this server and provider is dropped.
+    fn apply_consent(
+        &self,
+        store: &Store,
+        server_id: &str,
+        kind: Kind,
+        rec: &ConsentRecord,
+    ) -> Result<(), IpcError> {
+        let prev: Option<ConsentRecord> = store
+            .get_meta(&consent_meta(server_id, kind))
+            .map_err(|e| storage(&e))?
+            .and_then(|r| serde_json::from_str(&r).ok());
+        store_consent(store, server_id, kind, rec)?;
+        let changed = prev.is_none_or(|p| {
+            p.accepted != rec.accepted || p.redact != rec.redact || p.allow_logs != rec.allow_logs
+        });
+        if changed {
+            if let Some(token) = lock(&self.cancels).get(server_id) {
+                token.cancel();
+            }
+            self.clear_server_provider(server_id, kind);
+        }
+        Ok(())
+    }
+
     /// One turn. Checks, in order: input, provider, key, consent, connection.
     /// Nothing reaches `make_provider` before all of them pass.
+    #[allow(clippy::too_many_arguments)]
     async fn run_turn(
         &self,
         store: &Store,
@@ -651,6 +680,7 @@ impl Copilot {
         mode: Mode,
         make_provider: &(dyn Fn(Kind, String) -> Box<dyn Provider> + Sync),
         runner: &dyn ToolRunner,
+        recheck: &(dyn Fn() -> Option<ServerFacts> + Sync),
     ) -> Result<AnswerDto, IpcError> {
         match &mode {
             Mode::Ask(q) => {
@@ -689,7 +719,7 @@ impl Copilot {
                     (
                         conv,
                         ctx.first_question().to_owned(),
-                        Some(ctx.bundle(&redactor)),
+                        Some(ctx.bundle(&redactor, consent.allow_logs)),
                     )
                 }
                 Mode::Ask(q) => {
@@ -718,12 +748,19 @@ impl Copilot {
 
         let provider = make_provider(kind, model_for(store, kind)?);
         let redactor = redactor_for(&facts.host, consent.redact);
+        let guard = GuardedRunner {
+            inner: runner,
+            recheck,
+            pin: facts.pin_sha.as_deref().unwrap_or_default(),
+            cancel: &cancel,
+            tripped: AtomicBool::new(false),
+        };
         let result = agent::run(
             &*provider,
             &key,
             &self.tools,
             consent.allow_logs,
-            runner,
+            &guard,
             &mut conv,
             &question,
             bundle,
@@ -733,6 +770,22 @@ impl Copilot {
         .await;
         drop(key);
         drop(busy);
+        if guard.tripped.load(Ordering::SeqCst) {
+            // Identity changed mid-request: no provider call after it, and
+            // the conversation is dropped.
+            self.clear_server_provider(server_id, kind);
+            return Ok(AnswerDto {
+                text: format!("No answer: {IDENTITY_STOP}."),
+                sections: None,
+                tools_used: Vec::new(),
+                data_sent: Vec::new(),
+                usage: UsageDto {
+                    input: 0,
+                    output: 0,
+                },
+                stopped: Some(format!("stopped: {IDENTITY_STOP}")),
+            });
+        }
         match result {
             Ok(answer) => {
                 lock(&self.conversations).insert(conv_key, conv);
@@ -749,6 +802,33 @@ impl Copilot {
                 Err(ai(AiReason::Provider, &cap(&e.to_string())))
             }
         }
+    }
+}
+
+const IDENTITY_STOP: &str = "server identity changed; start again";
+
+/// Re-reads the server before every tool call. Runs nothing unless the server
+/// is still connected with the pinned host key of this conversation; otherwise
+/// it trips and cancels the request so the provider is not called again.
+struct GuardedRunner<'a> {
+    inner: &'a dyn ToolRunner,
+    recheck: &'a (dyn Fn() -> Option<ServerFacts> + Sync),
+    pin: &'a str,
+    cancel: &'a CancelToken,
+    tripped: AtomicBool,
+}
+
+#[async_trait]
+impl ToolRunner for GuardedRunner<'_> {
+    async fn run(&self, module: &str, operation: &str, args: Value) -> Result<Value, String> {
+        let same =
+            (self.recheck)().is_some_and(|f| f.connected && f.pin_sha.as_deref() == Some(self.pin));
+        if !same {
+            self.tripped.store(true, Ordering::SeqCst);
+            self.cancel.cancel();
+            return Err(IDENTITY_STOP.to_owned());
+        }
+        self.inner.run(module, operation, args).await
     }
 }
 
@@ -869,7 +949,7 @@ pub async fn ai_set_consent(
         .pin
         .map(|p| p.sha256)
         .ok_or_else(|| ai(AiReason::NotConnected, "connect to the server once first"))?;
-    store_consent(
+    cop.apply_consent(
         &store,
         id,
         kind,
@@ -879,11 +959,7 @@ pub async fn ai_set_consent(
             allow_logs,
             host_key_sha256: pin,
         },
-    )?;
-    if !accepted {
-        cop.clear_server_provider(id, kind);
-    }
-    Ok(())
+    )
 }
 
 #[tauri::command]
@@ -916,7 +992,7 @@ async fn turn(
     mode: Mode,
 ) -> Result<AnswerDto, IpcError> {
     let id = check_server_id(server_id)?;
-    let facts = facts(svc, id)?;
+    let now = facts(svc, id)?;
     let runner = DispatchRunner {
         service: svc,
         registry,
@@ -925,10 +1001,11 @@ async fn turn(
     cop.run_turn(
         &svc.store(),
         id,
-        &facts,
+        &now,
         mode,
         &|kind, model| cop.provider(kind, model),
         &runner,
+        &|| facts(svc, id).ok(),
     )
     .await
 }
@@ -959,7 +1036,7 @@ mod tests {
     #[cfg(feature = "records")]
     use ossiframe_desktop::store::{NewOperation, OperationIdentity};
     use ossiframe_desktop::vault::MemoryVault;
-    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::atomic::AtomicUsize;
     use std::time::Duration;
 
     const SID: &str = "3f2a7b1c-0000-4000-8000-000000000001";
@@ -1090,6 +1167,7 @@ mod tests {
                         })
                     },
                     &NoRun,
+                    &|| Some(f.clone()),
                 )
                 .await
         }
@@ -1336,7 +1414,7 @@ mod tests {
             },
         )
         .unwrap();
-        let text = ctx.bundle(&redactor_for("example.com", true));
+        let text = ctx.bundle(&redactor_for("example.com", true), false);
         assert!(text.contains("Install nginx") && text.contains("nginx"));
         for secret in ["secret-host.example", "deployer", "secret-program", "P1"] {
             assert!(!text.contains(secret), "{secret}");
@@ -1375,11 +1453,216 @@ mod tests {
             AiReason::ContextMismatch
         );
         let ctx = load_context(&r.store, OTHER, input()).unwrap();
-        let text = ctx.bundle(&redactor_for("example.com", true));
+        let text = ctx.bundle(&redactor_for("example.com", true), false);
         assert!(text.contains("shop.example.org") && text.contains("laravel"));
         for secret in ["secret-git", "secret-linux-user", "secret-root", "secretdb"] {
             assert!(!text.contains(secret), "{secret}");
         }
+    }
+
+    fn consent_rec(accepted: bool, redact: bool, logs: bool) -> ConsentRecord {
+        ConsentRecord {
+            accepted,
+            redact,
+            allow_logs: logs,
+            host_key_sha256: "P1".into(),
+        }
+    }
+
+    #[tokio::test]
+    async fn changed_consent_clears_history_and_unchanged_keeps_it() {
+        let r = rig();
+        r.configure(Kind::Anthropic);
+        let k = Kind::Anthropic;
+        r.cop
+            .apply_consent(&r.store, SID, k, &consent_rec(true, true, false))
+            .unwrap();
+        r.go(Some("P1"), true, Mode::Start(ContextInput::Server))
+            .await
+            .unwrap();
+        assert_eq!(lock(&r.cop.conversations).len(), 1);
+        r.cop
+            .apply_consent(&r.store, SID, k, &consent_rec(true, true, false))
+            .unwrap();
+        assert_eq!(lock(&r.cop.conversations).len(), 1);
+        for next in [
+            consent_rec(true, false, false),
+            consent_rec(true, false, true),
+            consent_rec(false, false, true),
+        ] {
+            r.cop.apply_consent(&r.store, SID, k, &next).unwrap();
+            assert!(lock(&r.cop.conversations).is_empty());
+            r.cop
+                .apply_consent(&r.store, SID, k, &consent_rec(true, true, false))
+                .unwrap();
+            r.go(Some("P1"), true, Mode::Start(ContextInput::Server))
+                .await
+                .unwrap();
+            assert_eq!(lock(&r.cop.conversations).len(), 1);
+        }
+    }
+
+    struct OneToolCall(AtomicUsize);
+    #[async_trait]
+    impl Provider for OneToolCall {
+        fn model(&self) -> &str {
+            "m"
+        }
+        fn build_request(&self, _: &Turn) -> Value {
+            serde_json::json!({})
+        }
+        async fn send(&self, _: &ApiKey, _: &Value, _: Duration) -> Result<Reply, ProviderError> {
+            let first = self.0.fetch_add(1, Ordering::SeqCst) == 0;
+            Ok(Reply {
+                text: vec!["ok".into()],
+                tool_calls: if first {
+                    vec![crate::provider::ToolCall {
+                        id: "c1".into(),
+                        name: "linux_inventory__server_info".into(),
+                        arguments: serde_json::json!({}),
+                    }]
+                } else {
+                    Vec::new()
+                },
+                stop: Stop::End,
+                usage: Usage::default(),
+                raw: None,
+            })
+        }
+    }
+
+    struct CountRun(Arc<AtomicUsize>);
+    #[async_trait]
+    impl ToolRunner for CountRun {
+        async fn run(&self, _: &str, _: &str, _: Value) -> Result<Value, String> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(serde_json::json!({}))
+        }
+    }
+
+    #[tokio::test]
+    async fn tool_call_after_identity_change_runs_nothing_and_stops() {
+        for (live_pin, connected) in [("P2", true), ("P1", false)] {
+            let r = rig();
+            r.configure(Kind::Anthropic);
+            r.consent(Kind::Anthropic, "P1", false);
+            let f = ServerFacts {
+                host: "example.com".into(),
+                pin_sha: Some("P1".into()),
+                connected: true,
+            };
+            let ran = Arc::new(AtomicUsize::new(0));
+            let provider_calls = Arc::new(AtomicUsize::new(0));
+            let pc = provider_calls.clone();
+            let live = ServerFacts {
+                pin_sha: Some(live_pin.into()),
+                connected,
+                ..f.clone()
+            };
+            let a = r
+                .cop
+                .run_turn(
+                    &r.store,
+                    SID,
+                    &f,
+                    Mode::Start(ContextInput::Server),
+                    &move |_, _| {
+                        let _ = &pc;
+                        Box::new(OneToolCall(AtomicUsize::new(0)))
+                    },
+                    &CountRun(ran.clone()),
+                    &|| Some(live.clone()),
+                )
+                .await
+                .unwrap();
+            assert_eq!(ran.load(Ordering::SeqCst), 0);
+            assert!(a.stopped.unwrap().contains("server identity changed"));
+            assert!(a.tools_used.is_empty());
+            assert!(lock(&r.cop.conversations).is_empty());
+            assert!(lock(&r.cop.cancels).is_empty());
+        }
+        // Control: the same server still pinned and connected runs the tool.
+        let r = rig();
+        r.configure(Kind::Anthropic);
+        r.consent(Kind::Anthropic, "P1", false);
+        let f = ServerFacts {
+            host: "example.com".into(),
+            pin_sha: Some("P1".into()),
+            connected: true,
+        };
+        let ran = Arc::new(AtomicUsize::new(0));
+        let a = r
+            .cop
+            .run_turn(
+                &r.store,
+                SID,
+                &f,
+                Mode::Start(ContextInput::Server),
+                &|_, _| Box::new(OneToolCall(AtomicUsize::new(0))),
+                &CountRun(ran.clone()),
+                &|| Some(f.clone()),
+            )
+            .await
+            .unwrap();
+        assert_eq!(ran.load(Ordering::SeqCst), 1);
+        assert_eq!(a.stopped, None);
+    }
+
+    struct Hang;
+    #[async_trait]
+    impl Provider for Hang {
+        fn model(&self) -> &str {
+            "m"
+        }
+        fn build_request(&self, _: &Turn) -> Value {
+            serde_json::json!({})
+        }
+        async fn send(&self, _: &ApiKey, _: &Value, _: Duration) -> Result<Reply, ProviderError> {
+            std::future::pending().await
+        }
+    }
+
+    #[tokio::test]
+    async fn withdrawing_consent_cancels_the_active_request_and_stores_nothing() {
+        let r = rig();
+        r.configure(Kind::Anthropic);
+        r.consent(Kind::Anthropic, "P1", false);
+        r.go(Some("P1"), true, Mode::Start(ContextInput::Server))
+            .await
+            .unwrap();
+        assert_eq!(lock(&r.cop.conversations).len(), 1);
+        let f = ServerFacts {
+            host: "example.com".into(),
+            pin_sha: Some("P1".into()),
+            connected: true,
+        };
+        let live = || Some(f.clone());
+        let turn = r.cop.run_turn(
+            &r.store,
+            SID,
+            &f,
+            Mode::Ask("more".into()),
+            &|_, _| Box::new(Hang),
+            &NoRun,
+            &live,
+        );
+        let withdraw = async {
+            while !lock(&r.cop.cancels).contains_key(SID) {
+                tokio::task::yield_now().await;
+            }
+            r.cop
+                .apply_consent(
+                    &r.store,
+                    SID,
+                    Kind::Anthropic,
+                    &consent_rec(false, true, false),
+                )
+                .unwrap();
+        };
+        let (res, ()) = tokio::join!(turn, withdraw);
+        assert_eq!(reason(res.unwrap_err()), AiReason::Cancelled);
+        assert!(lock(&r.cop.conversations).is_empty());
+        assert!(lock(&r.cop.cancels).is_empty());
     }
 
     #[test]

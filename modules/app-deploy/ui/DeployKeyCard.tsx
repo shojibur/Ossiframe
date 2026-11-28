@@ -23,11 +23,14 @@ export function DeployKeyCard({
   connected,
   onDeploy,
   deploying,
+  keyOnly = false,
 }: {
   appId: string;
   connected: boolean;
   onDeploy: () => void;
   deploying: boolean;
+  /** Show only the key and where to add it (the Repository tab has its own test and deploy buttons). */
+  keyOnly?: boolean;
 }) {
   const [status, setStatus] = useState<DeployKeyStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +100,8 @@ export function DeployKeyCard({
           <span className="font-medium">2. Add it to the repository{status ? ` on ${status.host}` : ""}</span>
           <span className="text-slate-600 dark:text-slate-400">{status?.instructions ?? "Instructions appear once the key is loaded."}</span>
         </li>
+        {!keyOnly && (
+        <>
         <li className="flex flex-col gap-2">
           <span className="font-medium">3. Check access</span>
           <div>
@@ -115,6 +120,8 @@ export function DeployKeyCard({
           </div>
           {!ok && <span className="text-xs text-slate-500">Available after the access check passes.</span>}
         </li>
+        </>
+        )}
       </ol>
     </Section>
   );

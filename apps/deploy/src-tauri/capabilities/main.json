@@ -41,6 +41,7 @@
     "allow-app-list-releases",
     "allow-app-deploy-key-status",
     "allow-app-check-access",
+    "allow-app-update-repo",
     "allow-ai-get-settings",
     "allow-ai-set-provider",
     "allow-ai-set-key",

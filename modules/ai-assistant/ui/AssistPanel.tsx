@@ -70,6 +70,7 @@ export function AssistPanel({ serverId, context, label, connected = true, askFir
     setError(null);
     try {
       await aiApi.setConsent(serverId, true, redact, allowLogs);
+      setAnswer(null); // Changed consent clears the conversation on the backend.
       await reload(); // Saves consent only. The user still clicks Send.
     } catch (e) {
       setError(errorMessage(toIpcError(e)));

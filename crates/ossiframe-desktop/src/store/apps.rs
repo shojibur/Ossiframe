@@ -158,6 +158,24 @@ impl Store {
         }
     }
 
+    /// Changes the repository URL and branch. Local metadata only.
+    pub fn set_app_repo(
+        &self,
+        id: &str,
+        repo_url: &str,
+        repo_branch: &str,
+    ) -> Result<(), StoreError> {
+        let n = self.db().execute(
+            "UPDATE apps SET repo_url=?2, repo_branch=?3, updated_at=?4 WHERE id=?1",
+            params![id, repo_url, repo_branch, now()],
+        )?;
+        if n == 0 {
+            Err(StoreError::NotFound)
+        } else {
+            Ok(())
+        }
+    }
+
     pub fn set_current_release(
         &self,
         id: &str,
