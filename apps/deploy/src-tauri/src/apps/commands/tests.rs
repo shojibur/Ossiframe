@@ -463,6 +463,64 @@ fn stored_app(store: &Store, url: &str) -> String {
     store.set_app_state(id, APP_STATE_ACTIVE).unwrap();
     id.to_owned()
 }
+/// Stores a pending plan for `app_id` the way `store_plan` does.
+fn pending_plan(a: &Apps, app_id: &str) -> String {
+    let p = params();
+    let built = build_create(
+        &p.parse().unwrap(),
+        SERVER,
+        app_id,
+        &HostKeys::None,
+        &DbPassword::parse(PASSWORD).unwrap(),
+        ReleaseId::now(),
+    )
+    .unwrap();
+    let mut plan = assemble(app_id, built.pieces, built.watched, true);
+    plan.target.server_id = SERVER.into();
+    let handle = a.plans.insert(plan);
+    lock(&a.intents).insert(
+        SERVER.into(),
+        (
+            handle.id.clone(),
+            Intent::Rollback {
+                app_id: app_id.into(),
+            },
+        ),
+    );
+    handle.id
+}
+
+#[test]
+fn update_repo_discards_a_pending_plan_for_that_app_only() {
+    let (a, store) = apps(nothing);
+    let id = stored_app(&store, "git@github.com:o/r.git");
+    let approve = |plan_id: &str| {
+        a.plans.take_approved(
+            SERVER,
+            plan_id,
+            &"0".repeat(64),
+            &ApprovalContext {
+                identity: identity(),
+                connected: true,
+                busy: false,
+            },
+        )
+    };
+
+    // A plan for another app on the same server survives.
+    let other = pending_plan(&a, "22222222-2222-4222-8222-222222222222");
+    a.update_repo(&id, "git@github.com:o/r.git", "dev").unwrap();
+    assert!(lock(&a.intents).contains_key(SERVER));
+    assert_ne!(approve(&other).unwrap_err(), ApprovalError::UnknownPlan);
+
+    // A plan for this app was built from the old settings and is dropped.
+    let mine = pending_plan(&a, &id);
+    a.update_repo(&id, "git@github.com:o/r.git", "main")
+        .unwrap();
+    assert!(!lock(&a.intents).contains_key(SERVER));
+    assert_eq!(approve(&mine).unwrap_err(), ApprovalError::UnknownPlan);
+}
+
 #[test]
 fn update_repo_changes_branch_and_url_within_the_same_origin_only() {
     let (a, store) = apps(nothing);

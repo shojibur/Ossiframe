@@ -529,7 +529,24 @@ impl Apps {
         self.store
             .set_app_repo(&app.id, url.as_str(), branch.as_str())
             .map_err(|e| storage(&e))?;
+        // A pending plan for this app was built from the old URL or branch.
+        self.discard_app_plan(&app.server_id, &app.id);
         self.get(&app.id)
+    }
+
+    /// Drops the server's pending plan if it belongs to `app_id`.
+    fn discard_app_plan(&self, server_id: &str, app_id: &str) {
+        let pending = {
+            let mut m = lock(&self.intents);
+            let ours = matches!(m.get(server_id), Some((_, i)) if i.app_id() == app_id);
+            if ours {
+                m.remove(server_id);
+            }
+            ours
+        };
+        if pending {
+            self.plans.discard(server_id);
+        }
     }
 
     // -- plans -----------------------------------------------------------------

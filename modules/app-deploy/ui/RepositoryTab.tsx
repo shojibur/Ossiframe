@@ -1,6 +1,22 @@
 import { useState } from "react";
-import { appsApi, toIpcError, type AccessCheckDto, type AccessResult, type AppDto } from "@ossiframe/client";
-import { Button, Field, Input, KeyValue, Mono, Notice, StatusBadge, errorMessage, type Tone } from "@ossiframe/ui";
+import {
+  appsApi,
+  toIpcError,
+  type AccessCheckDto,
+  type AccessResult,
+  type AppDto,
+} from "@ossiframe/client";
+import {
+  Button,
+  Field,
+  Input,
+  KeyValue,
+  Mono,
+  Notice,
+  StatusBadge,
+  errorMessage,
+  type Tone,
+} from "@ossiframe/ui";
 import type { Review } from "./AppDetail";
 import { DeployKeyCard } from "./DeployKeyCard";
 import { Section, releaseTime } from "./parts";
@@ -26,10 +42,17 @@ interface Check {
 // Last check per app. Memory only, so it survives switching tabs but not a restart.
 const lastChecks = new Map<string, Check>();
 
-/** "Up to date" or "Update available" needs both commits; otherwise it is unknown. */
-export function updateStatus(remote: string | null, deployed: string | null): "upToDate" | "available" | "unknown" {
+/**
+ * Compares the branch head with the deployed commit. Different ids do not
+ * mean the remote is newer: the branch may also have been reset or rewound,
+ * and `ls-remote` gives no history to tell. Both ids are needed.
+ */
+export function updateStatus(
+  remote: string | null,
+  deployed: string | null,
+): "upToDate" | "differs" | "unknown" {
   if (!remote || !deployed) return "unknown";
-  return remote === deployed ? "upToDate" : "available";
+  return remote === deployed ? "upToDate" : "differs";
 }
 
 export function RepositoryTab({
@@ -45,7 +68,10 @@ export function RepositoryTab({
 }) {
   const stored = lastChecks.get(app.id);
   // A check belongs to the URL and branch it was run against.
-  const check = stored && stored.repoUrl === app.repoUrl && stored.branch === app.repoBranch ? stored : null;
+  const check =
+    stored && stored.repoUrl === app.repoUrl && stored.branch === app.repoBranch
+      ? stored
+      : null;
   const [, setTick] = useState(0);
   const [checking, setChecking] = useState(false);
   const [checkError, setCheckError] = useState<string | null>(null);
@@ -63,15 +89,24 @@ export function RepositoryTab({
   const busyState = app.state === "deploying" || app.state === "provisioning";
   const accessOk = check?.result.passed === true;
   const dirty = url.trim() !== app.repoUrl || branch.trim() !== app.repoBranch;
-  const update = check ? updateStatus(check.result.remoteCommit, check.result.deployedCommit) : "unknown";
+  const update = check
+    ? updateStatus(check.result.remoteCommit, check.result.deployedCommit)
+    : "unknown";
 
   async function runCheck() {
     setChecking(true);
     setCheckError(null);
     try {
       const result = await appsApi.checkAccess(app.id);
-      lastChecks.set(app.id, { at: new Date(), repoUrl: app.repoUrl, branch: app.repoBranch, result });
+      lastChecks.set(app.id, {
+        at: new Date(),
+        repoUrl: app.repoUrl,
+        branch: app.repoBranch,
+        result,
+      });
     } catch (e) {
+      // A failed check must not leave an older result (for example "Access OK") on screen.
+      lastChecks.delete(app.id);
       setCheckError(errorMessage(toIpcError(e)));
     }
     setChecking(false);
@@ -118,8 +153,12 @@ export function RepositoryTab({
     setPlanning(false);
   }
 
-  const [tone, label] = check ? ACCESS[check.result.result] : (["neutral", "Not checked"] as [Tone, string]);
-  const deployBlocked = !connected || planning || busyState || (ssh && !accessOk);
+  const [tone, label] = check
+    ? ACCESS[check.result.result]
+    : (["neutral", "Not checked"] as [Tone, string]);
+  // Unsaved settings would not be used by the plan, so deploying waits for Save.
+  const deployBlocked =
+    !connected || planning || busyState || dirty || (ssh && !accessOk);
 
   return (
     <div className="flex flex-col gap-5">
@@ -136,15 +175,56 @@ export function RepositoryTab({
 
       <Section title="Settings">
         {saveError && <Notice tone="error">{saveError}</Notice>}
-        {saved && !saveError && <Notice tone="info">Saved. Nothing was sent to the server. The next deploy uses these settings.</Notice>}
-        <Field label="Repository URL" hint="Changing between HTTPS and SSH, or to another host, is not possible here. Create a new application for that.">
-          {(p) => <Input {...p} value={url} onChange={(e) => setUrl(e.target.value)} />}
+        {saved && !saveError && (
+          <Notice tone="info">
+            Saved. Nothing was sent to the server. The next deploy uses these
+            settings.
+          </Notice>
+        )}
+        <Field
+          label="Repository URL"
+          hint="Changing between HTTPS and SSH, or to another host, is not possible here. Create a new application for that."
+        >
+          {(p) => (
+            <Input
+              {...p}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          )}
         </Field>
-        <Field label="Branch">{(p) => <Input {...p} value={branch} onChange={(e) => setBranch(e.target.value)} />}</Field>
+        <Field label="Branch">
+          {(p) => (
+            <Input
+              {...p}
+              value={branch}
+              onChange={(e) => setBranch(e.target.value)}
+            />
+          )}
+        </Field>
         <div>
-          <Button disabled={!dirty || saving || url.trim() === "" || branch.trim() === ""} onClick={() => void save()}>
+          <Button
+            disabled={
+              !dirty || saving || url.trim() === "" || branch.trim() === ""
+            }
+            onClick={() => void save()}
+          >
             {saving ? "Saving…" : "Save"}
           </Button>
+          {dirty && (
+            <Button
+              variant="ghost"
+              className="ml-2"
+              disabled={saving}
+              onClick={() => {
+                setUrl(app.repoUrl);
+                setBranch(app.repoBranch);
+                setSaveError(null);
+              }}
+            >
+              Undo
+            </Button>
+          )}
         </div>
       </Section>
 
@@ -152,33 +232,64 @@ export function RepositoryTab({
         {ssh ? (
           <>
             <p className="text-sm">
-              This repository is read with a deploy key that Ossiframe created on the server. Add its public key to the repository as a
-              read-only deploy key. The private key never leaves the server, and your personal SSH key is never used.
+              This repository is read with a deploy key that Ossiframe created
+              on the server. Add its public key to the repository as a read-only
+              deploy key. The private key never leaves the server, and your
+              personal SSH key is never used.
             </p>
             {showKey ? (
-              <DeployKeyCard appId={app.id} connected={connected} onDeploy={() => undefined} deploying={false} keyOnly />
+              <DeployKeyCard
+                appId={app.id}
+                connected={connected}
+                onDeploy={() => undefined}
+                deploying={false}
+                keyOnly
+              />
             ) : (
               <div>
-                <Button variant="secondary" disabled={!connected} onClick={() => setShowKey(true)}>
+                <Button
+                  variant="secondary"
+                  disabled={!connected}
+                  onClick={() => setShowKey(true)}
+                >
                   Show deploy key
                 </Button>
-                {!connected && <span className="ml-3 text-sm text-slate-500">Connect to the server first.</span>}
+                {!connected && (
+                  <span className="ml-3 text-sm text-slate-500">
+                    Connect to the server first.
+                  </span>
+                )}
               </div>
             )}
           </>
         ) : (
-          <p className="text-sm">Public repository, no key needed. Private HTTPS repositories are not supported; use the SSH URL with a deploy key.</p>
+          <p className="text-sm">
+            Public repository, no key needed. Private HTTPS repositories are not
+            supported; use the SSH URL with a deploy key.
+          </p>
         )}
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center gap-3">
-            <Button variant="secondary" disabled={!connected || checking} onClick={() => void runCheck()}>
+            <Button
+              variant="secondary"
+              disabled={!connected || checking}
+              onClick={() => void runCheck()}
+            >
               {checking ? "Testing…" : "Test access"}
             </Button>
             <StatusBadge tone={tone}>{label}</StatusBadge>
-            {check && <span className="text-xs text-slate-500">Last checked {check.at.toLocaleString()}</span>}
+            {check && (
+              <span className="text-xs text-slate-500">
+                Last checked {check.at.toLocaleString()}
+              </span>
+            )}
           </div>
           {checkError && <Notice tone="error">{checkError}</Notice>}
-          {check && !accessOk && <p className="text-sm text-slate-600 dark:text-slate-400">{check.result.message}</p>}
+          {check && !accessOk && (
+            <p className="text-sm text-slate-600 dark:text-slate-400">
+              {check.result.message}
+            </p>
+          )}
         </div>
       </Section>
 
@@ -189,7 +300,12 @@ export function RepositoryTab({
               "Deployed commit",
               cur ? (
                 <span key="d">
-                  {cur.commitSha ? <Mono>{cur.commitSha.slice(0, 7)}</Mono> : "unknown"} on {cur.branch}, deployed {releaseTime(cur.id)}
+                  {cur.commitSha ? (
+                    <Mono>{cur.commitSha.slice(0, 7)}</Mono>
+                  ) : (
+                    "unknown"
+                  )}{" "}
+                  on {cur.branch}, deployed {releaseTime(cur.id)}
                 </span>
               ) : (
                 "Nothing deployed yet"
@@ -199,7 +315,8 @@ export function RepositoryTab({
               "Latest remote commit",
               check?.result.remoteCommit ? (
                 <span key="r">
-                  <Mono>{check.result.remoteCommit.slice(0, 7)}</Mono> on {app.repoBranch}
+                  <Mono>{check.result.remoteCommit.slice(0, 7)}</Mono> on{" "}
+                  {app.repoBranch}
                 </span>
               ) : (
                 "Not checked"
@@ -208,28 +325,64 @@ export function RepositoryTab({
             [
               "Status",
               update === "upToDate" ? (
-                <StatusBadge key="s" tone="ok">Up to date</StatusBadge>
-              ) : update === "available" ? (
-                <StatusBadge key="s" tone="warn">Update available</StatusBadge>
+                <StatusBadge key="s" tone="ok">
+                  Up to date
+                </StatusBadge>
+              ) : update === "differs" ? (
+                <StatusBadge key="s" tone="warn">
+                  Differs from deployed
+                </StatusBadge>
               ) : (
-                <StatusBadge key="s" tone="neutral">Unknown</StatusBadge>
+                <StatusBadge key="s" tone="neutral">
+                  Unknown
+                </StatusBadge>
               ),
             ],
           ]}
         />
+        {update === "differs" && (
+          <p className="text-sm text-slate-600 dark:text-slate-400">
+            The branch now points at a different commit than the one deployed.
+            Usually that means new commits, but the branch may also have been
+            reset or rewound. Review the commit on the Git host before
+            deploying.
+          </p>
+        )}
         <div className="flex flex-wrap items-center gap-3">
-          <Button variant="secondary" disabled={!connected || checking} onClick={() => void runCheck()}>
+          <Button
+            variant="secondary"
+            disabled={!connected || checking}
+            onClick={() => void runCheck()}
+          >
             {checking ? "Checking…" : "Check for updates"}
           </Button>
-          {check && <span className="text-xs text-slate-500">Last checked {check.at.toLocaleString()}</span>}
+          {check && (
+            <span className="text-xs text-slate-500">
+              Last checked {check.at.toLocaleString()}
+            </span>
+          )}
         </div>
-        <p className="text-xs text-slate-500">Ossiframe contacts the Git host only when you click. It does not check in the background.</p>
+        <p className="text-xs text-slate-500">
+          Ossiframe contacts the Git host only when you click. It does not check
+          in the background.
+        </p>
         {deployError && <Notice tone="error">{deployError}</Notice>}
         <div className="flex flex-wrap items-center gap-3">
           <Button disabled={deployBlocked} onClick={() => void deployLatest()}>
             {planning ? "Preparing plan…" : "Deploy latest"}
           </Button>
-          {ssh && !accessOk && <span className="text-xs text-slate-500">Available after Test access passes.</span>}
+          {dirty ? (
+            <span className="text-xs text-slate-500">
+              Save or undo the repository settings first.
+            </span>
+          ) : (
+            ssh &&
+            !accessOk && (
+              <span className="text-xs text-slate-500">
+                Available after Test access passes.
+              </span>
+            )
+          )}
         </div>
       </Section>
 

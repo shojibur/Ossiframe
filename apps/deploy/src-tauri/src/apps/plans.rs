@@ -90,6 +90,19 @@ pub enum Intent {
     },
 }
 
+impl Intent {
+    /// The app the plan is for.
+    pub fn app_id(&self) -> &str {
+        match self {
+            Intent::Create { app, .. } => &app.id,
+            Intent::Deploy { app_id, .. }
+            | Intent::Rollback { app_id }
+            | Intent::Remove { app_id }
+            | Intent::EnvSet { app_id } => app_id,
+        }
+    }
+}
+
 /// Steps and display lists from one of the module's builders.
 #[derive(Debug, Clone, Default)]
 pub struct Pieces {
