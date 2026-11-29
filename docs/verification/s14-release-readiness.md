@@ -102,9 +102,15 @@ Not checked: how the icons look in the Dock, Finder and window switcher. That is
 - [CI #26](https://github.com/shojibur/Ossiframe/actions/runs/46268820329) on `69fc0f8` and [CI #23](https://github.com/shojibur/Ossiframe/actions/runs/46254322388) on `f1e40e4` failed at `cargo test`; the runs after each passed. The job logs need a signed-in GitHub account, so the failing test is not recorded here. Five local runs of `cargo test --workspace --all-features` passed. The two test helpers that wait for a background transfer or tunnel state had a 1 s and a 2 s limit; both now wait up to 10 s, a likely but unconfirmed cause on slower runners.
 - [Windows build check #1](https://github.com/shojibur/Ossiframe/actions/runs/46275773099) on `38a619f`: Doctor and Deploy `cargo check` and `tauri build --no-bundle` passed on `windows-2025`. The informational `ossiframe-cli` test job failed (exit code 101); which tests failed is not recorded for the same reason. Windows stays experimental: compiling is not support, and the apps were never run on Windows.
 
+## Deploy white screen in the release build
+
+Found when the user opened the rebuilt Deploy release build: the window stayed white, while Doctor worked. Cause: `freezePrototype: true` in `tauri.conf.json` freezes `Object.prototype`, and xterm 6 assigns `toString` on an object once at module load. In strict mode that assignment throws, so the bundle stopped before React mounted. Doctor does not include xterm. The browser review above did not catch it, because the mocked pages ran without Tauri's frozen prototype.
+
+Fix (`c4db40e`, by the user): a Vite transform in `apps/deploy/vite.config.ts` replaces that assignment with `Object.defineProperty` in xterm's module. `freezePrototype` stays on. The same transform was then added to `templates/starter/vite.config.ts`, so generated apps that include `ssh-terminal` do not hit the same problem.
+
 ## Not done yet
 
 - The native windows of the release builds, checked while the user operates them.
-- Screenshots captured from release builds while the user operates the apps.
+- Screenshots: **pending**. The README keeps its placeholders until the user captures them from release builds connected to real servers.
 - Live checks of the release blockers in `docs/known-limitations.md`.
 - Release dry run and the downloaded-build check on a clean macOS user.
