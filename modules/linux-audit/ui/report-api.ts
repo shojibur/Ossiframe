@@ -1,8 +1,7 @@
-// Typed wrappers for the Doctor-only report commands (apps/doctor/src-tauri/src/report_commands.rs).
+// Typed wrappers for the `audit_*` report commands of `linux-audit` (modules/linux-audit/src/commands.rs).
 // Mirrors `ReportInput` in modules/linux-audit/src/report.rs. Keep in sync with the Rust definitions.
 // The frontend never supplies a file path or file content: Rust opens the save dialog.
-import { invoke } from "@tauri-apps/api/core";
-import { toIpcError } from "@ossiframe/client";
+import { auditReportApi } from "@ossiframe/client";
 import type { CheckResult, StepResult } from "./audit-types";
 
 export type ReportFormat = "json" | "html";
@@ -34,23 +33,7 @@ export interface ReportInput {
 
 export type { CheckResult };
 
-interface ReportRequest {
-  format: ReportFormat;
-  report: ReportInput;
-}
-
-async function call<T>(cmd: string, request: ReportRequest): Promise<T> {
-  try {
-    return await invoke<T>(cmd, { request });
-  } catch (e) {
-    throw toIpcError(e);
-  }
-}
-
 /** Builds the report text for the preview. No I/O. */
-export const buildReport = (format: ReportFormat, report: ReportInput) =>
-  call<string>("build_report", { format, report });
-
+export const buildReport = (format: ReportFormat, report: ReportInput) => auditReportApi.build({ format, report });
 /** Saves the report where the user chooses. Resolves `false` when the user cancels the dialog. */
-export const saveReport = (format: ReportFormat, report: ReportInput) =>
-  call<boolean>("save_report", { format, report });
+export const saveReport = (format: ReportFormat, report: ReportInput) => auditReportApi.save({ format, report });

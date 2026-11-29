@@ -78,7 +78,7 @@ pub fn ask_with(r: &mut dyn BufRead, w: &mut dyn Write, mut a: NewArgs) -> R<New
     let modules =
         plan::resolve_modules(&plan::catalog(), &ids, false).map_err(|e| e.to_string())?;
     let has = |f: fn(&plan::CatalogEntry) -> bool| modules.iter().any(|m| f(&m.entry));
-    let asks: [Ask; 4] = [
+    let asks: [Ask; 5] = [
         (
             has(|e| e.privileged),
             "--enable-provisioning",
@@ -96,6 +96,12 @@ pub fn ask_with(r: &mut dyn BufRead, w: &mut dyn Write, mut a: NewArgs) -> R<New
             "--enable-files",
             "browses and downloads files over SFTP as the SSH user",
             |a| a.opt_in.enable_files = true,
+        ),
+        (
+            has(|e| e.app_deploy),
+            "--enable-app-deploy",
+            "creates, deploys and removes applications with deploy keys and environment secrets",
+            |a| a.opt_in.enable_app_deploy = true,
         ),
         (
             has(|e| e.tunnels),
@@ -155,6 +161,7 @@ pub fn equivalent(a: &NewArgs) -> String {
         (a.opt_in.enable_files, "--enable-files"),
         (a.opt_in.enable_file_write, "--enable-file-write"),
         (a.opt_in.enable_tunnels, "--enable-tunnels"),
+        (a.opt_in.enable_app_deploy, "--enable-app-deploy"),
     ] {
         if on {
             s.push(' ');

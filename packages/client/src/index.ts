@@ -5,5 +5,6 @@ export * from "./ai";
 export * from "./terminal";
 export * from "./files";
 export * from "./tunnels";
+export * from "./audit";
 export * from "./useServerConnections";
 export * from "./logs";

@@ -13,6 +13,8 @@ mod sshd;
 mod steps;
 mod updates;
 
+#[cfg(feature = "tauri")]
+pub mod commands;
 use async_trait::async_trait;
 use ossiframe_core::{
     Module, ModuleId, ModuleManifest, OperationContext, OperationError, OperationInfo,

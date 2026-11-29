@@ -11,6 +11,8 @@ interface PageHooks {
 interface ModuleUiExports {
   moduleUi?: ModuleUi;
   moduleUis?: ModuleUi[];
+  /** Page ids of other modules that this module's pages replace (for example the audit Overview). */
+  replaces?: string[];
   hooks?: PageHooks;
 }
 
@@ -19,8 +21,13 @@ const entries: ModuleUiExports[] = [
   {{module_ui_list}}
 ];
 
-/** Module pages shown in the sidebar. With no modules the app shows connection info only. */
-export const pages: ModuleUi[] = entries.flatMap((e) => e.moduleUis ?? (e.moduleUi ? [e.moduleUi] : []));
+const replaced = new Set(entries.flatMap((e) => e.replaces ?? []));
+/** Module pages shown in the sidebar. With no modules the app shows connection info only. Duplicate ids are refused by the shell. */
+export const pages: ModuleUi[] = entries.flatMap((e) => {
+  const own = e.moduleUis ?? (e.moduleUi ? [e.moduleUi] : []);
+  // A replaced page is dropped only where another module declares the replacement; that module keeps the id.
+  return e.replaces ? own : own.filter((p) => !replaced.has(p.id));
+});
 
 export const onStale = (id: string) => entries.forEach((e) => e.hooks?.onStale?.(id));
 export const onConnected = (id: string) => entries.forEach((e) => e.hooks?.onConnected?.(id));

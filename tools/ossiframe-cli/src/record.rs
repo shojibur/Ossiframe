@@ -13,7 +13,12 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 pub const RECORD_FILE: &str = "ossiframe.json";
-pub const SCHEMA: u32 = 1;
+/// Schema of new records. Schema 2 adds `optIns.appDeploy`; schema 1 records
+/// are read and stay schema 1 unless application deployment is added.
+pub const SCHEMA: u32 = 2;
+fn is_false(b: &bool) -> bool {
+    !*b
+}
 /// Files whose content depends on the module selection.
 pub const MANAGED_FILES: &[&str] = &[
     "package.json",
@@ -65,6 +70,9 @@ pub struct OptIns {
     pub files: bool,
     pub file_write: bool,
     pub tunnels: bool,
+    /// Schema 2. Omitted when false, so schema 1 records stay schema 1.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub app_deploy: bool,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -140,8 +148,11 @@ impl Record {
     /// Validates every field. Name and identifier use the generator's own
     /// parsers; the `dev.ossiframe.*` namespace check applies to `new` only.
     pub fn check(&self) -> Result<Checked, RecordError> {
-        if self.schema != SCHEMA {
+        if !(1..=SCHEMA).contains(&self.schema) {
             return invalid(format!("unsupported record schema {}", self.schema));
+        }
+        if self.schema < 2 && self.opt_ins.app_deploy {
+            return invalid("appDeploy needs record schema 2");
         }
         let name =
             ProductName::parse(&self.name).map_err(|e| RecordError::Invalid(e.to_string()))?;
@@ -401,10 +412,27 @@ mod tests {
         assert!(r.check().is_ok());
     }
     #[test]
+    fn schema_1_records_are_read_and_written_without_new_fields() {
+        let mut r = rec();
+        r.schema = 1;
+        let json = r.to_json();
+        assert!(!json.contains("appDeploy"), "{json}");
+        let back: Record = serde_json::from_str(&json).unwrap();
+        assert_eq!(back.schema, 1);
+        assert!(back.check().is_ok());
+        let mut r2 = rec();
+        r2.opt_ins.app_deploy = true;
+        assert!(r2.to_json().contains("\"appDeploy\": true"));
+    }
+    #[test]
     fn hostile_records_are_refused() {
         let mut bad = vec![];
         let mut r = rec();
-        r.schema = 2;
+        r.schema = 3;
+        bad.push(r);
+        let mut r = rec();
+        r.schema = 1;
+        r.opt_ins.app_deploy = true;
         bad.push(r);
         let mut r = rec();
         r.modules = vec!["no-such".into()];

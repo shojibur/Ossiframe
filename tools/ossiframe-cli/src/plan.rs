@@ -38,6 +38,8 @@ pub struct CatalogEntry {
     pub files: bool,
     /// Opt-in local port forwarding (ADR-0010). Only generated with `--enable-tunnels`.
     pub tunnels: bool,
+    /// Application deployment (S05, S13). Only generated with `--enable-app-deploy`.
+    pub app_deploy: bool,
     /// A developer-owned module scaffolded into the project (`new-module`).
     /// Registered like the example module, but never copied or rendered.
     pub local: bool,
@@ -57,6 +59,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -64,13 +67,15 @@ pub fn catalog() -> Vec<CatalogEntry> {
             crate_name: "ossiframe-mod-linux-audit",
             type_path: "ossiframe_mod_linux_audit::LinuxAudit",
             crate_dir: "modules/linux-audit",
-            ui_dir: None,
+            ui_dir: Some("modules/linux-audit/ui"),
             is_example: false,
             privileged: false,
-            tauri_feature: false,
+            // The report commands (save dialog) need the `tauri` feature.
+            tauri_feature: true,
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -85,6 +90,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -99,6 +105,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -114,6 +121,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -128,6 +136,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -143,6 +152,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -157,6 +167,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: true,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -171,6 +182,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: true,
             tunnels: false,
+            app_deploy: false,
             local: false,
         },
         CatalogEntry {
@@ -185,6 +197,24 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: true,
+            app_deploy: false,
+            local: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_app_deploy::AppDeploy.manifest(),
+            crate_name: "ossiframe-mod-app-deploy",
+            type_path: "ossiframe_mod_app_deploy::AppDeploy",
+            crate_dir: "modules/app-deploy",
+            ui_dir: Some("modules/app-deploy/ui"),
+            is_example: false,
+            // Root use comes through its `ubuntu-provisioning` dependency,
+            // which `--enable-provisioning` gates.
+            privileged: false,
+            tauri_feature: true,
+            terminal: false,
+            files: false,
+            tunnels: false,
+            app_deploy: true,
             local: false,
         },
     ]
@@ -286,6 +316,7 @@ pub fn local_entry(m: &LocalModule) -> CatalogEntry {
         terminal: false,
         files: false,
         tunnels: false,
+        app_deploy: false,
         local: true,
     }
 }
@@ -441,6 +472,27 @@ pub fn check_files(
 }
 /// The generated app may forward local TCP ports only when the user opted in
 /// (ADR-0010). `--enable-tunnels` and the module need each other.
+/// Application deployment adds Git access with deploy keys, environment
+/// secrets and site removal: its own opt-in, on top of `--enable-provisioning`
+/// (required through its `ubuntu-provisioning` dependency). The flag without
+/// the module is refused too.
+pub fn check_app_deploy(
+    modules: &[ResolvedModule],
+    enable_app_deploy: bool,
+) -> Result<(), PlanError> {
+    let has = modules.iter().any(|m| m.entry.app_deploy);
+    if has && !enable_app_deploy {
+        return Err(PlanError::Modules(
+            "'app-deploy' creates, deploys and removes applications on servers and is off by default; pass --enable-app-deploy (with --enable-provisioning) to generate an app that includes it".to_owned(),
+        ));
+    }
+    if !has && enable_app_deploy {
+        return Err(PlanError::Modules(
+            "--enable-app-deploy needs --modules app-deploy".to_owned(),
+        ));
+    }
+    Ok(())
+}
 pub fn check_tunnels(modules: &[ResolvedModule], enable_tunnels: bool) -> Result<(), PlanError> {
     let has = modules.iter().any(|m| m.entry.tunnels);
     if has && !enable_tunnels {
@@ -575,6 +627,7 @@ mod tests {
             terminal: false,
             files: false,
             tunnels: false,
+            app_deploy: false,
             local: false,
         }
     }
@@ -600,7 +653,43 @@ mod tests {
     fn linux_audit_resolves_with_its_dependency_in_order() {
         let m = resolve_modules(&catalog(), &[id("linux-audit")], false).unwrap();
         assert_eq!(ids(&m), ["linux-inventory", "linux-audit"]);
-        assert!(m[1].entry.ui_dir.is_none());
+        assert_eq!(m[1].entry.ui_dir, Some("modules/linux-audit/ui"));
+        assert!(m[1].entry.tauri_feature, "report commands");
+    }
+    #[test]
+    fn app_deploy_needs_both_flags_and_each_flag_needs_its_module() {
+        let m = resolve_modules(&catalog(), &[id("app-deploy")], false).unwrap();
+        assert_eq!(
+            ids(&m),
+            ["linux-inventory", "ubuntu-provisioning", "app-deploy"]
+        );
+        assert!(
+            check_privileged(&m, false)
+                .unwrap_err()
+                .to_string()
+                .contains("--enable-provisioning")
+        );
+        assert!(
+            check_app_deploy(&m, false)
+                .unwrap_err()
+                .to_string()
+                .contains("--enable-app-deploy")
+        );
+        check_privileged(&m, true).unwrap();
+        check_app_deploy(&m, true).unwrap();
+        let none = resolve_modules(&catalog(), &[id("ubuntu-provisioning")], false).unwrap();
+        assert!(
+            check_app_deploy(&none, true)
+                .unwrap_err()
+                .to_string()
+                .contains("--modules app-deploy")
+        );
+        assert!(
+            PRESETS
+                .iter()
+                .all(|(_, _, ids)| !ids.contains(&"app-deploy")),
+            "no preset includes app-deploy"
+        );
     }
 
     #[test]

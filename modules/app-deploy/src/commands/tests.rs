@@ -1,16 +1,16 @@
 //! Tests for the `app_*` commands. No server is contacted: the server side is
 //! a scripted fake and the store is in memory.
 use super::*;
-use crate::apps::dto::CreateParams;
-use crate::apps::plans::{Kind, assemble, build_create, plan_kind};
-use crate::apps::provisioner::AppProvisioner;
+use crate::desktop::dto::CreateParams;
+use crate::desktop::plans::{Kind, assemble, build_create, plan_kind};
+use crate::desktop::provisioner::AppProvisioner;
+use crate::env::EnvFile;
+use crate::git_access::HostKeys;
 use async_trait::async_trait;
 use ossiframe_core::executor::{ExecError, ExecResult, Executor, ExitStatus};
 use ossiframe_core::{CommandSpec, Hostname, Port, ServerName, SshUser};
 use ossiframe_desktop::provisioning::engine::{NoOperationEvents, Timing};
 use ossiframe_desktop::store::{AuthConfig, ServerRecord};
-use ossiframe_mod_app_deploy::env::EnvFile;
-use ossiframe_mod_app_deploy::git_access::HostKeys;
 
 const SERVER: &str = "6f1d3f0e-0000-4000-8000-000000000001";
 const KEY: &str = "SHA256:abc";
@@ -406,7 +406,7 @@ fn built_plans_are_classified_by_their_steps() {
     );
     let removal = remove_steps(&RemoveInput {
         app_type: AppType::Laravel,
-        slug: ossiframe_mod_app_deploy::identity::app_slug("blog").unwrap(),
+        slug: crate::identity::app_slug("blog").unwrap(),
         drop_database: false,
         delete_files: false,
     })
@@ -578,7 +578,7 @@ fn update_repo_rejects_hostile_input_and_busy_apps() {
 #[test]
 fn repository_responses_hold_no_private_key_material() {
     let ok = serde_json::to_value(AccessCheckDto::new(
-        ossiframe_mod_app_deploy::git_access::AccessResult::Ok,
+        crate::git_access::AccessResult::Ok,
         Some("a".repeat(40)),
         None,
     ))
@@ -599,7 +599,7 @@ fn repository_responses_hold_no_private_key_material() {
         host: "github.com".into(),
         public_key: "ssh-ed25519 AAAA x".into(),
         instructions: String::new(),
-        access: ossiframe_mod_app_deploy::git_access::AccessResult::Ok,
+        access: crate::git_access::AccessResult::Ok,
         access_message: String::new(),
     })
     .unwrap();

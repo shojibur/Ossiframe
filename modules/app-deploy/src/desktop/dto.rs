@@ -4,15 +4,15 @@
 //! typed values here, before anything else happens. Outbound types hold no
 //! secret: no database password, no secret environment value, no private
 //! key, and no command text beyond what the stored plan shows.
+use crate::app_type::AppType;
+use crate::env::{EnvChange, EnvKey, EnvOp, EnvValue};
+use crate::git_access::{AccessResult, git_host};
+use crate::identity::app_slug;
+use crate::paths::EntryFile;
+use crate::release::ReleaseId;
 use ossiframe_core::{AppSlug, BranchName, DomainName, GitUrl};
 use ossiframe_desktop::ipc::IpcError;
 use ossiframe_desktop::store::{AppRecord, ReleaseRecord};
-use ossiframe_mod_app_deploy::app_type::AppType;
-use ossiframe_mod_app_deploy::env::{EnvChange, EnvKey, EnvOp, EnvValue};
-use ossiframe_mod_app_deploy::git_access::{AccessResult, git_host};
-use ossiframe_mod_app_deploy::identity::app_slug;
-use ossiframe_mod_app_deploy::paths::EntryFile;
-use ossiframe_mod_app_deploy::release::ReleaseId;
 use serde::{Deserialize, Serialize};
 
 /// Most fingerprints a create request may confirm.

@@ -7,4 +7,6 @@
 @source "../../../modules/linux-monitoring/ui";
 @source "../../../modules/linux-logs/ui";
 @source "../../../modules/ssh-terminal/ui";
+@source "../../../modules/ssh-filesystem/ui";
+@source "../../../modules/ssh-tunnel/ui";
 @source "../../../modules/ai-assistant/ui";

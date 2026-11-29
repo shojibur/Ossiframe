@@ -8,7 +8,7 @@ S13 moves Doctor's audit UI and report export into `linux-audit`, and Deploy's a
 3. The audit pages SHALL work without `ai-assistant`, showing no AI actions when it is absent.
 4. `linux-audit` SHALL stay read-only and SHALL need no opt-in flag.
 ### Requirement 2: Reusable application deployment
-1. The 13 `app_*` commands, their DTOs, the application provisioner, the event sink and setup SHALL live in `app-deploy` behind a `tauri` feature, with their tests.
+1. The 14 `app_*` commands, their DTOs, the application provisioner, the event sink and setup SHALL live in `app-deploy` behind a `tauri` feature, with their tests.
 2. `app-deploy` SHALL declare its dependency on `ubuntu-provisioning` and SHALL use the shared provisioning engine and claim registry.
 3. A generated app SHALL get `app-deploy` only with `--enable-app-deploy` and `--enable-provisioning`. Each flag SHALL be refused without its module.
 ### Requirement 3: Apps unchanged for users

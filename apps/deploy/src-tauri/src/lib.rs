@@ -1,8 +1,8 @@
 //! Ossiframe Deploy: server provisioning and application deployment.
 //!
 //! The frontend can only call the shared typed commands, the ten typed
-//! `provision_*` commands from `ossiframe-desktop` and the thirteen typed
-//! `app_*` commands of this app. None of them accepts a program, shell
+//! `provision_*` commands from `ossiframe-desktop` and the fourteen typed
+//! `app_*` commands of the `app-deploy` module. None of them accepts a program, shell
 //! command, path, URL or privilege level. Modules are `linux-inventory`,
 //! `ubuntu-provisioning` and `app-deploy` (the last one is reached only
 //! through the `app_*` commands). The optional AI copilot adds ten typed `ai_*`
@@ -14,12 +14,12 @@
 //! SFTP browsing and transfers as the SSH user (ADR-0009). The opt-in
 //! `ssh-tunnel` module adds six typed `tunnel_*` commands for local port
 //! forwarding with 127.0.0.1 listeners (ADR-0010).
-pub mod apps;
 
 use ossiframe_core::Registry;
 use ossiframe_desktop::provisioning::commands as provision;
 use ossiframe_desktop::tauri_support::{AppSetup, commands, setup};
 use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
+use ossiframe_mod_app_deploy::commands as apps;
 use ossiframe_mod_linux_inventory::LinuxInventory;
 use ossiframe_mod_linux_logs::{LinuxLogs, commands as logs};
 use ossiframe_mod_linux_monitoring::LinuxMonitoring;
@@ -80,20 +80,20 @@ pub fn run() {
             provision::provision_release_stale_lock,
             provision::provision_get_operation,
             provision::provision_list_operations,
-            apps::commands::app_types,
-            apps::commands::app_list,
-            apps::commands::app_get,
-            apps::commands::app_create_plan,
-            apps::commands::app_redeploy_plan,
-            apps::commands::app_rollback_plan,
-            apps::commands::app_remove_plan,
-            apps::commands::app_approve_plan,
-            apps::commands::app_get_env,
-            apps::commands::app_set_env,
-            apps::commands::app_list_releases,
-            apps::commands::app_deploy_key_status,
-            apps::commands::app_check_access,
-            apps::commands::app_update_repo,
+            apps::app_types,
+            apps::app_list,
+            apps::app_get,
+            apps::app_create_plan,
+            apps::app_redeploy_plan,
+            apps::app_rollback_plan,
+            apps::app_remove_plan,
+            apps::app_approve_plan,
+            apps::app_get_env,
+            apps::app_set_env,
+            apps::app_list_releases,
+            apps::app_deploy_key_status,
+            apps::app_check_access,
+            apps::app_update_repo,
             logs::logs_save,
             terminal::terminal_open,
             terminal::terminal_write,
@@ -137,10 +137,10 @@ pub fn run() {
 
 #[cfg(test)]
 mod tests {
-    use crate::apps::APP_COMMAND_NAMES;
     use ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES;
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use ossiframe_mod_ai_assistant::commands::COMMAND_NAMES as AI_COMMAND_NAMES;
+    use ossiframe_mod_app_deploy::commands::APP_COMMAND_NAMES;
     use ossiframe_mod_linux_logs::commands::COMMAND_NAMES as LOGS_COMMAND_NAMES;
     use ossiframe_mod_ssh_filesystem::commands::{
         READ_COMMAND_NAMES as FILES_READ_COMMAND_NAMES,

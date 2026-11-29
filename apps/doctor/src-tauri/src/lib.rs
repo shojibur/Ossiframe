@@ -9,12 +9,11 @@
 //! optional AI copilot adds the
 //! ten typed `ai_*` commands. Its tools are the read-only inventory and audit
 //! operations listed explicitly in `run`.
-pub mod report_commands;
 
 use ossiframe_core::Registry;
 use ossiframe_desktop::tauri_support::{AppSetup, commands, setup};
 use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
-use ossiframe_mod_linux_audit::LinuxAudit;
+use ossiframe_mod_linux_audit::{LinuxAudit, commands as audit};
 use ossiframe_mod_linux_inventory::LinuxInventory;
 use ossiframe_mod_linux_logs::{LinuxLogs, commands as logs};
 use ossiframe_mod_linux_monitoring::LinuxMonitoring;
@@ -59,8 +58,8 @@ pub fn run() {
             commands::run_operation,
             commands::poll_operation,
             commands::list_modules,
-            report_commands::build_report,
-            report_commands::save_report,
+            audit::audit_build_report,
+            audit::audit_save_report,
             logs::logs_save,
             ai::ai_get_settings,
             ai::ai_set_provider,
@@ -88,7 +87,7 @@ mod tests {
         name.replace('_', "-")
     }
 
-    const DOCTOR_COMMANDS: &[&str] = &["build_report", "save_report"];
+    const DOCTOR_COMMANDS: &[&str] = &ossiframe_mod_linux_audit::commands::COMMAND_NAMES;
 
     fn expected_commands() -> BTreeSet<String> {
         COMMAND_NAMES

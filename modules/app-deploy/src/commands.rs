@@ -1,8 +1,9 @@
-//! The thirteen `app_*` IPC commands (S05).
+//! The fourteen `app_*` IPC commands (S05).
 //!
-//! These commands live in the Deploy app, not in `ossiframe-desktop`: the
-//! desktop crate is Core-level and must not depend on the app-deploy module
-//! (App -> Modules -> Core). Everything generic stays in desktop and is
+//! These commands live in this module behind its `tauri` feature, not in
+//! `ossiframe-desktop`: the desktop crate is Core-level and must not depend
+//! on the app-deploy module (App -> Modules -> Core). Apps that opt in (Deploy,
+//! and generated apps with `--enable-app-deploy`) register them. Everything generic stays in desktop and is
 //! reused as is: the plan store with its approval checks (digest, single
 //! use, expiry, server identity, connection, per-server busy rule), the
 //! engine with its remote lock, recheck, reconcile and mark-resolved, and
@@ -16,17 +17,35 @@
 //!
 //! All logic lives in [`Apps`] so it can be tested without a Tauri app. The
 //! `#[tauri::command]` functions are thin wrappers.
-use super::dto::{
+use crate::app_type::{AppType, AppTypeInfo, app_types as module_app_types};
+use crate::create::{CreateInput, DbPassword};
+use crate::desktop::dto::{
     AccessCheckDto, AppDto, AppSummaryDto, CreateParams, EnvChangeDto, ReleaseDto, parse_app_type,
     parse_env_changes, release_of_row,
 };
-use super::events::{
+use crate::desktop::events::{
     RELEASE_DEPLOYED, RELEASE_FAILED, RELEASE_PENDING, RELEASE_ROLLED_BACK_FROM,
     RELEASE_ROLLED_BACK_TO,
 };
-use super::plans::{
+use crate::desktop::plans::{
     Intent, Pieces, ReleaseChoice, assemble, build_create, build_redeploy, row_id, slug_of,
 };
+pub use crate::desktop::setup;
+use crate::env::{EnvContext, EnvEntryDto, EnvError, env_path, env_write_steps, read_env};
+use crate::git_access::{
+    DeployKeyStatus, GitAccessError, check_access, check_access_head, deploy_key_status,
+    plan_host_keys, same_git_origin,
+};
+use crate::identity::app_user;
+use crate::paths::AppRoot;
+use crate::preflight::{
+    self, AppUserExpectation, PreflightInput, PreflightReport, verify_app_user,
+};
+use crate::release::{
+    ReleaseId, ReleaseRecord as ModuleRelease, ReleaseStatus, RollbackError, observe_app_state,
+    rollback_plan,
+};
+use crate::remove::{RemoveInput, remove_steps};
 use ossiframe_core::executor::CancelToken;
 use ossiframe_core::module::OperationError;
 use ossiframe_core::provision::{Conflict, FileChange, Plan, PlanTarget, Severity};
@@ -45,25 +64,6 @@ use ossiframe_desktop::store::{
     APP_STATE_ACTIVE, APP_STATE_AWAITING_DEPLOY, APP_STATE_DEPLOYING, APP_STATE_FAILED,
     APP_STATE_REMOVED, AppRecord, ReleaseRecord, Store, StoreError, timestamp,
 };
-use ossiframe_mod_app_deploy::app_type::{AppType, AppTypeInfo, app_types as module_app_types};
-use ossiframe_mod_app_deploy::create::{CreateInput, DbPassword};
-use ossiframe_mod_app_deploy::env::{
-    EnvContext, EnvEntryDto, EnvError, env_path, env_write_steps, read_env,
-};
-use ossiframe_mod_app_deploy::git_access::{
-    DeployKeyStatus, GitAccessError, check_access, check_access_head, deploy_key_status,
-    plan_host_keys, same_git_origin,
-};
-use ossiframe_mod_app_deploy::identity::app_user;
-use ossiframe_mod_app_deploy::paths::AppRoot;
-use ossiframe_mod_app_deploy::preflight::{
-    self, AppUserExpectation, PreflightInput, PreflightReport, verify_app_user,
-};
-use ossiframe_mod_app_deploy::release::{
-    ReleaseId, ReleaseRecord as ModuleRelease, ReleaseStatus, RollbackError, observe_app_state,
-    rollback_plan,
-};
-use ossiframe_mod_app_deploy::remove::{RemoveInput, remove_steps};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::{Arc, Mutex};
 use tauri::State;

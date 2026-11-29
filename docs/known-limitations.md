@@ -142,6 +142,7 @@ Source: S05 `tasks.md` notes and `design.md`.
 - The Operation tab notice for an unknown outcome names the tab but is not a clickable link.
 
 ### Generator
+- A generated app's sidebar lists module pages in module order. Deploy's grouping of the provisioning pages under one Provisioning entry is Deploy's own composition and is not generated.
 - The generator runs only from a checkout of this repository; no standalone binary is distributed (deferred until after `v0.1.0`).
 - `add`, `remove` and `new-module` need `ossiframe.json`. Projects generated earlier are refused.
 - They also need the checkout at the project's pinned commit with no uncommitted changes. Changing the pin is not supported.

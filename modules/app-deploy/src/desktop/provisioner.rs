@@ -8,6 +8,17 @@
 //! the generic preflight and plan entry points are the S04 ones.
 use super::dto::{parse_app_type, release_of_row};
 use super::plans::{Kind, WATCH_HOST_KEYS, plan_kind};
+use crate::app_type::AppType;
+use crate::create::run_gate;
+use crate::git_access::{HostKeys, recheck_host_keys};
+use crate::identity::app_slug;
+use crate::paths::AppRoot;
+use crate::preflight::{
+    self, AppUserExpectation, PreflightInput, ScannedKey, ssh_endpoint, verify_app_user,
+};
+use crate::release::{FileState, observe_app_state};
+use crate::remove::verify_removed;
+use crate::verify::{VerifyInput, recover_app, release_of_plan, verify_app};
 use async_trait::async_trait;
 use ossiframe_core::executor::{CancelToken, Executor};
 use ossiframe_core::module::OperationError;
@@ -17,17 +28,6 @@ use ossiframe_core::provision::{
 };
 use ossiframe_core::{CommandSpec, DomainName, GitUrl, LinuxUserName, Severity};
 use ossiframe_desktop::store::{AppRecord, Store};
-use ossiframe_mod_app_deploy::app_type::AppType;
-use ossiframe_mod_app_deploy::create::run_gate;
-use ossiframe_mod_app_deploy::git_access::{HostKeys, recheck_host_keys};
-use ossiframe_mod_app_deploy::identity::app_slug;
-use ossiframe_mod_app_deploy::paths::AppRoot;
-use ossiframe_mod_app_deploy::preflight::{
-    self, AppUserExpectation, PreflightInput, ScannedKey, ssh_endpoint, verify_app_user,
-};
-use ossiframe_mod_app_deploy::release::{FileState, observe_app_state};
-use ossiframe_mod_app_deploy::remove::verify_removed;
-use ossiframe_mod_app_deploy::verify::{VerifyInput, recover_app, release_of_plan, verify_app};
 use ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning;
 use std::sync::Arc;
 use std::time::Duration;
@@ -401,9 +401,9 @@ async fn provisioned(exec: &dyn Executor, cancel: &CancelToken, s: &Subject) -> 
 /// After an `.env` write: the file is there, read as the app user.
 async fn env_present(exec: &dyn Executor, cancel: &CancelToken, s: &Subject) -> CheckResult {
     let built = (|| {
-        let user = ossiframe_mod_app_deploy::identity::app_user(&s.slug)?;
+        let user = crate::identity::app_user(&s.slug)?;
         let root = AppRoot::new(&s.slug)?;
-        let path = ossiframe_mod_app_deploy::env::env_path(&root)?;
+        let path = crate::env::env_path(&root)?;
         CommandSpec::run_as(user, "/usr/bin/test", &["-f", path.as_str()], SHORT)
     })();
     let ok = match built {

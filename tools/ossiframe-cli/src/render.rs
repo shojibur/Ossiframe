@@ -139,6 +139,25 @@ const AI_COMMANDS: [&str; 10] = [
     "ai_cancel",
     "ai_clear",
 ];
+/// Report commands of `linux-audit` (kept equal to its `COMMAND_NAMES` by a test).
+const AUDIT_COMMANDS: [&str; 2] = ["audit_build_report", "audit_save_report"];
+/// Commands of `app-deploy` (kept equal to its `APP_COMMAND_NAMES` by a test).
+const APP_COMMANDS: [&str; 14] = [
+    "app_types",
+    "app_list",
+    "app_get",
+    "app_create_plan",
+    "app_redeploy_plan",
+    "app_rollback_plan",
+    "app_remove_plan",
+    "app_approve_plan",
+    "app_get_env",
+    "app_set_env",
+    "app_list_releases",
+    "app_deploy_key_status",
+    "app_check_access",
+    "app_update_repo",
+];
 /// Command names of `linux-logs` (kept equal to its `COMMAND_NAMES` by a test).
 const LOGS_COMMANDS: [&str; 1] = ["logs_save"];
 /// Command names of `ssh-terminal` (kept equal to its `COMMAND_NAMES` by a test).
@@ -181,13 +200,26 @@ const TUNNEL_COMMANDS: [&str; 6] = [
 ];
 /// The end of the capability description. Without logs, the terminal, files or
 /// tunnels it is the starter's original sentence, so those apps are unchanged.
-fn capability_note(logs: bool, term: bool, files: bool, tunnels: bool) -> String {
-    if !logs && !term && !files && !tunnels {
+fn capability_note(
+    logs: bool,
+    term: bool,
+    files: bool,
+    tunnels: bool,
+    audit: bool,
+    app: bool,
+) -> String {
+    if !logs && !term && !files && !tunnels && !audit && !app {
         return "No fs, shell, http, opener or dialog plugins.".to_owned();
     }
     let mut s = "No fs, shell, http, opener or dialog plugin permissions.".to_owned();
     if logs {
         s.push_str(" The log export save dialog is opened from Rust only.");
+    }
+    if audit {
+        s.push_str(" The audit report save dialog is opened from Rust only.");
+    }
+    if app {
+        s.push_str(" The app_* commands deploy applications through approved plans and the provisioning engine, with root through sudo -n (S05).");
     }
     if term {
         s.push_str(" The terminal_* commands open an interactive shell on the server, typed by the user only (ADR-0008).");
@@ -207,6 +239,8 @@ pub fn command_count(id: &str, privileged: bool) -> usize {
     match id {
         AI_MODULE => AI_COMMANDS.len(),
         LOGS_MODULE => LOGS_COMMANDS.len(),
+        AUDIT_MODULE => AUDIT_COMMANDS.len(),
+        APP_MODULE => APP_COMMANDS.len(),
         TERMINAL_MODULE => TERMINAL_COMMANDS.len(),
         FILES_MODULE => FILES_READ_COMMANDS.len(),
         TUNNEL_MODULE => TUNNEL_COMMANDS.len(),
@@ -218,6 +252,10 @@ pub fn command_count(id: &str, privileged: bool) -> usize {
 pub const FILES_WRITE_COMMAND_COUNT: usize = FILES_WRITE_COMMANDS.len();
 const AI_MODULE: &str = "ai-assistant";
 const LOGS_MODULE: &str = "linux-logs";
+const AUDIT_MODULE: &str = "linux-audit";
+const AUDIT_PATH: &str = "ossiframe_mod_linux_audit";
+const APP_MODULE: &str = "app-deploy";
+const APP_PATH: &str = "ossiframe_mod_app_deploy";
 const TERMINAL_MODULE: &str = "ssh-terminal";
 const LOGS_PATH: &str = "ossiframe_mod_linux_logs";
 const TERMINAL_PATH: &str = "ossiframe_mod_ssh_terminal";
@@ -263,17 +301,20 @@ pub fn starter_tokens(
     let prov = modules.iter().find(|m| m.entry.privileged);
     let on = prov.is_some();
     let ai = modules.iter().any(|m| m.id().as_str() == AI_MODULE);
-    let audit = modules.iter().any(|m| m.id().as_str() == "linux-audit");
+    let audit = modules.iter().any(|m| m.id().as_str() == AUDIT_MODULE);
+    let app = modules.iter().any(|m| m.id().as_str() == APP_MODULE);
     let logs = modules.iter().any(|m| m.id().as_str() == LOGS_MODULE);
     let term = modules.iter().any(|m| m.id().as_str() == TERMINAL_MODULE);
     let files = modules.iter().any(|m| m.id().as_str() == FILES_MODULE);
     let tunnels = modules.iter().any(|m| m.id().as_str() == TUNNEL_MODULE);
-    let any_extra = on || ai || logs || term || files || tunnels;
+    let any_extra = on || ai || logs || term || files || tunnels || audit || app;
     let when_ai = |lines: Vec<String>| if ai { lines } else { Vec::new() };
     let when_logs = |lines: Vec<String>| if logs { lines } else { Vec::new() };
     let when_term = |lines: Vec<String>| if term { lines } else { Vec::new() };
     let when_files = |lines: Vec<String>| if files { lines } else { Vec::new() };
     let when_tunnels = |lines: Vec<String>| if tunnels { lines } else { Vec::new() };
+    let when_audit = |lines: Vec<String>| if audit { lines } else { Vec::new() };
+    let when_app = |lines: Vec<String>| if app { lines } else { Vec::new() };
     // `?;` after a setup step that is followed by another one.
     let semi_ai = if term { "?;" } else { "" };
     // Extra `.chain(..)` calls for the test lists, in a fixed order.
@@ -306,6 +347,14 @@ pub fn starter_tokens(
     if tunnels {
         chain.push_str(".chain(&TUNNEL_COMMAND_NAMES)");
         extra_len.push_str(" + TUNNEL_COMMAND_NAMES.len()");
+    }
+    if audit {
+        chain.push_str(".chain(&AUDIT_COMMAND_NAMES)");
+        extra_len.push_str(" + AUDIT_COMMAND_NAMES.len()");
+    }
+    if app {
+        chain.push_str(".chain(APP_COMMAND_NAMES)");
+        extra_len.push_str(" + APP_COMMAND_NAMES.len()");
     }
     let loop_expr = if any_extra {
         chain.clone()
@@ -377,12 +426,24 @@ pub fn starter_tokens(
     } else {
         Vec::new()
     };
+    let audit_names: Vec<&str> = if audit {
+        AUDIT_COMMANDS.to_vec()
+    } else {
+        Vec::new()
+    };
+    let app_names: Vec<&str> = if app {
+        APP_COMMANDS.to_vec()
+    } else {
+        Vec::new()
+    };
     let mut later = permission_groups(&[
         ai_names,
         logs_names,
         term_names,
         files_names.clone(),
         tunnel_names,
+        audit_names,
+        app_names,
     ])
     .into_iter();
     let ai_perms = later.next().unwrap_or_default();
@@ -390,13 +451,15 @@ pub fn starter_tokens(
     let term_perms = later.next().unwrap_or_default();
     let files_perms = later.next().unwrap_or_default();
     let tunnel_perms = later.next().unwrap_or_default();
+    let audit_perms = later.next().unwrap_or_default();
+    let app_perms = later.next().unwrap_or_default();
     Tokens::default()
         .inline("product_name", product_name)
         .inline("identifier", identifier)
         .inline("package_name", package_name)
         .inline("lib_name", lib_name)
         .inline("setup_try", if on || ai || term { "?;" } else { "" })
-        .inline("capability_note", capability_note(logs, term, files, tunnels))
+        .inline("capability_note", capability_note(logs, term, files, tunnels, audit, app))
         .inline("command_names_iter", chain)
         .inline("command_names_loop", loop_expr)
         .inline("command_names_len", extra_len)
@@ -410,11 +473,17 @@ pub fn starter_tokens(
         )
         .lines(
             "provision_setup",
-            when(vec![format!(
-                "provisioning::setup(app, Arc::new({})){}",
-                prov.map_or("", |m| m.entry.type_path),
-                if ai || term { "?;" } else { "" }
-            )]),
+            when(vec![if app {
+                // One engine: app deployment's setup registers provisioning
+                // with the application-aware provisioner.
+                format!("{APP_PATH}::commands::setup(app){}", if ai || term { "?;" } else { "" })
+            } else {
+                format!(
+                    "provisioning::setup(app, Arc::new({})){}",
+                    prov.map_or("", |m| m.entry.type_path),
+                    if ai || term { "?;" } else { "" }
+                )
+            }]),
         )
         .lines(
             "provision_handlers",
@@ -430,7 +499,7 @@ pub fn starter_tokens(
                 names()
                     .enumerate()
                     .map(|(i, n)| {
-                        let sep = if i == last && !(ai || logs || term || files || tunnels) { "" } else { "," };
+                        let sep = if i == last && !(ai || logs || term || files || tunnels || audit || app) { "" } else { "," };
                         format!("\"allow-{}\"{sep}", n.replace('_', "-"))
                     })
                     .collect(),
@@ -488,16 +557,16 @@ pub fn starter_tokens(
         )
         .lines(
             "dialog_plugin",
-            if logs || files {
+            if logs || files || audit {
                 vec![
-                "// Rust API only (log export, file transfers). No window is granted `dialog:` permissions.".to_owned(),
+                "// Rust API only (log and report export, file transfers). No window is granted `dialog:` permissions.".to_owned(),
                 ".plugin(tauri_plugin_dialog::init())".to_owned(),
                 ]
             } else {
                 Vec::new()
             },
         )
-        .lines("dialog_dep", if logs || files { vec!["tauri-plugin-dialog = \"2\"".to_owned()] } else { Vec::new() })
+        .lines("dialog_dep", if logs || files || audit { vec!["tauri-plugin-dialog = \"2\"".to_owned()] } else { Vec::new() })
         .lines(
             "logs_handlers",
             when_logs(LOGS_COMMANDS.iter().map(|n| format!("{LOGS_PATH}::commands::{n},")).collect()),
@@ -580,6 +649,34 @@ pub fn starter_tokens(
             when_tunnels(vec![format!(
                 "use {TUNNEL_PATH}::commands::COMMAND_NAMES as TUNNEL_COMMAND_NAMES;"
             )]),
+        )
+        .lines(
+            "audit_handlers",
+            when_audit(AUDIT_COMMANDS.iter().map(|n| format!("{AUDIT_PATH}::commands::{n},")).collect()),
+        )
+        .lines(
+            "audit_build_names",
+            when_audit(AUDIT_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines("audit_permissions", audit_perms)
+        .lines(
+            "audit_test_uses",
+            when_audit(vec![format!(
+                "use {AUDIT_PATH}::commands::COMMAND_NAMES as AUDIT_COMMAND_NAMES;"
+            )]),
+        )
+        .lines(
+            "app_handlers",
+            when_app(APP_COMMANDS.iter().map(|n| format!("{APP_PATH}::commands::{n},")).collect()),
+        )
+        .lines(
+            "app_build_names",
+            when_app(APP_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines("app_permissions", app_perms)
+        .lines(
+            "app_test_uses",
+            when_app(vec![format!("use {APP_PATH}::commands::APP_COMMAND_NAMES;")]),
         )
         .lines(
             "terminal_npm_deps",
@@ -700,7 +797,7 @@ mod tests {
             rev: "e".repeat(40),
         };
         let probe = "{{module_deps}}\n{{ai_setup}}\n{{ai_handlers}}\n{{ai_build_names}}\n{{ai_permissions}}\n{{ai_test_uses}}\n{{copilot_import}}\n{{copilot_open}}\n{{copilot_close}}\n[{{setup_try}}{{permissions_comma}}{{command_names_iter}}|{{command_names_loop}}|{{command_names_len}}]\n";
-        let off = render(probe, &tokens_for(&src, &["linux-audit"], false)).unwrap();
+        let off = render(probe, &tokens_for(&src, &["linux-inventory"], false)).unwrap();
         assert!(
             !off.contains("ai_") && !off.contains("ai-assistant") && !off.contains("Copilot"),
             "{off}"
@@ -857,16 +954,16 @@ mod tests {
     fn capability_description_matches_logs_and_terminal() {
         // Apps without logs or the terminal keep the starter's sentence.
         assert_eq!(
-            capability_note(false, false, false, false),
+            capability_note(false, false, false, false, false, false),
             "No fs, shell, http, opener or dialog plugins."
         );
-        let logs = capability_note(true, false, false, false);
+        let logs = capability_note(true, false, false, false, false, false);
         assert!(logs.contains("save dialog is opened from Rust only"));
         assert!(!logs.contains("dialog plugins.") && !logs.contains("terminal"));
-        let term = capability_note(false, true, false, false);
+        let term = capability_note(false, true, false, false, false, false);
         assert!(term.contains("interactive shell") && term.contains("ADR-0008"));
         assert!(!term.contains("save dialog"));
-        let both = capability_note(true, true, false, false);
+        let both = capability_note(true, true, false, false, false, false);
         assert!(both.contains("save dialog") && both.contains("ADR-0008"));
         // No JSON-breaking characters in the description.
         assert!(!both.contains('"') && !both.contains('\\'));
@@ -1018,6 +1115,66 @@ mod tests {
         }
     }
     #[test]
+    fn audit_and_app_deploy_tokens_add_their_commands_and_one_setup() {
+        let src = OssiframeSource::Git {
+            rev: "f".repeat(40),
+        };
+        let probe = "{{provision_setup}}\n{{dialog_plugin}}\n{{audit_handlers}}\n{{audit_permissions}}\n{{app_handlers}}\n{{app_build_names}}\n{{app_permissions}}\n{{app_test_uses}}\n{{capability_note}}\n";
+        let audit = render(probe, &tokens_for(&src, &["linux-audit"], false)).unwrap();
+        assert!(audit.contains("ossiframe_mod_linux_audit::commands::audit_save_report,"));
+        assert!(audit.contains("\"allow-audit-build-report\""));
+        assert!(
+            audit.contains("tauri_plugin_dialog::init()") && audit.contains("report save dialog")
+        );
+        assert!(
+            !audit.contains("app_") && !audit.contains("provisioning::setup"),
+            "{audit}"
+        );
+        let app = render(probe, &tokens_for(&src, &["app-deploy"], false)).unwrap();
+        assert!(
+            app.contains("ossiframe_mod_app_deploy::commands::setup(app)"),
+            "{app}"
+        );
+        assert!(
+            !app.contains("provisioning::setup(app"),
+            "one engine: {app}"
+        );
+        assert_eq!(
+            app.matches("ossiframe_mod_app_deploy::commands::app_")
+                .count(),
+            APP_COMMANDS.len()
+        );
+        assert_eq!(app.matches("\"allow-app-").count(), APP_COMMANDS.len());
+        assert!(app.contains("use ossiframe_mod_app_deploy::commands::APP_COMMAND_NAMES;"));
+        assert!(app.contains("approved plans"));
+    }
+    #[test]
+    fn app_and_audit_command_lists_equal_the_module_sources() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../modules");
+        let names = |text: &str, start: &str| -> Vec<String> {
+            let block = text.split(start).nth(1).expect(start);
+            block
+                .split("];")
+                .next()
+                .unwrap()
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .map(str::to_owned)
+                .collect()
+        };
+        let app = std::fs::read_to_string(root.join("app-deploy/src/commands.rs")).unwrap();
+        assert_eq!(
+            names(&app, "pub const APP_COMMAND_NAMES: &[&str] = &["),
+            APP_COMMANDS
+        );
+        let audit = std::fs::read_to_string(root.join("linux-audit/src/commands.rs")).unwrap();
+        assert_eq!(
+            names(&audit, "pub const COMMAND_NAMES: [&str; 2] = ["),
+            AUDIT_COMMANDS
+        );
+    }
+    #[test]
     fn logs_and_terminal_command_lists_equal_the_module_sources() {
         for (file, count, expected) in [
             ("linux-logs", 1, LOGS_COMMANDS.to_vec()),
@@ -1102,7 +1259,7 @@ mod tests {
             "{out}"
         );
         assert!(out.find("linux-inventory").unwrap() < out.find("linux-audit").unwrap());
-        assert!(out.contains("ui_linux_inventory,") && !out.contains("ui_linux_audit"));
+        assert!(out.contains("ui_linux_inventory,") && out.contains("ui_linux_audit,"));
         let local = OssiframeSource::Local {
             root: PathBuf::from("/work/Ossiframe"),
         };
@@ -1114,7 +1271,7 @@ mod tests {
         assert!(out.contains("ossiframe-mod-linux-inventory = { path = \"/work/Ossiframe/modules/linux-inventory\" }"), "{out}");
         assert!(
             out.contains(
-                "ossiframe-mod-linux-audit = { path = \"/work/Ossiframe/modules/linux-audit\" }"
+                "ossiframe-mod-linux-audit = { path = \"/work/Ossiframe/modules/linux-audit\", features = [\"tauri\"] }"
             ),
             "{out}"
         );

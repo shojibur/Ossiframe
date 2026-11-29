@@ -64,6 +64,9 @@ struct OptInArgs {
     /// Also generate the file write commands (upload, new folder, rename, delete). Needs --enable-files.
     #[arg(long)]
     enable_file_write: bool,
+    /// Allow the application deployment module (`app-deploy`). Needs --enable-provisioning too.
+    #[arg(long)]
+    enable_app_deploy: bool,
 }
 impl OptInArgs {
     fn opt_ins(&self) -> record::OptIns {
@@ -73,6 +76,7 @@ impl OptInArgs {
             files: self.enable_files,
             file_write: self.enable_file_write,
             tunnels: self.enable_tunnels,
+            app_deploy: self.enable_app_deploy,
         }
     }
 }
@@ -286,6 +290,8 @@ fn opt_in_flag(e: &plan::CatalogEntry) -> Option<&'static str> {
         Some("--enable-files")
     } else if e.tunnels {
         Some("--enable-tunnels")
+    } else if e.app_deploy {
+        Some("--enable-app-deploy (with --enable-provisioning)")
     } else {
         None
     }
@@ -298,6 +304,9 @@ fn capability(e: &plan::CatalogEntry) -> &'static str {
             "SFTP browsing and transfers as the SSH user (writes only with --enable-file-write)"
         }
         _ if e.tunnels => "local TCP port forwarding, 127.0.0.1 listeners (not read-only)",
+        _ if e.app_deploy => {
+            "creates, deploys, rolls back and removes applications through approved plans (root through sudo -n)"
+        }
         "ai-assistant" => "sends minimized server data to an AI provider you configure",
         "linux-logs" => "read-only log reads; export through a save dialog",
         _ => "read-only commands as the SSH user",

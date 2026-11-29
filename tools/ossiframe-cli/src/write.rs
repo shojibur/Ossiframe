@@ -107,6 +107,34 @@ fn copy_tree(
     Ok(())
 }
 
+/// Module UIs import each other as `../../<id>/ui/...` in the repository;
+/// copied into `src/modules/<id>/` the same file is `../<id>/...`. Rewrites
+/// those imports, for selected modules only, in the copied TypeScript.
+fn rewrite_module_imports(dir: &Path, modules: &[ResolvedModule]) -> Result<(), WriteError> {
+    for entry in fs::read_dir(dir).at(dir)? {
+        let p = entry.at(dir)?.path();
+        if p.is_dir() {
+            rewrite_module_imports(&p, modules)?;
+            continue;
+        }
+        let ts = p.extension().is_some_and(|e| e == "ts" || e == "tsx");
+        if !ts {
+            continue;
+        }
+        let text = fs::read_to_string(&p).at(&p)?;
+        let mut out = text.clone();
+        for m in modules {
+            let id = m.id().as_str();
+            out = out
+                .replace(&format!("\"../../{id}/ui/"), &format!("\"../{id}/"))
+                .replace(&format!("\"../../{id}/ui\""), &format!("\"../{id}\""));
+        }
+        if out != text {
+            fs::write(&p, out).at(&p)?;
+        }
+    }
+    Ok(())
+}
 /// Reads `key = "value"` pairs from the `[workspace.package]` section.
 fn workspace_package(root_manifest: &str) -> Vec<(String, String)> {
     let mut in_sec = false;
@@ -267,7 +295,9 @@ fn build(job: &Job, tmp: &Path) -> Result<(), WriteError> {
             if !from.is_dir() {
                 return msg(format!("module ui not found at {}", from.display()));
             }
-            copy_tree(&from, &tmp.join("src/modules").join(id), None, &[])?;
+            let to = tmp.join("src/modules").join(id);
+            copy_tree(&from, &to, None, &[])?;
+            rewrite_module_imports(&to, job.modules)?;
         }
         if m.entry.is_example {
             let from = root.join(m.entry.crate_dir);
@@ -406,13 +436,13 @@ mod tests {
     }
 
     #[test]
-    fn license_lists_no_dirs_for_linux_audit() {
+    fn license_lists_the_copied_audit_ui() {
         use crate::plan::{catalog, resolve_modules};
         let ids = [ossiframe_core::ModuleId::parse("linux-audit").unwrap()];
         let modules = resolve_modules(&catalog(), &ids, false).unwrap();
         let lic = license_file(&modules);
         assert!(lic.contains("- src/modules/linux-inventory\n"));
-        assert!(!lic.contains("linux-audit"), "{lic}");
+        assert!(lic.contains("- src/modules/linux-audit\n"), "{lic}");
     }
 
     /// Generates an app with the given modules into a temp dir and returns the

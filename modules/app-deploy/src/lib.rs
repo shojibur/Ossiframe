@@ -1,10 +1,15 @@
-//! Application deployment on Ubuntu servers. Depends only on
-//! `ossiframe-core`. The module registers no `OperationInfo`: all work goes
+//! Application deployment on Ubuntu servers. The core logic depends only on
+//! `ossiframe-core`; the `tauri` feature adds the typed `app_*` commands and
+//! their desktop side ([`commands`], [`desktop`]). The module registers no `OperationInfo`: all work goes
 //! through the engine's typed commands, never through `Registry::run`.
 //! Application types are data in [`app_type`]; a new type is added here only.
 
 pub mod app_type;
+#[cfg(feature = "tauri")]
+pub mod commands;
 pub mod create;
+#[cfg(feature = "tauri")]
+pub mod desktop;
 pub mod env;
 pub mod git_access;
 pub mod identity;
@@ -33,7 +38,8 @@ impl Module for AppDeploy {
             name: "Application deployment".to_owned(),
             version: env!("CARGO_PKG_VERSION").to_owned(),
             description: "Create, deploy, roll back and remove applications".to_owned(),
-            dependencies: Vec::new(),
+            // App plans build on the provisioning engine and its base stack.
+            dependencies: vec![ModuleId::parse("ubuntu-provisioning").expect("valid module id")],
         }
     }
 

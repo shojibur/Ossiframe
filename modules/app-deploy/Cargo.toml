@@ -5,10 +5,26 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+[features]
+# The typed `app_*` commands and their desktop side (engine provisioner,
+# events, setup). Only apps that opt in enable it; Doctor never does.
+tauri = [
+    "dep:tauri",
+    "dep:ossiframe-desktop",
+    "dep:ossiframe-mod-ubuntu-provisioning",
+    "dep:uuid",
+    "ossiframe-desktop/tauri",
+    "ossiframe-desktop/provisioning",
+]
+
 [dependencies]
 async-trait = "0.1.92"
 getrandom = "0.4"
 ossiframe-core = { version = "0.1.0", path = "../../crates/ossiframe-core" }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+ossiframe-desktop = { version = "0.1.0", path = "../../crates/ossiframe-desktop", optional = true }
+ossiframe-mod-ubuntu-provisioning = { version = "0.1.0", path = "../ubuntu-provisioning", optional = true }
+tauri = { version = "2", default-features = false, optional = true }
+uuid = { version = "1.29.3", features = ["v4"], optional = true }
 tokio = { version = "1.54.1", features = ["rt", "macros"] }

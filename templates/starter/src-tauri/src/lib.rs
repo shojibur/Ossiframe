@@ -49,6 +49,8 @@ pub fn run() {
             {{terminal_handlers}}
             {{files_handlers}}
             {{tunnel_handlers}}
+            {{audit_handlers}}
+            {{app_handlers}}
         ])
         .run(tauri::generate_context!())
         .expect("error while running {{product_name}}");
@@ -62,6 +64,8 @@ mod tests {
     {{terminal_test_uses}}
     {{files_test_uses}}
     {{tunnel_test_uses}}
+    {{audit_test_uses}}
+    {{app_test_uses}}
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use std::collections::BTreeSet;
 

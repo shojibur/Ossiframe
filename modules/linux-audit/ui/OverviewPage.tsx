@@ -19,8 +19,8 @@ import {
 import {
   InventoryMetrics,
   SystemSection,
-} from "../../../modules/linux-inventory/ui/Overview";
-import { useServerEntry } from "../../../modules/linux-inventory/ui/info-store";
+} from "../../linux-inventory/ui/Overview";
+import { useServerEntry } from "../../linux-inventory/ui/info-store";
 import { AUDIT_MODULE_ID, type CheckResult, type Severity } from "./audit-types";
 import {
   allChecks,

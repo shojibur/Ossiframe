@@ -5,21 +5,21 @@
 //! The server snapshot in `Plan::target` is filled in by the command layer
 //! right before the plan is stored, whatever this file puts there.
 use super::dto::{CreateInputs, parse_app_type, release_row_id};
+use crate::create::{CreateInput, DbPassword, STEP_USER_ADD, create_steps};
+use crate::git_access::{AccessResult, HostKeys, git_setup_steps};
+use crate::identity::{app_slug, app_user};
+use crate::paths::{AppRoot, EntryFile};
+use crate::preflight::MIN_FREE_DISK_MB;
+use crate::release::{
+    DeployError, DeployInput, ReleaseId, STEP_CLONE, STEP_SWITCH_LINK, deploy_steps, redeploy_steps,
+};
+use crate::remove::STEP_SITE_REMOVE;
 use ossiframe_core::provision::{
     FileChange, Plan, PlanStep, PlanTarget, Preconditions, Resources, ServiceEffect, SudoMode,
 };
 use ossiframe_core::{AppSlug, BranchName, GitUrl};
 use ossiframe_desktop::ipc::{IpcError, PlanReason};
 use ossiframe_desktop::store::{APP_STATE_PROVISIONING, AppRecord, timestamp};
-use ossiframe_mod_app_deploy::create::{CreateInput, DbPassword, STEP_USER_ADD, create_steps};
-use ossiframe_mod_app_deploy::git_access::{AccessResult, HostKeys, git_setup_steps};
-use ossiframe_mod_app_deploy::identity::{app_slug, app_user};
-use ossiframe_mod_app_deploy::paths::{AppRoot, EntryFile};
-use ossiframe_mod_app_deploy::preflight::MIN_FREE_DISK_MB;
-use ossiframe_mod_app_deploy::release::{
-    DeployError, DeployInput, ReleaseId, STEP_CLONE, STEP_SWITCH_LINK, deploy_steps, redeploy_steps,
-};
-use ossiframe_mod_app_deploy::remove::STEP_SITE_REMOVE;
 use std::collections::BTreeMap;
 
 /// Plan `watched_listings` key: fingerprints of the Git host keys the user
@@ -119,8 +119,8 @@ impl Pieces {
     }
 }
 
-impl From<ossiframe_mod_app_deploy::create::CreateSteps> for Pieces {
-    fn from(c: ossiframe_mod_app_deploy::create::CreateSteps) -> Self {
+impl From<crate::create::CreateSteps> for Pieces {
+    fn from(c: crate::create::CreateSteps) -> Self {
         Self {
             steps: c.steps,
             files: c.files,
@@ -129,8 +129,8 @@ impl From<ossiframe_mod_app_deploy::create::CreateSteps> for Pieces {
     }
 }
 
-impl From<ossiframe_mod_app_deploy::release::ReleaseSteps> for Pieces {
-    fn from(c: ossiframe_mod_app_deploy::release::ReleaseSteps) -> Self {
+impl From<crate::release::ReleaseSteps> for Pieces {
+    fn from(c: crate::release::ReleaseSteps) -> Self {
         Self {
             steps: c.steps,
             files: c.files,
@@ -139,8 +139,8 @@ impl From<ossiframe_mod_app_deploy::release::ReleaseSteps> for Pieces {
     }
 }
 
-impl From<ossiframe_mod_app_deploy::remove::RemoveSteps> for Pieces {
-    fn from(c: ossiframe_mod_app_deploy::remove::RemoveSteps) -> Self {
+impl From<crate::remove::RemoveSteps> for Pieces {
+    fn from(c: crate::remove::RemoveSteps) -> Self {
         Self {
             steps: c.steps,
             files: c.files,

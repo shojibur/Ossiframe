@@ -48,6 +48,7 @@ pub fn prepare(rec: &Record, c: &Checked) -> R<(Vec<ResolvedModule>, Tokens)> {
     plan::check_terminal(&modules, o.terminal).map_err(|e| e.to_string())?;
     plan::check_files(&modules, o.files, o.file_write).map_err(|e| e.to_string())?;
     plan::check_tunnels(&modules, o.tunnels).map_err(|e| e.to_string())?;
+    plan::check_app_deploy(&modules, o.app_deploy).map_err(|e| e.to_string())?;
     let tokens = render::starter_tokens(
         c.name.as_str(),
         c.identifier.as_str(),
@@ -450,6 +451,7 @@ fn opt_ins_for(modules: &[ResolvedModule], o: OptIns) -> OptIns {
         files,
         file_write: files && o.file_write,
         tunnels: o.tunnels && has(|e| e.tunnels),
+        app_deploy: o.app_deploy && has(|e| e.app_deploy),
     }
 }
 fn pascal(id: &str) -> String {
@@ -492,6 +494,7 @@ fn next_record(rec: &Record, c: &Checked, change: &Change) -> R<(Record, NewFile
             o.files |= flags.files;
             o.file_write |= flags.file_write;
             o.tunnels |= flags.tunnels;
+            o.app_deploy |= flags.app_deploy;
         }
         Change::Remove { ids } => {
             for id in ids {
@@ -555,6 +558,11 @@ fn next_record(rec: &Record, c: &Checked, change: &Change) -> R<(Record, NewFile
         }
     }
     next.generator = env!("CARGO_PKG_VERSION").to_owned();
+    // Keep the project's schema; only application deployment needs schema 2.
+    // The pinned Ossiframe source is never changed here.
+    if next.opt_ins.app_deploy {
+        next.schema = next.schema.max(2);
+    }
     next.check().map_err(rec_err)?;
     Ok((next, files, notes))
 }

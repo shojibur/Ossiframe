@@ -23,5 +23,7 @@
     {{terminal_permissions}}
     {{files_permissions}}
     {{tunnel_permissions}}
+    {{audit_permissions}}
+    {{app_permissions}}
   ]
 }

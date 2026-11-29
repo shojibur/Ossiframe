@@ -1,17 +1,17 @@
-//! Application deployment (S05) for Ossiframe Deploy: the typed `app_*`
-//! commands, the provisioner for application plans and the sink that keeps
-//! the local app and release records in step with operations.
+//! Desktop side of application deployment (S05, feature `tauri`): the
+//! provisioner for application plans, the sink that keeps the local app and
+//! release records in step with operations, and `setup`. The typed `app_*`
+//! commands are in [`crate::commands`].
 //!
-//! This is app-level code. `ossiframe-desktop` is Core-level and does not
-//! depend on the app-deploy module; the generic engine, plan store and store
-//! tables are reused from it.
-pub mod commands;
+//! `ossiframe-desktop` is Core-level and does not depend on this module; the
+//! generic engine, plan store, store tables and the shared activity registry
+//! are reused from it, so there is one engine per app.
 pub mod dto;
 pub mod events;
 pub mod plans;
 pub mod provisioner;
 
-pub use commands::{APP_COMMAND_NAMES, Apps};
+pub use crate::commands::{APP_COMMAND_NAMES, Apps};
 
 use ossiframe_core::Provisioner;
 use ossiframe_desktop::provisioning::engine::OperationEvents;

@@ -85,6 +85,12 @@ Not verified live yet.
 - **Not logged or stored.** Forwarded data is never logged, stored or inspected; only byte counts are kept. Saved tunnels hold no secrets.
 - **AI isolation.** The module registers no operations, the copilot's tool allowlist rejects it, and the page has no AI action.
 - **Not in Doctor.** Doctor does not depend on the module or enable the `forward` or `tunnels` features; drift tests and a CI guard check this. Generated apps get tunnels only with `--enable-tunnels`.
+## Reusable audit and deployment modules (S13)
+- **Same code in every app.** Doctor's audit UI and report export now live in `linux-audit`, and Deploy's `app_*` commands in `app-deploy`. Doctor, Deploy and generated apps use the same code, with every S03 and S05 safety rule unchanged.
+- **Read-only audit.** `linux-audit` needs no flag. Its two report commands build and save reports only, and Rust opens the save dialog.
+- **Explicit deployment opt-in.** A generated app gets `app-deploy` only with `--enable-app-deploy` and `--enable-provisioning`.
+- **One engine.** Its setup registers the single provisioning engine with the application-aware provisioner and the shared activity registry.
+- **Doctor unchanged.** Doctor still has no `app_*`, `provision_*`, `files_*`, `tunnel_*` or `terminal_*` command; drift tests and the CI guards check this.
 ## Polling priority (S08)
 Monitoring and log polls are read-only, unprivileged and low priority. A poll tick is skipped while other work runs on the same server, and polling stops when the page is hidden, unmounted or the server disconnects. History and log text are kept in memory only.
 

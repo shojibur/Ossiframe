@@ -22,7 +22,7 @@ S13 moves both into their modules, so Doctor, Deploy and generated apps compose 
 | Audit UI location | Move `audit-types`, `scan-store`, `FindingsView`, `OverviewPage`, `evidence-pages`, `ReportsPage`, `report-api` and `pages.tsx` to `modules/linux-audit/ui/`. The index exports `moduleUis` with the seven pages (ids unchanged) and `hooks`. Doctor's `modules.ts` imports them and keeps its own groups, icons and order | One copy of the audit UI; Doctor's navigation stays app-level | A second audit UI for generated apps |
 | Report commands | Move into `linux-audit` behind a `tauri` feature, renamed `audit_build_report` and `audit_save_report`, with `COMMAND_NAMES`. The save dialog is opened from Rust; no `dialog:` permission | Module-owned commands get a module prefix like `tunnel_*` and `files_*`; generic names would collide | Keeping `build_report`/`save_report` (open question 1) |
 | Audit opt-in | None. `linux-audit` stays read-only, so `--modules linux-audit` adds the pages and the two report commands. The generated app gets the dialog plugin as it does for logs and files | Read-only, like monitoring and logs | A flag |
-| Deploy commands location | Move `apps/deploy/src-tauri/src/apps/{commands, dto, events, plans, provisioner}` and `mod.rs::setup` into `modules/app-deploy/src/commands/`, behind a `tauri` feature (`ossiframe-desktop/tauri`, `ossiframe-desktop/provisioning`). Exports: `commands::setup`, `APP_COMMAND_NAMES` and the 13 commands. Their tests move with them | The module owns its IPC like the S08 to S11 modules | Leaving Deploy as the only possible deploy app |
+| Deploy commands location | Move `apps/deploy/src-tauri/src/apps/{commands, dto, events, plans, provisioner}` and `mod.rs::setup` into `modules/app-deploy/src/commands/`, behind a `tauri` feature (`ossiframe-desktop/tauri`, `ossiframe-desktop/provisioning`). Exports: `commands::setup`, `APP_COMMAND_NAMES` and the 14 commands. Their tests move with them | The module owns its IPC like the S08 to S11 modules | Leaving Deploy as the only possible deploy app |
 | Deploy module dependencies | The `app-deploy` manifest declares a dependency on `ubuntu-provisioning`, which is already true in practice (base stack and engine). The catalog marks `app-deploy` privileged, so `check_privileged` requires `--enable-provisioning` | Explicit dependency; root use is already gated | Hidden coupling |
 | Deploy opt-in | A new `--enable-app-deploy` flag, required for `app-deploy` and refused without it, in addition to `--enable-provisioning` | App deployment adds Git access with deploy keys, environment secrets in the keychain, migrations and site removal: its own explicit opt-in, like terminal, files and tunnels | Covering it with `--enable-provisioning` only (open question 2) |
 | Generated provisioning setup | When `app-deploy` is selected, the renderer emits `ossiframe_mod_app_deploy::commands::setup(app)?` in place of `provisioning::setup(app)?`, plus the 13 handlers, `build.rs` names and capability entries. A drift test keeps them equal to `APP_COMMAND_NAMES` | Same engine, application-aware provisioner, one claim registry | Two engines |
@@ -34,7 +34,7 @@ S13 moves both into their modules, so Doctor, Deploy and generated apps compose 
 - `modules/linux-audit`:
   - `ui/` (moved from Doctor);
   - `src/commands.rs` (feature `tauri`: `audit_build_report`, `audit_save_report`, `COMMAND_NAMES`), moved from `apps/doctor/src-tauri/src/report_commands.rs` with its tests.
-- `modules/app-deploy/src/commands/`: moved from `apps/deploy/src-tauri/src/apps/` with its tests. The manifest gains the `ubuntu-provisioning` dependency.
+- `modules/app-deploy/src/commands.rs` (the `app_*` commands, tests in `commands/tests.rs`) and `src/desktop/` (DTOs, events, plans, provisioner, `setup`): moved from `apps/deploy/src-tauri/src/apps/` with their tests. The manifest gains the `ubuntu-provisioning` dependency.
 - **Apps:**
   - Doctor: imports, handlers, `build.rs`, capability and drift tests.
   - Deploy: imports and setup call; the lists stay the same.
@@ -59,11 +59,14 @@ S13 moves both into their modules, so Doctor, Deploy and generated apps compose 
 - **UI:** Doctor and Deploy screenshots (mock) match the S09 ones page for page, in light and dark. The audit pages work in a generated app without `ai-assistant`, with no AI buttons.
 - **Standalone generated apps:**
   - `--preset audit` builds, shows the audit pages and has the two report commands;
-  - `--modules app-deploy --enable-provisioning --enable-app-deploy` builds and has the 13 `app_*` commands;
+  - `--modules app-deploy --enable-provisioning --enable-app-deploy` builds and has the 14 `app_*` commands;
   - `add` and `remove` of both work through the S12 record;
   - checked in Local_Mode, and Git-pinned after the change is published.
 - **Live:** none new. S05 live verification of application deployment stays pending and also covers the module-owned commands.
-## Open questions for review
+## Review decisions
+- S13 is approved. The report commands are `audit_build_report` and `audit_save_report`; `--enable-app-deploy` is kept alongside `--enable-provisioning`; Doctor keeps its combined Overview.
+- Implementation notes: the combined Overview keeps the id `linux-inventory` and declares `replaces`, so generated apps show it in place of the inventory page; audit hooks handle only the assessment; `buildNav` refuses duplicate page ids. The report transport is in `@ossiframe/client` (`auditReportApi`). The generator rewrites `../../<id>/ui/` imports when it copies module UIs. Doctor and Deploy now list every module UI folder as a Tailwind `@source`.
+## Questions answered at review
 1. Rename the report commands to `audit_build_report` and `audit_save_report` (recommended), or keep Doctor's current names?
 2. Should `app-deploy` have its own `--enable-app-deploy` flag (recommended), or is `--enable-provisioning` enough?
 3. Should Doctor's Overview stay a single page combining inventory and audit summary in `linux-audit`, or split into an inventory page in `linux-inventory` and an audit summary page?

@@ -21,6 +21,8 @@ fn main() {
         {{terminal_build_names}}
         {{files_build_names}}
         {{tunnel_build_names}}
+        {{audit_build_names}}
+        {{app_build_names}}
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

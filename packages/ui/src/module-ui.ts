@@ -33,6 +33,12 @@ export interface NavBlock {
  * where it first occurs. Ungrouped entries that follow each other share one block with no heading.
  */
 export function buildNav(pages: ModuleUi[]): NavBlock[] {
+  // Two pages with one id would share selection and links: a composition error, never resolved silently.
+  const ids = new Set<string>();
+  for (const p of pages) {
+    if (ids.has(p.id)) throw new Error(`Duplicate module page id "${p.id}". Each composed page needs its own id.`);
+    ids.add(p.id);
+  }
   const entries = new Map<string, { entry: NavEntry; group: string | null }>();
   const order: string[] = [];
   for (const p of pages) {

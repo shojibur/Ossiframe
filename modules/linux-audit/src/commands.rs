@@ -1,19 +1,23 @@
-//! Doctor-only report commands.
+//! Report commands of `linux-audit` (feature `tauri`). Apps register them
+//! explicitly and list [`COMMAND_NAMES`] in their `build.rs` and capability.
 //!
-//! `build_report` is pure. `save_report` rebuilds the report from the same
+//! `audit_build_report` is pure. `audit_save_report` rebuilds the report from the same
 //! request and writes it to a path the user picks in a native save dialog that
 //! Rust opens. The frontend never supplies a path or file content, and the
 //! dialog plugin's JavaScript commands are not granted to any window (no
 //! `dialog:` permission in the capability file).
 
+use crate::report::{ReportError, ReportInput, build_html, build_json};
 use ossiframe_desktop::ipc::IpcError;
-use ossiframe_mod_linux_audit::report::{ReportError, ReportInput, build_html, build_json};
 use serde::Deserialize;
-use tauri::AppHandle;
+use tauri::{AppHandle, Runtime};
 use tauri_plugin_dialog::DialogExt;
 use time::OffsetDateTime;
 use time::format_description::well_known::Rfc3339;
 
+/// Bare names of the commands, for `AppManifest::commands` and capability
+/// `allow-` entries.
+pub const COMMAND_NAMES: [&str; 2] = ["audit_build_report", "audit_save_report"];
 /// Largest accepted request, measured as serialized JSON.
 pub const MAX_REQUEST_BYTES: usize = 4 * 1024 * 1024;
 
@@ -92,7 +96,7 @@ fn default_file_name(format: ReportFormat, generated_at: &str) -> String {
 
 /// Builds the report text for the preview. No I/O.
 #[tauri::command]
-pub async fn build_report(request: serde_json::Value) -> Result<String, IpcError> {
+pub async fn audit_build_report(request: serde_json::Value) -> Result<String, IpcError> {
     let req = parse_request(request)?;
     render(&req, &now())
 }
@@ -100,7 +104,10 @@ pub async fn build_report(request: serde_json::Value) -> Result<String, IpcError
 /// Rebuilds the report and saves it where the user chooses. Returns `false`
 /// when the user cancels the dialog.
 #[tauri::command]
-pub async fn save_report(app: AppHandle, request: serde_json::Value) -> Result<bool, IpcError> {
+pub async fn audit_save_report<R: Runtime>(
+    app: AppHandle<R>,
+    request: serde_json::Value,
+) -> Result<bool, IpcError> {
     let req = parse_request(request)?;
     let generated_at = now();
     let text = render(&req, &generated_at)?;

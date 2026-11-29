@@ -9,14 +9,14 @@
 //! operation.
 use super::dto::release_row_id;
 use super::plans::{Kind, plan_kind};
+use crate::release::{STEP_COMMIT, STEP_SWITCH, parse_commit_sha};
+use crate::verify::release_of_plan;
 use ossiframe_core::provision::{OperationState, Plan};
 use ossiframe_desktop::provisioning::engine::OperationEvents;
 use ossiframe_desktop::store::{
     APP_STATE_ACTIVE, APP_STATE_AWAITING_DEPLOY, APP_STATE_FAILED, APP_STATE_REMOVED, AppRecord,
     StepRecord, Store,
 };
-use ossiframe_mod_app_deploy::release::{STEP_COMMIT, STEP_SWITCH, parse_commit_sha};
-use ossiframe_mod_app_deploy::verify::release_of_plan;
 use std::sync::Arc;
 
 /// Release row statuses.
@@ -219,17 +219,17 @@ impl Cx<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::apps::dto::CreateParams;
-    use crate::apps::plans::{assemble, build_create, build_redeploy};
+    use crate::create::DbPassword;
+    use crate::desktop::dto::CreateParams;
+    use crate::desktop::plans::{assemble, build_create, build_redeploy};
+    use crate::git_access::HostKeys;
+    use crate::release::{ReleaseId, STEP_CLONE};
+    use crate::remove::{RemoveInput, remove_steps};
     use ossiframe_core::{BranchName, Hostname, Port, ServerName, SshUser};
     use ossiframe_desktop::store::{
         APP_STATE_DEPLOYING, AuthConfig, NewOperation, OperationIdentity, ReleaseRecord,
         ServerRecord, timestamp,
     };
-    use ossiframe_mod_app_deploy::create::DbPassword;
-    use ossiframe_mod_app_deploy::git_access::HostKeys;
-    use ossiframe_mod_app_deploy::release::{ReleaseId, STEP_CLONE};
-    use ossiframe_mod_app_deploy::remove::{RemoveInput, remove_steps};
 
     const SERVER: &str = "6f1d3f0e-0000-4000-8000-000000000001";
     const APP: &str = "11111111-1111-4111-8111-111111111111";
@@ -449,8 +449,8 @@ mod tests {
         ] {
             let (store, app) = setup();
             let steps = remove_steps(&RemoveInput {
-                app_type: ossiframe_mod_app_deploy::app_type::AppType::Static,
-                slug: ossiframe_mod_app_deploy::identity::app_slug("blog").unwrap(),
+                app_type: crate::app_type::AppType::Static,
+                slug: crate::identity::app_slug("blog").unwrap(),
                 drop_database: false,
                 delete_files: false,
             })

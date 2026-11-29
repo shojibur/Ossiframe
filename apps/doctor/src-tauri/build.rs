@@ -17,8 +17,8 @@ fn main() {
         "poll_operation",
         "list_modules",
         // Doctor-only.
-        "build_report",
-        "save_report",
+        "audit_build_report",
+        "audit_save_report",
         // Log export (S08): backend save dialog.
         "logs_save",
         // AI copilot (S07). Optional; read-only tools only.

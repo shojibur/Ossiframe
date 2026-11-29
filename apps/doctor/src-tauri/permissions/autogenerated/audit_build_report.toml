@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-audit-build-report"
+description = "Enables the audit_build_report command without any pre-configured scope."
+commands.allow = ["audit_build_report"]
+
+[[permission]]
+identifier = "deny-audit-build-report"
+description = "Denies the audit_build_report command without any pre-configured scope."
+commands.deny = ["audit_build_report"]

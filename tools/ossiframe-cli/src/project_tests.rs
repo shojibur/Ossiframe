@@ -610,3 +610,82 @@ fn capability_structure_is_compared_completely() {
         assert!(e.contains("extra") || e.contains("missing"), "{e}");
     }
 }
+#[test]
+fn audit_and_app_deploy_add_and_remove_like_a_fresh_generation() {
+    let b = base("s13");
+    let p = b.join("app");
+    new_project(&p, &record_for(&[], OptIns::default()));
+    // The audit UI replaces the inventory page and imports its store from the copied location.
+    add(&p, &["linux-audit"], OptIns::default(), opts()).unwrap();
+    let overview = read(&p, "src/modules/linux-audit/OverviewPage.tsx");
+    assert!(
+        overview.contains("\"../linux-inventory/info-store\"") && !overview.contains("/ui/"),
+        "rewritten imports"
+    );
+    assert!(read(&p, "src-tauri/src/lib.rs").contains("audit_save_report"));
+    let fresh = b.join("fresh-audit");
+    new_project(&fresh, &record_for(&["linux-audit"], OptIns::default()));
+    assert_same_managed(&p, &fresh);
+    // app-deploy needs both flags.
+    let e = add(
+        &p,
+        &["app-deploy"],
+        OptIns {
+            provisioning: true,
+            ..OptIns::default()
+        },
+        opts(),
+    )
+    .unwrap_err();
+    assert!(e.contains("--enable-app-deploy"), "{e}");
+    let e = add(
+        &p,
+        &["app-deploy"],
+        OptIns {
+            app_deploy: true,
+            ..OptIns::default()
+        },
+        opts(),
+    )
+    .unwrap_err();
+    assert!(e.contains("--enable-provisioning"), "{e}");
+    let both = OptIns {
+        provisioning: true,
+        app_deploy: true,
+        ..OptIns::default()
+    };
+    add(&p, &["app-deploy"], both, opts()).unwrap();
+    let lib = read(&p, "src-tauri/src/lib.rs");
+    assert!(lib.contains("ossiframe_mod_app_deploy::commands::setup(app)"));
+    assert!(!lib.contains("provisioning::setup(app"), "one engine");
+    let (rec, _) = record::read(&p).unwrap();
+    assert_eq!(rec.schema, 2);
+    assert!(rec.opt_ins.app_deploy && rec.opt_ins.provisioning);
+    remove(&p, &["app-deploy"]).unwrap();
+    let (rec, _) = record::read(&p).unwrap();
+    assert!(
+        !rec.opt_ins.app_deploy && !rec.opt_ins.provisioning,
+        "opt-ins cleared"
+    );
+    assert!(!read(&p, "src-tauri/src/lib.rs").contains("app_deploy"));
+    assert!(!p.join("src/modules/app-deploy").exists());
+    assert_same_managed(&p, &fresh);
+    remove(&p, &["linux-audit"]).unwrap();
+    assert!(!read(&p, "src-tauri/src/lib.rs").contains("audit_"));
+    let _ = fs::remove_dir_all(&b);
+}
+#[test]
+fn schema_1_projects_stay_schema_1_and_keep_their_pin() {
+    let b = base("schema1");
+    let p = b.join("app");
+    let mut r = record_for(&[], OptIns::default());
+    r.schema = 1;
+    new_project(&p, &r);
+    let before = record::read(&p).unwrap().0.source;
+    add(&p, &["linux-monitoring"], OptIns::default(), opts()).unwrap();
+    let (after, _) = record::read(&p).unwrap();
+    assert_eq!(after.schema, 1, "not upgraded silently");
+    assert_eq!(after.source, before, "pin unchanged");
+    assert!(!read(&p, RECORD_FILE).contains("appDeploy"));
+    let _ = fs::remove_dir_all(&b);
+}

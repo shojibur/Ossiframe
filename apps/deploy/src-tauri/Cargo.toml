@@ -14,11 +14,10 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
-async-trait = "0.1.92"
 ossiframe-core = { version = "0.1.0", path = "../../../crates/ossiframe-core" }
 ossiframe-desktop = { version = "0.1.0", path = "../../../crates/ossiframe-desktop", features = ["tauri", "provisioning"] }
 ossiframe-mod-ai-assistant = { version = "0.1.0", path = "../../../modules/ai-assistant", features = ["records"] }
-ossiframe-mod-app-deploy = { version = "0.1.0", path = "../../../modules/app-deploy" }
+ossiframe-mod-app-deploy = { version = "0.1.0", path = "../../../modules/app-deploy", features = ["tauri"] }
 ossiframe-mod-linux-inventory = { version = "0.1.0", path = "../../../modules/linux-inventory" }
 ossiframe-mod-linux-logs = { version = "0.1.0", path = "../../../modules/linux-logs", features = ["tauri"] }
 ossiframe-mod-linux-monitoring = { version = "0.1.0", path = "../../../modules/linux-monitoring" }
@@ -26,11 +25,7 @@ ossiframe-mod-ssh-filesystem = { version = "0.1.0", path = "../../../modules/ssh
 ossiframe-mod-ssh-tunnel = { version = "0.1.0", path = "../../../modules/ssh-tunnel", features = ["tauri"] }
 ossiframe-mod-ssh-terminal = { version = "0.1.0", path = "../../../modules/ssh-terminal", features = ["tauri"] }
 ossiframe-mod-ubuntu-provisioning = { version = "0.1.0", path = "../../../modules/ubuntu-provisioning" }
-serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
-uuid = { version = "1.29.3", features = ["v4"] }
 
-[dev-dependencies]
-tokio = { version = "1.54.1", features = ["rt", "macros"] }

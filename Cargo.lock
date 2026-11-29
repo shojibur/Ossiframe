@@ -3090,6 +3090,7 @@ dependencies = [
  "clap",
  "ossiframe-core",
  "ossiframe-mod-ai-assistant",
+ "ossiframe-mod-app-deploy",
  "ossiframe-mod-linux-audit",
  "ossiframe-mod-linux-inventory",
  "ossiframe-mod-linux-logs",
@@ -3122,7 +3123,6 @@ dependencies = [
 name = "ossiframe-deploy"
 version = "0.1.0"
 dependencies = [
- "async-trait",
  "ossiframe-core",
  "ossiframe-desktop",
  "ossiframe-mod-ai-assistant",
@@ -3134,13 +3134,10 @@ dependencies = [
  "ossiframe-mod-ssh-terminal",
  "ossiframe-mod-ssh-tunnel",
  "ossiframe-mod-ubuntu-provisioning",
- "serde",
  "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "tokio",
- "uuid",
 ]
 
 [[package]]
@@ -3179,7 +3176,6 @@ dependencies = [
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",
- "time",
 ]
 
 [[package]]
@@ -3203,9 +3199,13 @@ dependencies = [
  "async-trait",
  "getrandom 0.4.3",
  "ossiframe-core",
+ "ossiframe-desktop",
+ "ossiframe-mod-ubuntu-provisioning",
  "serde",
  "serde_json",
+ "tauri",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -3214,9 +3214,13 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "ossiframe-core",
+ "ossiframe-desktop",
  "ossiframe-mod-linux-inventory",
  "serde",
  "serde_json",
+ "tauri",
+ "tauri-plugin-dialog",
+ "time",
  "tokio",
 ]
 
