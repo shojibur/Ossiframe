@@ -2,7 +2,7 @@
 ## Overview
 Make the documents true first (they shape the rest), then add the missing documents, then the evidence work that needs the user (screenshots, live checks), then the release. Documentation and visual-defect fixes only.
 ## Tasks
-- [ ] 1. Correct existing documents
+- [x] 1. Correct existing documents
   - Fix each audit finding.
   - Set one owner per topic and replace duplicates with links.
   - Apply the status vocabulary.
@@ -10,12 +10,12 @@ Make the documents true first (they shape the rest), then add the missing docume
   - Remove `.kiro` task citations and agent notes from public docs.
   - Correct the starter template README and steering.
   - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 3.3_
-- [ ] 2. Verification records
+- [x] 2. Verification records
   - Add `docs/verification/s07` to `s13` with the evidence that exists (unit, CI, standalone) and "not recorded" elsewhere.
   - Finalize `s04` (no longer draft).
   - Run and record the S13 Git-pinned standalone check from the published revision.
   - _Requirements: 6.1, 6.2_
-- [ ] 3. New documents
+- [x] 3. New documents
   - Architecture diagrams (Mermaid, sources named, checked with `cargo tree` and `list --json`).
   - Developer guide: onboarding, CLI reference from `--help`, record workflow, module tutorial (followed end to end), Core contract reference.
   - `docs/user-guide.md`.

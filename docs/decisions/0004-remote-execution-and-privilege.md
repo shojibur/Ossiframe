@@ -1,6 +1,6 @@
 # ADR-0004: Remote execution and privileged operations
 
-Status: Accepted (2026-11-24). S04 notes below are design facts; live behaviour is pending verification (S04 task 8).
+Status: Accepted (2026-11-24), revised 2026-11-29. Live evidence: `docs/verification/s04-infrastructure-provisioning.md`.
 
 ## Decision
 - All remote work goes through an `Executor` taking a `CommandSpec`: program, arguments, privilege, timeout. S04 implements `Privilege::{User, Root}`. `RunAs(user)`, stdin and a mutating flag are not implemented; stdin arrives in S05 when file content needs it.
@@ -27,3 +27,9 @@ One execution path makes quoting, privilege, redaction and logging consistent. A
 ## Open questions
 - Whether Deploy offers to disable root and password SSH login after bootstrap (not part of S04; no SSH or firewall change is made).
 - Sudo with a password, and stdin for secrets or file content: deferred to S05.
+
+## Revised (2026-11-29)
+
+- `CommandSpec` now has `Privilege::{User, Root, RunAs}` and an optional `stdin` payload of up to 1 MiB (`crates/ossiframe-core/src/command.rs`). Secrets and file content travel over stdin. There is still no mutating flag.
+- The `ReadOnly` executor wrapper refuses every privilege other than `Privilege::User`, so both `Root` and `RunAs`.
+- There is no dedicated management user. Provisioning and deployment run as the SSH user through `sudo -n`, which needs passwordless sudo. Sudo with a password is not supported.

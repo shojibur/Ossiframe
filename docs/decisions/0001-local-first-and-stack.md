@@ -1,6 +1,6 @@
 # ADR-0001: Local-first architecture and technology stack
 
-Status: Accepted (2026-11-24)
+Status: Accepted (2026-11-24), revised 2026-11-29
 
 ## Decision
 - Local desktop apps that talk to servers over SSH. No hosted backend, account, subscription, required AI provider or server agent.
@@ -20,3 +20,7 @@ Smallest trust surface, no operating cost for users, and infrastructure keeps wo
 ## Unverified assumptions
 - Idle memory of a built app is acceptable on an 8 GB machine. Measure in S01.
 - Two Tauri apps can share crates and frontend packages in one workspace without friction. Confirm in S01 and S03.
+
+## Revised (2026-11-29)
+
+- shadcn/ui is not used. The shared components in `@ossiframe/ui` are built directly on Tailwind CSS and the design tokens (see `docs/design-system.md`). The rest of the stack is unchanged.

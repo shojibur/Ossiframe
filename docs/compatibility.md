@@ -1,21 +1,55 @@
 # Compatibility
 
-States: **Planned**, **Implemented** (code targets it), **Verified** (ran it; evidence linked), **Unsupported**. Only Verified entries are advertised as supported.
+This page lists what was tested and where. Each row links to its evidence. Anything not listed is not claimed.
 
-| Item | Version / arch | State | Evidence or note |
-|---|---|---|---|
-| Desktop: macOS | Apple Silicon (OS version not recorded) | Verified (limited) | Doctor and generated apps (Local_Mode and Standalone_Mode builds) built and ran there. See `docs/verification/s02-modules-and-generator.md`. |
-| Desktop: macOS, Doctor | Apple Silicon (OS version not recorded) | Verified (limited) | Doctor production bundle built, and Doctor ran against a real server there. Unsigned local build. See `docs/verification/s03-ossiframe-doctor.md`. |
-| Desktop: macOS | Intel | Planned | |
-| Desktop: Windows | 11 x64 | Planned | Needs WebView2 |
-| Desktop: Linux | Ubuntu 24.04 x64 | Planned | Needs WebKitGTK and a Secret Service keyring |
-| Server: Ubuntu | 24.04.5 LTS x86_64 | Verified (read-only) | Connection, inventory and listening TCP ports on one Lightsail instance. Nothing mutating. See `docs/verification/s02-modules-and-generator.md`. |
-| Server: Ubuntu, Doctor | 24.04.5 LTS x86_64, systemd 255 | Verified (read-only, non-root) | Doctor read-only discovery and the `linux-audit` checks ran as a non-root user on one Lightsail instance, with no sudo and no server changes. Results matched an OpenSSH reference. See `docs/verification/s03-ossiframe-doctor.md`. |
-| Server: systemd JSON | systemd 255 | Verified | `systemctl list-units --type=service --all --no-pager --output=json` works. Older systemd versions may lack `--output=json` and are not verified. |
-| Server: `ss` as non-root | Ubuntu 24.04.5 | Observed | `ss -p` shows no process names for sockets as a non-root user. Doctor shows these as "process not visible". |
-| Server: `sshd_config` as non-root | Ubuntu 24.04.5 | Observed | `/etc/ssh/sshd_config` and `sshd_config.d/*.conf` are world-readable on this image. Effective settings (`sshd -T`) need root and were not collected. |
-| Server: Ubuntu | 26.04 LTS | Planned | Only after verification |
-| Server: OpenSSH | Ubuntu 24.04 archive version | Planned | Record actual version in S01 |
-| NGINX, PHP-FPM, Composer, MySQL | Ubuntu 24.04 archive versions | Planned | Record actual versions in S04 |
-| PostgreSQL | | Planned (later) | |
-| Laravel | Current major at S05 time | Planned | |
+Status words: **Verified live** (ran on a real machine or server, with a record), **Partly verified** (some behavior ran, the rest did not), **Implemented** (code targets it, not run), **Not verified**. Open gaps are in [known-limitations.md](known-limitations.md).
+
+## Not claimed
+
+- Platforms other than macOS on Apple Silicon: Intel macOS, Windows and Linux desktops. Release builds are Apple Silicon only ([install.md](install.md)).
+- Server operating systems other than Ubuntu 24.04. Ubuntu 26.04 and other distributions are untested. Ubuntu 24.04 comes first and 26.04 only after verification.
+- PostgreSQL. MySQL is the first database.
+- Password authentication and passphrase-protected keys (not run live).
+
+## Workstation
+
+| Item                                           | Tested                                                                                                                           | Status          | Evidence                                                                                                                                      |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| macOS, Apple Silicon (aarch64)                 | Development builds of Doctor and generated apps ran against a real server. OS version not recorded.                              | Partly verified | [S01](verification/s01-skeleton-foundation.md), [S02](verification/s02-modules-and-generator.md), [S03](verification/s03-ossiframe-doctor.md) |
+| Release `.dmg` and `.app.zip` on macOS         | Built with `tools/build-release.sh`, ad-hoc signed, checksums verified locally. No download-and-open test, no release published. | Partly verified | [S06](verification/s06-distribution-and-verification.md)                                                                                      |
+| CI (`macos-26`, `ubuntu-24.04` for shellcheck) | Checks and generated-project builds passed                                                                                       | Verified live   | [S06](verification/s06-distribution-and-verification.md)                                                                                      |
+| Toolchain                                      | rustc 1.100.0, Node 24.13.0, pnpm 11.22.0, TypeScript 6.0.3, Tauri 2.12.7, russh 0.65.4                                          | Recorded        | [S01](verification/s01-skeleton-foundation.md)                                                                                                |
+
+## Server
+
+All live runs used disposable AWS Lightsail instances running Ubuntu 24.04.5 LTS on x86_64.
+
+| Capability                                                                        | Server                                             | Status                                                                                                               | Evidence                                               |
+| --------------------------------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| SSH connection, host key pinning, key authentication (RSA key, no passphrase)     | Ubuntu 24.04.5, OpenSSH 9.6p1-3ubuntu13.20         | Partly verified (changed host key, replacement and passphrase key not run)                                           | [S01](verification/s01-skeleton-foundation.md)         |
+| Doctor discovery and audit, read-only, non-root user, no sudo                     | Ubuntu 24.04.5, systemd 255, kernel 7.0.0-1014-aws | Verified live                                                                                 | [S03](verification/s03-ossiframe-doctor.md)            |
+| Generated apps (local and published-revision builds) connect and read inventory   | Same server                                        | Verified live (2026-11-25)                                                                                           | [S02](verification/s02-modules-and-generator.md)       |
+| Provisioning preflight (read-only plus `sudo -n` probe)                           | Same 512 MB server                                 | Verified live                                                                                                        | [S04](verification/s04-infrastructure-provisioning.md) |
+| Provisioning install through Deploy: git, nginx, PHP and PHP-FPM, Composer, MySQL | Fresh Ubuntu 24.04 Lightsail server, 2 GB          | Partly verified (one install; recovery, lock and verify-only paths not run)                                          | [S04](verification/s04-infrastructure-provisioning.md) |
+| Static site deployment through Deploy, release switch and HTTP check              | Server provisioned in S04                          | Partly verified (one static site, 2026-11-28; Laravel, private repositories, redeploy, rollback and removal not run) | [S05](verification/s05-application-deployment.md)      |
+| Monitoring, logs, terminal, files, tunnels, AI copilot                            |                                                    | Not verified                                                                                                         | [known-limitations.md](known-limitations.md)           |
+
+## Versions observed on servers
+
+| Software        | Version                      | Where observed                                                                                      |
+| --------------- | ---------------------------- | --------------------------------------------------------------------------------------------------- |
+| Ubuntu          | 24.04.5 LTS                  | [S01](verification/s01-skeleton-foundation.md), [S03](verification/s03-ossiframe-doctor.md)         |
+| OpenSSH server  | 9.6p1-3ubuntu13.20           | [S01](verification/s01-skeleton-foundation.md)                                                      |
+| systemd         | 255 (255.4-1ubuntu8.18)      | [S03](verification/s03-ossiframe-doctor.md)                                                         |
+| git             | 2.43.0 (1:2.43.0-1ubuntu7.4) | [S03](verification/s03-ossiframe-doctor.md), [S04](verification/s04-infrastructure-provisioning.md) |
+| NGINX           | 1.24.0-2ubuntu7.21           | [S04](verification/s04-infrastructure-provisioning.md)                                              |
+| PHP and PHP-FPM | 8.3.6-0ubuntu0.24.04.14      | [S04](verification/s04-infrastructure-provisioning.md)                                              |
+| Composer        | 2.7.1-2                      | [S04](verification/s04-infrastructure-provisioning.md)                                              |
+| MySQL           | 8.0.46-0ubuntu0.24.04.5      | [S04](verification/s04-infrastructure-provisioning.md)                                              |
+
+## Observed behavior on Ubuntu 24.04.5
+
+- `systemctl list-units --type=service --all --no-pager --output=json` works on systemd 255. Older systemd versions may lack `--output=json` and were not tested.
+- As a non-root user, `ss -p` shows no process names. Doctor shows these sockets as "process not visible".
+- `/etc/ssh/sshd_config` and `sshd_config.d/*.conf` were world-readable on this image. Effective settings (`sshd -T`) need root and were not collected.
+- `dpkg --audit` fails for a non-root user on this image (permission denied on the dpkg lock file), so the preflight derives dpkg health from an unprivileged `dpkg-query` listing instead ([S04](verification/s04-infrastructure-provisioning.md)).

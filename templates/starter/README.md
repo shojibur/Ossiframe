@@ -2,7 +2,7 @@
 
 A desktop app for managing remote Linux servers over SSH, built on [Ossiframe](https://github.com/shojibur/Ossiframe). Identifier: `{{identifier}}`.
 
-This version supports read-only operations only.
+The app is minimal by default. Optional modules are added with the Ossiframe generator, and modules that can change a server need an explicit opt-in flag.
 
 ## Requirements
 
@@ -20,15 +20,19 @@ pnpm tauri build    # build a release bundle
 
 Other checks: `pnpm typecheck`, `pnpm lint`, and `cargo test` in `src-tauri`.
 
-## Add a module
-
-1. Write a Rust crate under `modules/<id>/` that depends on `ossiframe-core` (see `.kiro/skills/ossiframe-module/SKILL.md`).
-2. Add it as a dependency in `src-tauri/Cargo.toml`.
-3. Register it with `.register(...)` in `src-tauri/src/lib.rs`.
-4. Optional: add a page folder under `src/modules/<id>/` and list it in `src/modules.ts`.
-
-Modules are trusted compile-time code. Module metadata is not a sandbox, and the frontend can only run operations that are registered in the app.
-
+## Modules
+`ossiframe.json` records which modules this app uses, the pinned Ossiframe source and the opt-ins. Change modules with `ossiframe-cli` from an Ossiframe checkout (it is not installed separately):
+```sh
+cargo run -p ossiframe-cli -- add <this-project> linux-monitoring
+cargo run -p ossiframe-cli -- remove <this-project> linux-monitoring
+cargo run -p ossiframe-cli -- new-module <this-project> --id acme-disk --name "Acme Disk"
+```
+- Modules that run as root, open a shell, transfer files or forward ports exist, and each needs its `--enable-*` flag. Do not add their commands by hand.
+- `new-module` creates `modules/<id>/` (a Rust crate with one read-only operation) and `src/modules/<id>/` (a page) and registers them. Local modules are yours: the CLI never rewrites them, and `remove` only unregisters them.
+- Do not hand-edit managed files (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`, `src/App.tsx`, `src/modules.ts`) unless you must. The CLI proposes merges when you did.
+- Modules are trusted compile-time code. Module metadata is not a sandbox, and the frontend can only run operations that are registered in the app.
+- Keep commands structured (program, arguments, timeout), validate inputs, and keep secrets out of logs and arguments.
+See the Ossiframe developer guide (`docs/developer-guide.md` in the Ossiframe repository) for the full workflow.
 ## Where data lives
 
 - Server profiles, pinned host keys: SQLite file `app.sqlite3` in the app data directory that Tauri assigns for `{{identifier}}` (on macOS, `~/Library/Application Support/{{identifier}}/`).

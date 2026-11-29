@@ -1,6 +1,6 @@
 # ADR-0005: Server provisioning and configuration ownership
 
-Status: Accepted (2026-11-24). S04 notes below are design facts; live behaviour is pending verification (S04 task 8).
+Status: Accepted (2026-11-24), revised 2026-11-29.
 
 ## Decision
 - Fresh-server provisioning targets Ubuntu 24.04 first. Ubuntu 26.04 is added only after verification.
@@ -23,3 +23,7 @@ Status: Accepted (2026-11-24). S04 notes below are design facts; live behaviour 
 ## Open questions
 - MySQL root access: S04 verification uses `sudo -n /usr/bin/mysql --no-defaults` over `auth_socket` (pending verification). Per-app database users are S05.
 - Provider mirror hosts for the source allowlist: added only after verification.
+
+## Revised (2026-11-29)
+
+- Live evidence is in `docs/verification/s04-infrastructure-provisioning.md`: one install passed on a disposable server; recovery is not verified. The decisions above are unchanged.

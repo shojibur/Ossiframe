@@ -69,9 +69,19 @@ A read-only audit of every document against the code found these problems:
 - **Screenshots:** taken from release builds, reviewed by the user for sensitive data, and listed in the S14 verification file with date and build.
 - **Checks:** the required checks still pass. The only code changes are visual-defect and template-text fixes.
 - **Live checks:** run by the user, then recorded. S14 is done when every blocker passes, or the user explicitly moves an item to known limitations.
-## Open questions for review
-1. Where should hackathon preparation live: `.kiro/notes/hackathon.md` in the repo, or outside the repository entirely?
-2. Is GitHub private vulnerability reporting the security contact, or should `SECURITY.md` give an email address?
-3. Add a `CODE_OF_CONDUCT.md` (Contributor Covenant), or leave it out for v0.1.0?
-4. Are the proposed release blockers right, or should some move to known limitations (for example S07 AI, which is optional and off by default, is not a blocker as proposed)?
-5. Screenshots: will you capture them, or should I capture the app windows with `screencapture` while you operate the apps?
+## Review decisions
+- S14 is approved.
+- Hackathon preparation stays outside the repository.
+- Security reports use GitHub private vulnerability reporting, documented only once it is enabled on the repository.
+- `CODE_OF_CONDUCT.md` uses Contributor Covenant 2.1.
+- Screenshots are captured while the user operates the real applications.
+- S07 AI and password authentication stay documented limitations unless verified live.
+- Release blockers:
+  - S01: changed host key and replacement; passphrase-protected key.
+  - S04: verify-only re-run; `UnknownOutcome` reconcile.
+  - S05: Laravel with a database; private repository with a deploy key; redeploy; rollback; removal.
+  - S06: Gatekeeper and keychain prompts on a downloaded build.
+  - S08: monitoring, logs and terminal.
+  - S10: files.
+  - S11: tunnels.
+- Tasks 1 to 3 (including the Git-pinned S13 check) come first. The README gets screenshot placeholders, never mock images. Work stops before tasks that need the user's live servers.

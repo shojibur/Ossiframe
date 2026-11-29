@@ -1,6 +1,6 @@
-# S04 Infrastructure Provisioning: verification (draft)
+# S04 Infrastructure Provisioning: verification
 
-Status: draft. Task 9 completes this file. Live verification of mutation (tasks 8.2 and later) is not done.
+Status: **Partly verified.** One provisioning run (install and verification of git, nginx, php, php-fpm, composer and mysql) passed on a disposable Ubuntu 24.04 server (section 8.3). The verify-only re-run, recovery (`UnknownOutcome` reconcile) and the other failure paths listed in section 8.3 are not verified.
 
 ## 8.1 Read-only preflight (Doctor server)
 
@@ -50,7 +50,7 @@ Conflicts, after the fix:
 
 ### Open finding (needs a decision)
 
-Running `dpkg --audit` unprivileged fails on this server, so the preflight as specified (the sudo probe is the only privileged command) can never report dpkg health as good for a non-root user, and every preflight of a standard Ubuntu server will carry a `dpkg-evidence` blocker. Options were: run `dpkg --audit` through `sudo -n` (a second privileged preflight command that changes the spec), or derive dpkg health without root from `dpkg-query` package states. Decision taken: derive it from an unprivileged `dpkg-query -W` listing (blocks on `H`, `U`, `F`, `W`, `t` and the `R` error flag; non-zero exit, timeout or truncated output stays `dpkg-evidence`). Implemented in the preflight, recheck and reconcile code; the sudo probe remains the only privileged preflight command. It does not cover the missing-metadata checks of `dpkg --audit`. Not live-verified yet; that happens in task 8.3.
+Running `dpkg --audit` unprivileged fails on this server, so the preflight as specified (the sudo probe is the only privileged command) can never report dpkg health as good for a non-root user, and every preflight of a standard Ubuntu server will carry a `dpkg-evidence` blocker. Options were: run `dpkg --audit` through `sudo -n` (a second privileged preflight command that changes the spec), or derive dpkg health without root from `dpkg-query` package states. Decision taken: derive it from an unprivileged `dpkg-query -W` listing (blocks on `H`, `U`, `F`, `W`, `t` and the `R` error flag; non-zero exit, timeout or truncated output stays `dpkg-evidence`). Implemented in the preflight, recheck and reconcile code; the sudo probe remains the only privileged preflight command. It does not cover the missing-metadata checks of `dpkg --audit`. Confirmed on a real server in section 8.3.
 
 ### Not observed
 
@@ -76,7 +76,7 @@ Run through the Deploy GUI. Results read from the app's local SQLite record (rea
 | composer  | package, Composer 2 runs                                                 | 2.7.1-2                 |
 | mysql     | package, active, `SELECT 1` returned 1, loopback only (3306, 33060)      | 8.0.46-0ubuntu0.24.04.5 |
 
-Bug found after this run and fixed in `d937118` (not yet re-checked live): the next preflight blocked the server on its own nginx and mysql listeners, because unprivileged `ss` shows no owner. The approval recheck had the same problem.
+Bug found after this run and fixed in `d937118` (later confirmed on the same server, see `s05-application-deployment.md`): the next preflight blocked the server on its own nginx and mysql listeners, because unprivileged `ss` shows no owner. The approval recheck had the same problem.
 
 Not run yet: verify-only re-run, drift, expiry and digest rejection, lock busy, edits and removal refused during an operation, disconnect during apt and Reconcile, Mark resolved, dpkg lock wait, Doctor against the provisioned server.
 

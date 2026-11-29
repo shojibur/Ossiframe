@@ -1,5 +1,5 @@
 # Design System
-A compact, desktop-style interface for developers, shared by Doctor, Deploy and generated apps. Everything lives in `@ossiframe/ui` (`packages/ui`).
+A compact, desktop-style interface for developers, shared by Doctor, Deploy and generated apps. The shared components live in `@ossiframe/ui` (`packages/ui`); module pages live in each module's `ui/` folder.
 ## Rules
 - Layout: resizable left sidebar (server selector, quick switcher, grouped pages, theme menu), a page header with the server, connection state and actions, then the page. Pages that share a `section` appear as one sidebar entry with tabs.
 - Dense, readable tables and key-value panels. Consistent spacing (4 px scale). System font; monospace for commands, paths, host keys and output.
@@ -12,7 +12,8 @@ A compact, desktop-style interface for developers, shared by Doctor, Deploy and 
 - Keyboard navigation and visible focus throughout. No heavy animations; transitions stay at or under 120 ms and respect reduced motion.
 - Do not copy Ploi or Forge layouts, names, icons or assets.
 ## Stack
-React, TypeScript, Tailwind CSS 4, Radix dialog and dropdown menu primitives, `lucide-react` icons. These dependencies live only in `packages/ui`; apps use `icons` re-exported from `@ossiframe/ui`. No Storybook and no chart library. Heavy components (terminal) load only on the pages that use them.
+React 19, TypeScript, Tailwind CSS 4 (a dev dependency of each app, through `@tailwindcss/vite`), Radix dialog and dropdown menu primitives, `lucide-react` icons, `class-variance-authority`, `clsx` and `tailwind-merge`. Everything except Tailwind lives in `packages/ui`; apps use `icons` re-exported from `@ossiframe/ui`. There is no shadcn/ui, no Storybook and no chart library. The terminal (`@xterm/xterm`) is a dependency of the app that includes `ssh-terminal` (Deploy).
+
 ## Tokens
 Defined in `packages/ui/src/theme.css` on `:root` and `[data-theme="dark"]`, mapped to Tailwind colors (`bg-surface`, `text-fg-muted`, `border-border` and so on).
 
@@ -78,6 +79,15 @@ The component gallery opens at `#gallery` in development builds only and is remo
 
 Global shortcuts are ignored while typing in inputs and in the terminal.
 ## Navigation
-- **Deploy:** Overview, Applications (list, then per application Overview, Deploy, Repository, Releases, Environment, Settings), Provisioning (Software, Preflight, Plan, Operation, History), Monitoring, Logs, Terminal, Assistant.
-- **Doctor:** Overview, Audit (Diagnostics, Security, Network, Services, Software, Reports), Monitoring, Logs, Assistant. No "apply fix" actions.
-- **Starter app:** one entry per selected module page.
+Sidebar order follows `pages` in each app's `src/modules.ts`. Apps set grouping, titles and icons; the page components come from the modules.
+- **Deploy:**
+  - Overview
+  - Applications (shown while disconnected; a list, then per application the tabs Overview, Deploy, Repository, Releases, Environment and Settings)
+  - Provisioning (one entry with tabs Software, Preflight, Plan, Operation and History; Operation and History stay reachable while disconnected)
+  - Monitoring, Logs, Files, Tunnels, Terminal, Assistant
+- **Doctor:**
+  - Overview (the combined inventory and assessment page)
+  - Audit group: Diagnostics, Security, Network, Services, Software, Reports (Reports stays reachable while disconnected)
+  - Monitoring, Logs, Assistant
+  - No "apply fix" actions.
+- **Generated apps:** one entry per page of each selected module. A page that another module replaces (`replaces`) is dropped.

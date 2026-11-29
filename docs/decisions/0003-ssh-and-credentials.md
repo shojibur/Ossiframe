@@ -1,6 +1,6 @@
 # ADR-0003: SSH, authentication and credential storage
 
-Status: Accepted (2026-11-24). russh behavior is validated in S01.
+Status: Accepted (2026-11-24), revised 2026-11-29. russh was adopted in S01; see `docs/verification/s01-skeleton-foundation.md`.
 
 ## Decision
 - SSH library: russh, used only inside `ossiframe-ssh`. No russh types in public Core APIs.
@@ -22,3 +22,8 @@ russh is pure Rust and async-native, which suits streaming, timeouts and cancell
 ## Open questions
 - SSH agent support and `~/.ssh/config` parsing. Planned after S01.
 - If russh fails a requirement in S01, the fallback candidate is `ssh2` (libssh2) behind the same executor interface.
+
+## Revised (2026-11-29)
+
+- Ossiframe does not generate management keys locally. Users bring their own private key. The only generated key is the per-application Git deploy key, an Ed25519 key that `app-deploy` creates on the server as the app user (`modules/app-deploy/src/git_access.rs`).
+- Password authentication is implemented but not verified on a real server (`docs/known-limitations.md`).

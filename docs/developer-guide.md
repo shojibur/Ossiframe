@@ -1,98 +1,251 @@
-# Developer quick-start
+# Developer guide
 
-Generate your own desktop app for managing Linux servers over SSH, optionally add modules, and write your own module without changing Ossiframe Core.
+How to build Ossiframe, generate your own app, add modules and write a module of your own, without changing Core. For layers and crates see [architecture.md](architecture.md). For the threat model see [security.md](security.md). For what is not supported or not verified see [known-limitations.md](known-limitations.md).
 
-Status: generated apps were verified against one real Ubuntu 24.04 server (read-only), in local mode and in standalone mode built from a published revision. Verification covers that one server and macOS Apple Silicon. See `docs/verification/s02-modules-and-generator.md` for what has been observed.
+Status: **Verified live** (2026-11-25, one Ubuntu 24.04 server): generated read-only apps in standalone mode, see [verification/s02-modules-and-generator.md](verification/s02-modules-and-generator.md). The tutorial below was run locally and **Not verified** against a server. Everything else in this guide is **Implemented** unless its own section links another record.
 
-## Prerequisites
+## Contents
 
-- Rust (stable, via rustup), Node.js and pnpm, git.
-- Tauri 2 system prerequisites for your OS (see the official Tauri docs). The primary development platform is macOS Apple Silicon.
-- A checkout of this repository. The generator is repository-local: you run it from the checkout.
+- [Onboarding](#onboarding)
+- [Module catalog](#module-catalog)
+- [CLI reference](#cli-reference)
+- [Custom module tutorial](#custom-module-tutorial)
+- [Module UI contract](#module-ui-contract)
+- [Core contract reference](#core-contract-reference)
+- [Local mode and standalone mode](#local-mode-and-standalone-mode)
+- [Opt-in modules in generated apps](#opt-in-modules-in-generated-apps)
+- [Continuous integration](#continuous-integration)
 
-## Generate an app
+## Onboarding
 
-Run from the repository root. `<dir>` must be absent or empty.
+### Prerequisites
+
+- Rust stable with `rustfmt` and `clippy`. `rust-toolchain.toml` selects them through rustup.
+- Node.js 24 (the version CI uses) and pnpm 11 (`packageManager` in the root `package.json`).
+- Tauri 2 prerequisites for macOS: Xcode Command Line Tools. See the official Tauri 2 prerequisites page for other systems.
+- git. The primary development platform is macOS Apple Silicon.
+
+### Clone, install, run
 
 ```sh
-# Minimal app: no modules, shows profile, endpoint, connection state and pinned fingerprint
-cargo run -p ossiframe-cli -- new ../acme-min \
-  --name "Acme Min" --identifier dev.example.acme-min
-
-# With the linux-inventory module and the example ports module
-cargo run -p ossiframe-cli -- new ../acme-ops \
-  --name "Acme Ops" --identifier dev.example.acme-ops \
-  --modules linux-inventory --with-example-module
-
-# With the linux-audit module (linux-inventory is added automatically)
-cargo run -p ossiframe-cli -- new ../acme-audit \
-  --name "Acme Audit" --identifier dev.example.acme-audit \
-  --modules linux-audit
+git clone https://github.com/shojibur/Ossiframe
+cd Ossiframe
+pnpm install
+pnpm doctor                                  # Doctor in development mode
+pnpm --filter @ossiframe/deploy tauri dev    # Deploy in development mode
 ```
 
-Flags of `new`:
+Only connect to servers you are authorized to access. During development use disposable servers.
 
-| Flag                       | Meaning                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--name`                   | Product name, 1 to 64 chars, starts with a letter (`A-Z a-z 0-9 space _ -`).                                                                                                                                                                                                                                                            |
-| `--identifier`             | Reverse-DNS id such as `dev.example.acme`. Lowercase segments. `dev.ossiframe.*` is refused unless `--allow-ossiframe-namespace`.                                                                                                                                                                                                       |
-| `--modules a,b`            | Optional modules (comma separated). Today: `linux-inventory`, `linux-audit`, `linux-monitoring`, `linux-logs`, `ai-assistant`, `ubuntu-provisioning` with `--enable-provisioning`, `ssh-terminal` with `--enable-terminal`, `ssh-filesystem` with `--enable-files`, and `ssh-tunnel` with `--enable-tunnels` (see [Module catalog](#module-catalog)). Required dependencies are added automatically. Default is none. |
-| `--enable-provisioning`    | Required to include `ubuntu-provisioning`, and valid only together with it. Off by default.                                                                                                                                                                                                                                             |
-| `--enable-terminal`        | Required to include `ssh-terminal` (an interactive shell on servers, ADR-0008), and valid only together with it. Off by default.                                                                                                                                                                                                        |
-| `--enable-files`           | Required to include `ssh-filesystem` (SFTP file browser and transfers, ADR-0009), and valid only together with it. Off by default.                                                                                                                                                                                                      |
-| `--enable-tunnels`         | Required to include `ssh-tunnel` (local TCP port forwarding over SSH, ADR-0010), and valid only together with it. Off by default. |
-| `--enable-app-deploy` | Required to include `app-deploy` (application deployment, S05), together with `--enable-provisioning`; valid only with the module. Off by default. |
-| `--enable-file-write`      | Also generate the file write commands (upload, new folder, rename and move, delete). Valid only together with `--enable-files`. Off by default.                                                                                                                                                                                          |
-| `--with-example-module`    | Copies the example `ports` module into `<dir>/modules/ports/`.                                                                                                                                                                                                                                                                          |
-| `--rev <40-hex>`           | Ossiframe commit to pin. Default: `HEAD` of this checkout.                                                                                                                                                                                                                                                                              |
-| `--ossiframe-local <path>` | Use path dependencies on a local Ossiframe checkout. Cannot be combined with `--rev`.                                                                                                                                                                                                                                                   |
+### Required checks
 
-Invalid input stops with a one-line error and writes nothing.
+Run these before you finish a change. CI runs the same commands.
 
-## Discover modules, presets and dry runs
-The generator runs from a checkout of this repository: `cargo run -p ossiframe-cli -- <command>`. A standalone binary is not distributed yet.
-- `list` shows every module with its dependencies, what it can do, the opt-in flag it needs, its command count and whether it has a UI page, followed by the presets. `list --json` prints the same data as JSON.
-- `--preset <name>` selects a module list: `minimal` (none, the default), `monitor`, `observe`, `audit`, `connect` or `operator`. `--modules` adds to it.
-- **Presets never enable opt-in flags.** `connect` and `operator` still need `--enable-terminal`, `--enable-files` and `--enable-tunnels`, and the error names the missing flags.
-- `--dry-run` on `new`, `add`, `remove` and `new-module` shows the resolved modules and the files that would change, and writes nothing.
-- `new --interactive` asks for each input in the terminal. Each opt-in needs a typed `yes`. It prints the equivalent command and asks for confirmation before writing.
 ```sh
-cargo run -p ossiframe-cli -- list
-cargo run -p ossiframe-cli -- new ../acme --name "Acme" --identifier dev.example.acme --preset observe --dry-run
-cargo run -p ossiframe-cli -- new --interactive
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo clippy --workspace --all-targets --all-features -- -D warnings
+cargo test --workspace --all-features
+pnpm typecheck
+pnpm lint
+pnpm build            # production frontend builds
+shellcheck tools/*.sh # when you change scripts
 ```
-## Change modules in a generated project
-`new` writes `ossiframe.json` at the project root: the inputs, the pinned Ossiframe source, the opt-ins and the hashes of the selection-dependent files. It holds no secrets.
-```sh
-cargo run -p ossiframe-cli -- add ../acme ssh-tunnel --enable-tunnels
-cargo run -p ossiframe-cli -- remove ../acme ssh-tunnel
-cargo run -p ossiframe-cli -- new-module ../acme --id acme-disk --name "Acme Disk"
+
+Release bundles are built with `tools/build-release.sh`, see [release.md](release.md).
+
+### Disk space
+
+Cargo never deletes old build output, so `target/` keeps growing (often 10 to 30 GB for a Tauri app). `tools/clean-build.sh` deletes it but keeps the built `.app` bundles. `tools/clean-build.sh --all` deletes everything. When you test several generated apps, point them at one shared build directory (`CARGO_TARGET_DIR=~/.cache/ossiframe-target`) so compiled dependencies are reused, and delete it when done.
+
+## Module catalog
+
+The table is checked against `cargo run -q -p ossiframe-cli -- list --json` and the module crates. Run `list` for the current data.
+
+Unless stated otherwise, operations take no arguments (pass `null`; anything else is rejected) and run as the SSH user without `sudo` through the `ReadOnly` executor. "Commands" are Tauri commands the generated app lists in its handler, build manifest and capability file.
+
+| Module                | Depends on            | Operations                                                                                                                           | Commands                                                                                 | UI                                                                                                                                                      | Opt-in flag                                       |
+| --------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `linux-inventory`     | none                  | Eight: `server-info`, `services`, `listening-sockets`, `software`, `service-status`, `service-logs`, `nginx-error-log`, `http-check` | 0                                                                                        | Inventory page                                                                                                                                          | none                                              |
+| `linux-audit`         | `linux-inventory`     | Eight scan steps, in order: `resources`, `services`, `network`, `software`, `ssh`, `firewall`, `updates`, `certificates`             | 2: `audit_build_report`, `audit_save_report` (reports saved through a dialog Rust opens) | Combined Overview that replaces the inventory page and keeps its id `linux-inventory`, plus Diagnostics, Security, Network, Services, Software, Reports | none                                              |
+| `linux-monitoring`    | none                  | `sample`, `processes`                                                                                                                | 0                                                                                        | Monitoring page                                                                                                                                         | none                                              |
+| `linux-logs`          | `linux-inventory`     | `journal`, `file`                                                                                                                    | 1: `logs_save`                                                                           | Logs page                                                                                                                                               | none                                              |
+| `ai-assistant`        | `linux-inventory`     | none                                                                                                                                 | 10 `ai_*`                                                                                | Assistant page and copilot buttons                                                                                                                      | none (bring your own key)                         |
+| `ubuntu-provisioning` | `linux-inventory`     | none. Runs commands as root through `sudo -n` in plans you approve                                                                   | 10 `provision_*` (from `ossiframe-desktop`)                                              | Provisioning pages                                                                                                                                      | `--enable-provisioning`                           |
+| `app-deploy`          | `ubuntu-provisioning` | none. Creates, deploys, rolls back and removes applications through approved plans                                                   | 14 `app_*` (feature `tauri`)                                                             | Applications page                                                                                                                                       | `--enable-app-deploy` and `--enable-provisioning` |
+| `ssh-terminal`        | none                  | none                                                                                                                                 | 6 `terminal_*`                                                                           | Terminal page                                                                                                                                           | `--enable-terminal`                               |
+| `ssh-filesystem`      | none                  | none                                                                                                                                 | 8 read `files_*`, plus 5 write `files_*` with `--enable-file-write`                      | Files page                                                                                                                                              | `--enable-files`                                  |
+| `ssh-tunnel`          | none                  | none                                                                                                                                 | 6 `tunnel_*`                                                                             | Tunnels page                                                                                                                                            | `--enable-tunnels`                                |
+| `ports` (example)     | none                  | `listening-tcp`                                                                                                                      | 0                                                                                        | Ports page                                                                                                                                              | none. Added with `--with-example-module`          |
+
+Dependencies are added automatically and ordered before the module that needs them. Opt-in modules are never added by a preset. `ssh-terminal`, `ssh-filesystem` and `ssh-tunnel` are never part of Doctor. Verification status per module is in [compatibility.md](compatibility.md) and [known-limitations.md](known-limitations.md).
+
+## CLI reference
+
+The generator is `tools/ossiframe-cli`. It runs from a checkout: `cargo run -p ossiframe-cli -- <command>`. A standalone binary is not distributed yet. Invalid input stops with a one-line error and writes nothing. The help text below is the output of `cargo run -q -p ossiframe-cli -- <command> --help`.
+
+### new
+
+```text
+Generate a new Ossiframe app in <DIR> (absent or empty directory)
+Usage: ossiframe-cli new [OPTIONS] [DIR]
+Arguments:
+  [DIR]  Target directory. Must be absent or empty
+Options:
+      --name <NAME>                Product name, for example "Acme Ops"
+      --identifier <IDENTIFIER>    Reverse-DNS app identifier, for example dev.example.acme
+      --preset <PRESET>            A module preset (see `list`). It never enables an opt-in flag
+      --modules <MODULES>          Optional modules to include (comma separated), added to the preset
+      --with-example-module        Include the example `ports` module as a local module crate
+      --rev <REV>                  Ossiframe commit to pin (40-hex). Defaults to the local HEAD
+      --ossiframe-local <PATH>     Use plain `path` dependencies on a local Ossiframe checkout (testing only)
+      --enable-provisioning        Allow modules that run commands as root on servers (`ubuntu-provisioning`)
+      --enable-terminal            Allow modules that open an interactive shell on servers (`ssh-terminal`)
+      --enable-files               Allow modules that browse and transfer files over SFTP (`ssh-filesystem`)
+      --enable-tunnels             Allow modules that forward local TCP ports over SSH (`ssh-tunnel`)
+      --enable-file-write          Also generate the file write commands (upload, new folder, rename, delete). Needs --enable-files
+      --enable-app-deploy          Allow the application deployment module (`app-deploy`). Needs --enable-provisioning too
+      --allow-ossiframe-namespace  Allow identifiers under dev.ossiframe.*
+      --interactive                Ask for every input in the terminal
+      --dry-run                    Show what would be generated; write nothing
+  -h, --help                       Print help
 ```
-- **Which files change.**
-  - The managed files are `package.json`, `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`, `src/App.tsx`, `src/modules.ts`, `OSSIFRAME-LICENSE` and the copied `src/modules/<catalog module>/` folders.
-  - A change touches only those whose generated output differs between the old and the new selection. Your edits to other files, and to managed files whose output does not change, are kept.
-- **Same rules as `new`.** Dependencies are resolved, and opt-in modules need their flag. `remove` refuses a module another module needs, and clears an opt-in when no module needs it any more.
-- **Pinned checkout.**
-  - A Git-pinned project needs this checkout to have no uncommitted changes and to be at the pinned commit; otherwise the CLI refuses.
-  - A Local_Mode project must point at this checkout.
-  - Changing the pin is not supported. Projects generated before `ossiframe.json` existed are refused.
-- **Local modules are yours.** `new-module` creates `modules/<id>/` (a crate with one read-only operation) and `src/modules/<id>/` (a page) and registers the module. The CLI never rewrites them. `remove` only unregisters a local module, or the copied `ports` example, and keeps its source.
-- **Safe updates.**
-  - Each change takes an exclusive `.ossiframe.lock`, stages everything in `.ossiframe-staging/` with a journal, applies it, and writes `ossiframe.json` last.
-  - If a run is interrupted, `recover <project>` finishes it when staging is complete, or discards it when it is not.
-  - If the lock was left behind and no CLI is running, use `recover <project> --release-lock`.
-- **Recovery never overwrites your changes.**
-  - Each staged step records the destination's original hash and the intended hash.
-  - Applying or replaying a step checks that the staged content matches the intended hash and that staging has no symlinks.
-  - If you changed the destination after staging, the step refuses to overwrite or remove it. Move your change aside and run `recover` again, or delete `.ossiframe-staging/` and rerun the command.
-- **Paths are checked.** The record is validated. Every path the CLI reads or writes must stay inside the project with no symlink component.
-### Resolving conflicts
+
+The name is 1 to 64 characters, starts with a letter and uses `A-Z a-z 0-9 space _ -`. The identifier is reverse-DNS with lowercase segments. Each opt-in flag is valid only together with its module, and the module is refused without its flag. With `--interactive`, each opt-in needs a typed `yes`, and the CLI prints the equivalent command and asks for confirmation before writing.
+
+### list
+
+```text
+List the modules and presets
+Usage: ossiframe-cli list [OPTIONS]
+Options:
+      --json  Print JSON instead of text
+  -h, --help  Print help
+```
+
+Shows each module with its dependencies, capability, opt-in flag, command count and UI, then the presets.
+
+### add
+
+```text
+Add catalog modules to a generated project
+Usage: ossiframe-cli add [OPTIONS] <PROJECT> <MODULES>...
+Arguments:
+  <PROJECT>     The generated project (the folder with ossiframe.json)
+  <MODULES>...  Module ids
+Options:
+      --enable-provisioning   Allow modules that run commands as root on servers (`ubuntu-provisioning`)
+      --enable-terminal       Allow modules that open an interactive shell on servers (`ssh-terminal`)
+      --enable-files          Allow modules that browse and transfer files over SFTP (`ssh-filesystem`)
+      --enable-tunnels        Allow modules that forward local TCP ports over SSH (`ssh-tunnel`)
+      --enable-file-write     Also generate the file write commands (upload, new folder, rename, delete). Needs --enable-files
+      --enable-app-deploy     Allow the application deployment module (`app-deploy`). Needs --enable-provisioning too
+      --accept-merged <PATH>  A managed file you merged by hand after a conflict (repeatable)
+      --dry-run               Show what would change; write nothing
+  -h, --help                  Print help
+```
+
+Dependencies are resolved again and opt-in modules need their flag, as in `new`.
+
+### remove
+
+```text
+Remove modules from a generated project (local modules are only unregistered)
+Usage: ossiframe-cli remove [OPTIONS] <PROJECT> <MODULES>...
+Arguments:
+  <PROJECT>     The generated project (the folder with ossiframe.json)
+  <MODULES>...  Module ids
+Options:
+      --enable-provisioning   Allow modules that run commands as root on servers (`ubuntu-provisioning`)
+      --enable-terminal       Allow modules that open an interactive shell on servers (`ssh-terminal`)
+      --enable-files          Allow modules that browse and transfer files over SFTP (`ssh-filesystem`)
+      --enable-tunnels        Allow modules that forward local TCP ports over SSH (`ssh-tunnel`)
+      --enable-file-write     Also generate the file write commands (upload, new folder, rename, delete). Needs --enable-files
+      --enable-app-deploy     Allow the application deployment module (`app-deploy`). Needs --enable-provisioning too
+      --accept-merged <PATH>  A managed file you merged by hand after a conflict (repeatable)
+      --dry-run               Show what would change; write nothing
+  -h, --help                  Print help
+```
+
+`remove` refuses a module another module needs, and clears an opt-in when no remaining module needs it. For a local module or the copied `ports` example it only unregisters the module and keeps its source.
+
+### new-module
+
+```text
+Create a local module in a generated project and register it
+Usage: ossiframe-cli new-module [OPTIONS] --id <ID> <PROJECT>
+Arguments:
+  <PROJECT>  
+Options:
+      --id <ID>      Module id, for example acme-disk
+      --name <NAME>  Display name. Defaults to the id
+      --dry-run      Show what would change; write nothing
+  -h, --help         Print help
+```
+
+Creates `modules/<id>/` (a crate with one read-only operation) and `src/modules/<id>/` (a page), and registers both. See the [tutorial](#custom-module-tutorial).
+
+### recover
+
+```text
+Finish or discard an interrupted add, remove or new-module
+Usage: ossiframe-cli recover [OPTIONS] <PROJECT>
+Arguments:
+  <PROJECT>  
+Options:
+      --release-lock  Remove a leftover lock. Only when no ossiframe-cli runs on this project
+  -h, --help          Print help
+```
+
+Finishes an interrupted run when its staging is complete, and discards it when it is not.
+
+### Presets
+
+`--preset <name>` selects a module list, and `--modules` adds to it. The default is `minimal`.
+
+| Preset     | Modules                                             |
+| ---------- | --------------------------------------------------- |
+| `minimal`  | none                                                |
+| `monitor`  | `linux-monitoring`                                  |
+| `observe`  | `linux-inventory`, `linux-monitoring`, `linux-logs` |
+| `audit`    | `observe` plus `linux-audit`                        |
+| `connect`  | `ssh-terminal`, `ssh-filesystem`, `ssh-tunnel`      |
+| `operator` | `observe` plus `connect`                            |
+
+Presets never enable opt-in flags. `connect` and `operator` still need `--enable-terminal`, `--enable-files` and `--enable-tunnels`, and the error names the missing flags.
+
+### The project record
+
+`new` writes `ossiframe.json` at the project root. It holds the inputs, not secrets. `add`, `remove` and `new-module` read it to render the project again.
+
+| Field                | Meaning                                                                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schema`             | `2` for new records. Schema 2 adds `optIns.appDeploy`. Schema 1 records are still read and stay schema 1 unless application deployment is added |
+| `generator`          | Version of the CLI that wrote it                                                                                                                |
+| `name`, `identifier` | The product inputs                                                                                                                              |
+| `source`             | `{ "kind": "git", "rev": "<40-hex>" }` or `{ "kind": "local", "path": "<checkout>" }`                                                           |
+| `modules`            | Explicitly selected catalog modules. Dependencies are resolved again                                                                            |
+| `exampleModule`      | The `ports` example is registered. Its copied source is developer-owned                                                                         |
+| `localModules`       | Local modules: `id`, `crate`, `type`, `ui`                                                                                                      |
+| `optIns`             | `provisioning`, `terminal`, `files`, `fileWrite`, `tunnels`, and `appDeploy` (schema 2, omitted when false)                                     |
+| `managed`            | SHA-256 of each managed file and module folder as last written or accepted by the CLI. Folders end with `/`                                     |
+
+Projects generated before `ossiframe.json` existed are refused. The record is validated, and every path the CLI reads or writes must stay inside the project with no symlink component.
+
+### Managed files
+
+The managed files are `package.json`, `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`, `src/App.tsx`, `src/modules.ts`, `OSSIFRAME-LICENSE` and the copied `src/modules/<catalog module>/` folders. A change touches only the files whose generated output differs between the old and the new selection. Your edits to other files, and to managed files whose output does not change, are kept.
+
+### Conflicts
+
 A managed file that you changed and that the update also changes is a conflict. The CLI writes nothing except a proposal `<file>.ossiframe-new`, and never overwrites an existing proposal.
+
 1. Merge the proposal into the file by hand, keeping your changes.
 2. Delete the `.ossiframe-new` file.
 3. Rerun the same command with `--accept-merged <file>` for each merged file.
 
-For the security files (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`), a merge is accepted only if its declarations equal the proposal's:
+For the security files (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`) a merge is accepted only if its declarations equal the proposal's:
+
 - the complete capability structure (identifier, windows, webviews, local and remote access, platforms and permissions; only `description` is ignored);
 - the build command list;
 - the handler commands, module registrations and plugins;
@@ -100,151 +253,180 @@ For the security files (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tau
 
 Otherwise the CLI prints what is missing and what is extra, and changes nothing. A changed copied module folder cannot be merged: restore it from version control first.
 
-## Module catalog
+### Staging, lock and recovery
 
-The `linux-inventory`, `linux-audit` and `ports` operations are read-only, take no arguments (pass `null`; anything else is rejected) and use predefined commands without `sudo`. `ubuntu-provisioning` is different: see below.
+- Each change takes an exclusive `.ossiframe.lock`, stages everything in `.ossiframe-staging/` with a journal, applies it, and writes `ossiframe.json` last.
+- If a run is interrupted, `recover <project>` finishes it when staging is complete, or discards it when it is not.
+- If the lock was left behind and no CLI is running, use `recover <project> --release-lock`.
+- Each staged step records the destination's original hash and the intended hash. Applying or replaying a step checks that the staged content matches the intended hash and that staging has no symlinks.
+- If you changed a destination after staging, the step refuses to overwrite or remove it. Move your change aside and run `recover` again, or delete `.ossiframe-staging/` and rerun the command.
 
-| Module                                     | Depends on        | Operations                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ------------------------------------------ | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `linux-inventory`                          | none              | `server-info` (hostname, OS, kernel, CPU, memory, root disk), `services` (systemd services and their state), `listening-sockets` (TCP/UDP listeners with binding class and visible process), `software` (server software known to the dpkg database). Includes a UI page.                                                                                                                                                                                                                                        |
-| `linux-audit` | `linux-inventory` | Eight read-only steps, in scan order: `resources`, `services`, `network`, `software`, `ssh`, `firewall`, `updates`, `certificates`. UI: Doctor's combined Overview (it replaces the inventory page and keeps its id) and the Audit pages (Diagnostics, Security, Network, Services, Software, Reports). Commands `audit_build_report` and `audit_save_report`: JSON or HTML reports saved through a dialog Rust opens. No opt-in flag. |
-| `app-deploy` | `ubuntu-provisioning` | Creates, deploys, rolls back and removes applications (Laravel, generic PHP, static) through approved plans on the provisioning engine: Git access with deploy keys, environment values, releases and site removal. Fourteen `app_*` commands and the Applications page. Needs `--enable-app-deploy` and `--enable-provisioning`. Not verified live yet (S05). |
-| `ubuntu-provisioning`                      | `linux-inventory` | Installs a base stack (Git, NGINX, PHP 8.3 CLI and FPM, Composer, MySQL, optional Redis) from the Ubuntu 24.04 archive through preflight, plan and approval. It runs commands as root through `sudo -n`. It registers no `run_operation` operations; the app uses the `provision_*` commands. Has UI pages in `modules/ubuntu-provisioning/ui/`. One full install was verified on a fresh Ubuntu 24.04 server; recovery and locking checks are still pending (see [known-limitations.md](known-limitations.md)). |
-| `ai-assistant`                             | `linux-inventory` | Optional bring-your-own-key AI copilot (Anthropic, OpenAI). Registers no operations. Adds ten `ai_*` commands, an Assistant tab and copilot buttons (UI in `modules/ai-assistant/ui/`). Needs no `--enable-provisioning`. Tools are read-only and listed by the app; see [AI copilot](#ai-copilot). Not verified live yet.                                                                                                                                                                                       |
-| `linux-monitoring`                         | none              | Read-only live metrics. Operations `sample` (CPU, memory, load, disks, network, uptime, filesystems) and `processes` (top processes, approximate CPU). Includes a Monitoring tab with 300 samples of in-memory history. Needs no flag and adds no command. Not verified live yet.                                                                                                                                                                                                                                |
-| `linux-logs`                               | none              | Read-only operations `journal` (journalctl with cursor tailing) and `file` (allow-listed log files with offset tailing). Includes a Logs tab with filter, search, copy and export. Adds one command, `logs_save` (backend save dialog); the generated app also gets `tauri-plugin-dialog` and its Rust-side init, with no `dialog:` permission. No flag needed. Not verified live yet.                                                                                                                           |
-| `ssh-terminal`                             | none              | Opt-in interactive terminal (xterm.js over a PTY channel). Registers no operations. Adds six `terminal_*` commands and a Terminal tab. Needs `--enable-terminal`; the app also gets `@xterm/xterm` and `@xterm/addon-fit`. Never part of Doctor. See [security.md](security.md). Not verified live yet.                                                                                                                                                                                                         |
-| `ssh-filesystem` | none | Opt-in SFTP Files page on the existing SSH connection. Runs as the SSH user without sudo. Read-only unless `--enable-file-write`; sessions start read-only. `~/.ssh` is protected best-effort. No AI access. Never part of Doctor. Needs `--enable-files`; the app also gets `tauri-plugin-dialog` (opened from Rust only, no `dialog:` permissions). See ADR-0009. Not verified live yet. |
-| `ssh-tunnel` | none | Opt-in local TCP port forwarding over the existing SSH connection. Listeners bind to 127.0.0.1 only. Tunnels can be saved per server; start and stop happen only on the user's action. No reverse forwarding, no SOCKS, no reconnection. Forwarding is not read-only: clients used through a tunnel can change remote services. Adds six `tunnel_*` commands and a Tunnels page, no dialog plugin. Never part of Doctor. Needs `--enable-tunnels`. See ADR-0010. Not verified live yet. |
-| `ports` (example, `--with-example-module`) | none              | The simple third-party example copied into your app. It is not part of the catalog; use it as the model for your own module.                                                                                                                                                                                                                                                                                                                                                                                     |
+### Pinned checkout
 
-Selecting `linux-audit` or `ai-assistant` adds `linux-inventory` to the generated app automatically, ordered before it.
+- A Git-pinned project needs the Ossiframe checkout to be clean (no uncommitted changes) and at the pinned commit. Otherwise the CLI refuses.
+- A local-mode project must point at the checkout you run the CLI from.
+- Changing the pin is not supported.
 
-### Terminal is opt-in
-`ssh-terminal` opens an interactive shell as the SSH user, so the generator refuses it unless you pass `--enable-terminal`, and refuses the flag without the module:
-```sh
-cargo run -p ossiframe-cli -- new ../acme-ops \
-  --name "Acme Ops" --identifier dev.example.acme-ops \
-  --modules linux-monitoring,linux-logs,ssh-terminal --enable-terminal
-```
-The generated app enables the module's `tauri` feature (which enables the `terminal` transport in `ossiframe-desktop` and `ossiframe-ssh`), calls `ossiframe_mod_ssh_terminal::commands::setup` after `tauri_support::setup`, and lists the six `terminal_*` commands in its handler, build manifest and capability file. Apps generated without the module have none of this text.
+### Local modules and dry runs
 
-### Files are opt-in
-`ssh-filesystem` browses and transfers files as the SSH user, so the generator refuses it unless you pass `--enable-files`, refuses the flag without the module, and refuses `--enable-file-write` without `--enable-files`. Without `--enable-file-write` the app has the eight read commands only (`files_info`, `files_list`, `files_stat`, `files_preview`, `files_download`, `files_transfers`, `files_cancel`, `files_set_mode`). With it the app also has `files_pick_upload`, `files_upload`, `files_mkdir`, `files_rename` and `files_delete`, and enables the module's `write` feature.
-```sh
-cargo run -p ossiframe-cli -- new ../acme-files \
-  --name "Acme Files" --identifier dev.example.acme-files \
-  --modules ssh-filesystem --enable-files --enable-file-write
-```
-### Tunnels are opt-in
-`ssh-tunnel` forwards local TCP ports over the existing SSH connection, so the generator refuses it unless you pass `--enable-tunnels`, and refuses the flag without the module. The app gets the six commands `tunnel_list`, `tunnel_save`, `tunnel_delete`, `tunnel_start`, `tunnel_stop` and `tunnel_suggest_port`.
-```sh
-cargo run -p ossiframe-cli -- new ../acme-tunnels \
-  --name "Acme Tunnels" --identifier dev.example.acme-tunnels \
-  --modules ssh-tunnel --enable-tunnels
-```
-`ossiframe_desktop::tunnels::Tunnels` (reached through `ServerService::tunnels()` and `tunnel_target`) is a public Rust API. An app can call it from its own code with the `tunnels` feature of `ossiframe-desktop`, without the module's UI.
-### Provisioning is opt-in
+Local modules (from `new-module`) and the copied `ports` example are developer-owned. The CLI never rewrites their source, and `remove` keeps it. `--dry-run` on `new`, `add`, `remove` and `new-module` shows the resolved modules and the files that would change, and writes nothing.
 
-`ubuntu-provisioning` runs commands as root on servers, so the generator refuses it unless you pass `--enable-provisioning`, and refuses the flag without the module:
+## Custom module tutorial
+
+This tutorial was run end to end on a checkout of this repository. It builds `acme-disk`, a module with one read-only operation that reports the use of the root filesystem. You need the [prerequisites](#prerequisites) and a checkout. Below, `$OSSIFRAME` is the path of that checkout.
+
+### 1. Generate an app
 
 ```sh
-cargo run -p ossiframe-cli -- new ../acme-deploy \
-  --name "Acme Deploy" --identifier dev.example.acme-deploy \
-  --modules ubuntu-provisioning --enable-provisioning
+cd $OSSIFRAME
+cargo run -q -p ossiframe-cli -- new /tmp/acme --name "Acme Ops" \
+  --identifier dev.example.acme --preset observe --ossiframe-local $OSSIFRAME
 ```
 
-With the flag, the generated app enables the `ossiframe-desktop` `provisioning` feature, registers the module, calls `provisioning::setup` and lists the ten `provision_*` commands in its handler, build manifest and capability file. Without the flag (the default, including the plain starter) none of that is generated and the app stays read-only: it has no `provision_*` command, and `run_operation` rejects `Privilege::Root` and `Privilege::RunAs` commands. Doctor never includes provisioning. See [security.md](security.md) for the limits of these guards.
+`--ossiframe-local` uses path dependencies on your checkout. That is right for development, and wrong for sharing the app (see [Local mode and standalone mode](#local-mode-and-standalone-mode)).
 
-### Use `linux-audit` in your app
+### 2. Create the module
 
 ```sh
-cargo run -p ossiframe-cli -- new ../acme-audit \
-  --name "Acme Audit" --identifier dev.example.acme-audit --modules linux-audit
+cargo run -q --manifest-path $OSSIFRAME/Cargo.toml -p ossiframe-cli -- \
+  new-module /tmp/acme --id acme-disk --name "Acme Disk"
 ```
 
-The generated app registers both modules. The module has no page, so you build your own UI. Call each step with `runOperation` from `@ossiframe/client`:
+The CLI writes the module crate and page, and registers them:
 
-```ts
-const step = await runOperation(serverId, "linux-audit", "resources", null);
+| Path in the app                                                            | Content                                                         |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `modules/acme-disk/Cargo.toml`, `modules/acme-disk/src/lib.rs`             | The Rust module with one operation, `uptime` (runs `uptime -p`) |
+| `src/modules/acme-disk/index.ts`, `src/modules/acme-disk/AcmeDiskPage.tsx` | The page                                                        |
+| `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src/modules.ts`           | Dependency, `.register(acme_disk::AcmeDisk)` and the UI import  |
+| `ossiframe.json`                                                           | The `localModules` entry                                        |
+
+### 3. Change the operation
+
+Edit `modules/acme-disk/src/lib.rs`:
+
+- Rename the operation to `root-usage` in `OPERATIONS` and in the check at the top of `run`.
+- Run another fixed command: `CommandSpec::new("df", &["-P", "/"], TIMEOUT)`.
+- Reject arguments: `if !args.is_null() { return Err(OperationError::InvalidArguments(...)) }`. Rename `_args` to `args`.
+- Parse the output into a small struct (`size_kib`, `used_kib`, `use_percent`), and return an error for output you cannot parse. The parser reads the second line of `df -P /`, whose fields are `Filesystem 1024-blocks Used Available Capacity Mounted on`.
+- Add unit tests for the parser with a valid line and malformed lines.
+
+The command stays a fixed program with fixed arguments, so no user text reaches a shell.
+
+### 4. Adjust the page
+
+Edit `src/modules/acme-disk/AcmeDiskPage.tsx`: change the result interface to `{ observedAt, sizeKib, usedKib, usePercent }`, call `api.runOperation<RootUsage>(serverId, "acme-disk", "root-usage", null)`, and show the values as text in the `KeyValue` rows. The `id` in `index.ts` stays `acme-disk`, the Rust module id.
+
+### 5. Check it
+
+```sh
+cd /tmp/acme
+pnpm install
+pnpm exec tsc --noEmit
+pnpm exec vite build
+(cd src-tauri && cargo check && cargo test)
+(cd modules/acme-disk && cargo test && cargo clippy -- -D warnings && cargo fmt)
 ```
 
-Each step returns a step result with `step`, `observedAt`, step `evidence` and a list of `checks`. A check has `ruleId`, `title`, `category`, `outcome`, `severity` (only when the outcome is `finding`), `resource`, `evidence` (bounded lines), `explanation`, `recommendation` (advice text, never executed), `observedAt`, `limitations` and `inferred`.
+Observed result: `pnpm install` finished, `tsc` exited 0, `vite build` succeeded, `pnpm lint` exited 0, `cargo check` and `cargo test` in `src-tauri` passed, and the module's `cargo test` passed (3 tests: the manifest check and two parser tests). `cargo fmt --check` first reported a long line in the edited `lib.rs`. `cargo fmt` fixed it. The module crate is its own Cargo workspace (`[workspace]` in its `Cargo.toml`), so run its checks inside `modules/acme-disk/`. When many generated apps share one `CARGO_TARGET_DIR`, cargo waits for the build-directory lock, so run the steps one after the other.
 
-Outcomes are `passed`, `finding`, `unavailable`, `incomplete`, `notApplicable` and `error`. Severities are `critical`, `high`, `medium`, `low` and `info`. Treat `unavailable`, `incomplete` and `error` as "not assessed", not as passed. There is no score. Run the steps one at a time in the order listed by `list_modules`, and combine the results in your UI.
+The first build of `src-tauri` compiles the whole dependency tree and takes a few minutes. This tutorial did not run the app against a server. A module is not done until it works against a real, authorized server, so run `pnpm tauri dev`, connect to a disposable server and open the page.
 
-## Ossiframe Deploy and the `app-deploy` module
+### 6. Remove the module
 
-Ossiframe Deploy (`apps/deploy`) combines `linux-inventory`, `ubuntu-provisioning` and `app-deploy`. `app-deploy` (`modules/app-deploy`) deploys applications from Git to a provisioned server:
+```sh
+cargo run -q --manifest-path $OSSIFRAME/Cargo.toml -p ossiframe-cli -- remove /tmp/acme acme-disk
+```
 
-- App types: Laravel, generic PHP (optionally with a MySQL database) and static HTML. A type is data plus step builders inside the module, so new types are added there without changing Core.
-- Each app gets its own Linux user (`ossi-<slug>`), home under `/srv/ossiframe/apps/<slug>`, PHP-FPM pool, NGINX site, and optionally its own MySQL database and user.
-- Application code, Composer and Artisan run as the app's user through `Privilege::RunAs`, never as root. Root is used for creating the user and its directories, writing system files Ossiframe owns (files named `ossiframe-*` in the NGINX and PHP-FPM directories), testing and reloading NGINX and PHP-FPM, the database, and launching long steps through `systemd-run`, which then run them as the app's user.
-- Deploys go into `releases/<id>`, run a boot check, then switch a `current` symlink. Rollback switches it back.
-- Every change goes through the same plan, approval and operation engine as provisioning, under the same per-server lock.
+Output: `Unregistered the local module 'acme-disk'. Its source is yours and was kept: modules/acme-disk/ and src/modules/acme-disk/.` The dependency, registration and UI import are gone from `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs` and `src/modules.ts`, and both source folders remain. To remove it for good, delete the two folders yourself.
 
-The generator offers `app-deploy` with `--enable-app-deploy --enable-provisioning`. Its commands live in the module (feature `tauri`), and its setup registers the provisioning engine with the application-aware provisioner, so an app has one engine and one activity registry. App deployment has not run on a real server yet. See [known-limitations.md](known-limitations.md).
+## Module UI contract
 
-## Continuous integration
+A module UI folder (`src/modules/<id>/index.ts`) exports the following. `src/modules.ts` imports each folder and composes the sidebar. The types are in `packages/ui/src/module-ui.ts`.
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request, on a macOS Apple Silicon runner: fmt, clippy (with and without all features), tests, `pnpm typecheck`, `pnpm lint`, `cargo audit --deny warnings` (reviewed exceptions in `.cargo/audit.toml`), `pnpm audit`, separate checks of Doctor and Deploy, a check that Doctor depends on no mutating module, and `shellcheck` for repository scripts.
+| Export                  | Meaning                                                                                                                                       |
+| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `moduleUi: ModuleUi`    | One page. Or                                                                                                                                  |
+| `moduleUis: ModuleUi[]` | Several pages                                                                                                                                 |
+| `hooks`                 | Optional `{ onStale, onConnected, onRemoved }`, each called with a server id                                                                  |
+| `replaces: string[]`    | Page ids of other modules that this module's pages replace. `linux-audit` replaces `linux-inventory`, and its combined Overview keeps that id |
 
-On pushes, a second job generates a read-only app and a provisioning app in standalone mode pinned to the pushed commit, outside the checkout, and builds and typechecks both. It fails if the read-only app exposes any provisioning command or permission.
+`ModuleUi` fields:
+
+| Field     | Meaning                                                                                                   |
+| --------- | --------------------------------------------------------------------------------------------------------- |
+| `id`      | The Rust module id, or `<id>/<page>` for several pages                                                    |
+| `title`   | Page title                                                                                                |
+| `Page`    | Component receiving `{ serverId, connected }`                                                             |
+| `group`   | Sidebar group heading. Pages without one are listed at the top level                                      |
+| `section` | Pages with the same `section` become one sidebar entry titled by the section, and their pages become tabs |
+| `icon`    | A `lucide-react` icon for the entry                                                                       |
+| `offline` | The page works without a connection (it shows saved data), so it renders while disconnected               |
+
+- Duplicate page ids are an error. The shell throws `Duplicate module page id "<id>"` instead of choosing one.
+- Render remote output as text.
+- `AssistButton` (`@ossiframe/ui`) offers "Analyze with AI" from any page. It renders nothing unless the app wraps its UI in the provider from the `ai-assistant` module UI, so pages do not depend on that module.
+
+## Core contract reference
+
+Source: `crates/ossiframe-core/src`. Core has no knowledge of any specific server software.
+
+| Item               | Contract                                                                                                                                                                                                                                                                                                                                                                  |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Module` (trait)   | `manifest() -> ModuleManifest`, `operations() -> &'static [OperationInfo]`, and `async run(operation, args, ctx) -> Result<serde_json::Value, OperationError>`. `run` is called only with an id listed in `operations()`. The module validates `args` itself                                                                                                              |
+| `ModuleManifest`   | `id: ModuleId`, `name`, `version`, `description`, `dependencies: Vec<ModuleId>`. Metadata, not a sandbox                                                                                                                                                                                                                                                                  |
+| `OperationInfo`    | `id: &'static str`, `description: &'static str`                                                                                                                                                                                                                                                                                                                           |
+| `OperationContext` | `exec: &dyn Executor`, `cancel: &CancelToken`, `observed_at` (RFC 3339, set by the dispatcher). The only way an operation reaches a server                                                                                                                                                                                                                                |
+| `CommandSpec`      | A program, arguments, a timeout, a `Privilege` and optional stdin. Built with `CommandSpec::new(program, &[args], timeout)` (user), `privileged` (root, absolute program path) or `run_as` (another user, absolute path). Every word is quoted, there is no shell syntax. Stdin is at most 1 MiB (`MAX_STDIN_BYTES`), is never serialized, and is never in `Debug` output |
+| `Privilege`        | `User` (the SSH login user), `Root` (`sudo -n`), `RunAs(LinuxUserName)` (`sudo -n -u <user>`, never root)                                                                                                                                                                                                                                                                 |
+| `Executor` (trait) | `async run(&CommandSpec, &CancelToken) -> Result<ExecResult, ExecError>`. `ExecResult` has `exit`, `stdout`, `stderr` and `truncated`                                                                                                                                                                                                                                     |
+| `ReadOnly`         | An executor wrapper that refuses every privilege other than `Privilege::User` (so `Root` and `RunAs`) with `ExecError::PrivilegeDenied`. It guards only code that is handed the wrapper. It does not stop a user-level command from changing state, and it is not a sandbox                                                                                               |
+| `Registry`         | `Registry::builder().register(module)....build()`. Refuses duplicate ids, missing dependencies, dependency cycles and duplicate operations. `run` dispatches only to a listed operation of a registered module                                                                                                                                                            |
+| `OperationError`   | `InvalidArguments(String)`, `Exec(ExecError)` (converted with `?`), `Failed(String)` (a short, redacted message, never raw command output)                                                                                                                                                                                                                                |
+
+An `ExecError` other than `PrivilegeDenied` means the outcome is unknown: the remote process may still run, so do not retry automatically.
 
 ## Local mode and standalone mode
 
 The generated `src-tauri/Cargo.toml` gets Ossiframe from one of two sources.
 
-- **Standalone (default).** Git dependencies on one exact commit of `https://github.com/shojibur/Ossiframe`. The commit is `--rev`, or `HEAD` of the checkout. With no `--rev`, the generator refuses a checkout with uncommitted changes. It does no network access, so the commit must already be pushed to the public repository, or `cargo build` in the generated app fails. A standalone app built purely from published revision 3ebdfc1 was verified to build, and to connect and show inventory and ports on a real server.
-- **Local (`--ossiframe-local <path>`).** Plain `path` dependencies into your checkout. For local testing only. The generator prints a warning, and the paths exist only on your machine, so switch to a published `rev` before sharing the app. A working local build does not show that the standalone build works.
+- **Standalone (default).** Git dependencies on one exact commit of `https://github.com/shojibur/Ossiframe`. The commit is `--rev`, or `HEAD` of the checkout. With no `--rev`, the generator refuses a checkout with uncommitted changes. It does no network access, so the commit must already be pushed to the public repository, or `cargo build` in the generated app fails. A standalone app built from a published revision was verified to build, connect and show inventory on a real server (see [verification/s02-modules-and-generator.md](verification/s02-modules-and-generator.md)).
+- **Local (`--ossiframe-local <path>`).** Plain `path` dependencies into your checkout, for local testing only. The generator prints a warning. The paths exist only on your machine, so switch to a published `rev` before you share the app. A working local build does not show that the standalone build works.
 
-**`--rev` compatibility.** An explicit `--rev` must be compatible with the current generator, the frontend packages (`@ossiframe/ui`, `@ossiframe/client`) copied into the app, and the starter template. The generator copies those packages and the template from your checkout, but the Rust crates come from the pinned commit. A `--rev` from a different version can produce an app that does not build or behave correctly. Use a commit from the same checkout version unless you have verified the combination.
+An explicit `--rev` must be compatible with the current generator, the frontend packages and the starter template. The generator copies `@ossiframe/ui`, `@ossiframe/client` and the template from your checkout, and the Rust crates come from the pinned commit. Use a commit from the same checkout version unless you have verified the combination. The two frontend packages are copied into the app's `packages/` and are not published to npm.
 
-`@ossiframe/ui` and `@ossiframe/client` are copied into the app's `packages/`; they are not published to npm.
+## Opt-in modules in generated apps
 
-## Build and run
+Opt-in modules change what the app can do on a server, so the generator needs the matching flag and refuses the flag without its module. Presets never imply a flag. Doctor includes none of them. Wiring in the generated app:
 
-In the generated directory:
+- **Provisioning** (`--enable-provisioning`): enables the `provisioning` feature of `ossiframe-desktop`, registers the module, calls `provisioning::setup` and lists the ten `provision_*` commands. Without the flag, no `provision_*` command exists and `run_operation` rejects `Privilege::Root` and `Privilege::RunAs`. Mutating work belongs in the plan, approval and operation engine, not in `run_operation`.
+- **App deployment** (`--enable-app-deploy` with `--enable-provisioning`): `app-deploy` registers its `app_*` commands behind its `tauri` feature, and its setup registers the provisioning engine with the application-aware provisioner, so an app has one engine and one activity registry. App types (Laravel, generic PHP, static) are data plus step builders inside the module. App code, Composer and Artisan run as the app's Linux user through `Privilege::RunAs`, never as root.
+- **Terminal** (`--enable-terminal`): enables the module's `tauri` feature and the `terminal` transport, and calls `ossiframe_mod_ssh_terminal::commands::setup` after `tauri_support::setup`. See ADR-0008.
+- **Files** (`--enable-files`): the eight read commands. `--enable-file-write` adds the five write commands and the module's `write` feature, and requires `--enable-files`. Sessions start read-only. See ADR-0009.
+- **Tunnels** (`--enable-tunnels`): local TCP forwarding bound to 127.0.0.1. `ossiframe_desktop::tunnels::Tunnels` is a public Rust API that an app can use with the `tunnels` feature, without the module's UI. See ADR-0010.
+- **AI copilot** (`ai-assistant`, no flag): the app passes an explicit `Vec<ToolSpec>` to `ossiframe_mod_ai_assistant::commands::setup(app, tools)` after `tauri_support::setup`. Nothing is a tool by default. Each `ToolSpec` names a registered `(module, operation)` pair, says whether it is sensitive, and carries an argument schema. The owning module still validates arguments, and calls run through the read-only executor. Its `records` feature, which lets "Diagnose failure" read operation records, is enabled only together with `--enable-provisioning`. See [security.md](security.md) for what is sent to the provider.
 
-```sh
-pnpm install
-pnpm tauri dev      # development
-pnpm tauri build    # release bundle
-pnpm typecheck && pnpm lint
-cargo test          # run inside src-tauri
-```
+The module catalog above lists the commands each one adds. Verification status of each is in [known-limitations.md](known-limitations.md).
 
-Only connect to servers you are authorized to access.
+## Continuous integration
 
-**Disk space.** Cargo never deletes old build output, so `target/` keeps growing (often 10 to 30 GB for a Tauri app). In this repository, `tools/clean-build.sh` deletes it but keeps the built `.app` bundles, and `--all` deletes everything. When testing several generated apps, point them at one shared build directory, for example `CARGO_TARGET_DIR=~/.cache/ossiframe-target`, so compiled dependencies are reused instead of copied per app, and delete it when done.
+`.github/workflows/ci.yml` runs on every push to `main` and every pull request.
 
-## AI copilot
-`ai-assistant` is optional. It depends only on `ossiframe-core`; its `tauri` feature adds the commands, and its `records` feature also lets "Diagnose failure" read operation records. `records` needs the desktop operation engine, so the generator enables it only together with `--enable-provisioning`. The app, not the module, decides which operations the model may call. Nothing is a tool by default.
-- Pass an explicit `Vec<ToolSpec>` to `ossiframe_mod_ai_assistant::commands::setup(app, tools)` after `tauri_support::setup`. `tools::inventory::all()` and `tools::audit::all()` are ready-made lists for `linux-inventory` and `linux-audit`. The generator passes the inventory tools, plus the audit tools when `linux-audit` is selected.
-- Each `ToolSpec` names a `(module, operation)` pair, says whether it is `sensitive` (log tools, offered only after separate log consent) and carries a JSON schema for its arguments. `setup` fails if a pair is not registered. The owning module still validates the arguments, and the call runs through `run_operation` with the read-only executor.
-- To add a read-only tool from your own module: register the module, write an operation that validates its arguments and bounds its output, then add `ToolSpec` values for it to the list you pass to `setup`. Do not add operations that change a server.
-- List the ten `ai_*` command names (`commands::COMMAND_NAMES`) in `generate_handler!`, `build.rs` and the capability, as the generator does.
-- Wrap the UI in `CopilotProvider` and list the module's `moduleUi` and `hooks` in `src/modules.ts`. Without the provider, copilot buttons render nothing.
-See [security.md](security.md) for what is sent to the provider.
+The `checks` job runs on a macOS Apple Silicon runner: version consistency (`tools/check-version.sh`), `cargo fmt --check`, clippy with and without all features, `cargo test --workspace --all-features`, `cargo check` of Doctor and Deploy separately, the Doctor guards, `pnpm typecheck`, `pnpm lint`, `cargo audit --deny warnings` (reviewed exceptions in `.cargo/audit.toml`) and `pnpm audit --prod`. The Doctor guards fail if Doctor depends on a mutating module (`app-deploy`, `ubuntu-provisioning`), the terminal, SFTP or tunnel modules, or enables the `terminal`, `sftp`, `files`, `forward` or `tunnels` features. The `shellcheck` job checks every tracked `*.sh` file.
 
-## Add your own module
+On pushes only, the `generated-projects` job generates four apps outside the checkout, in standalone mode pinned to the pushed commit:
 
-No change to Core is needed. The `ports` example in `examples/custom-module/` is the worked example, and the generated app contains `.kiro/skills/ossiframe-module/SKILL.md` with the full steps.
+| App         | Modules                                                                   |
+| ----------- | ------------------------------------------------------------------------- |
+| `readonly`  | `linux-inventory`                                                         |
+| `provision` | `linux-inventory`, `ubuntu-provisioning` with `--enable-provisioning`     |
+| `assistant` | `ai-assistant`                                                            |
+| `tools`     | `linux-monitoring`, `linux-logs`, `ssh-terminal` with `--enable-terminal` |
 
-1. Create a crate under `modules/<id>/` that depends on `ossiframe-core` and implements the `Module` trait: a manifest (id, operations) and `run`, using structured commands (program, argv, timeout) through `ctx.exec`.
-2. Validate operation arguments in Rust and bound and parse the remote output.
-3. Test the parser and the operation with a fake executor.
-4. Add the crate to `src-tauri/Cargo.toml` and register it with `.register(...)` in `src-tauri/src/lib.rs`.
-5. Optional: add a page under `src/modules/<id>/` and list it in `src/modules.ts`. The page calls `runOperation(serverId, "<id>", "<operation>", args)` from `@ossiframe/client`.
-
-## Security notes
-
-- Modules are trusted compile-time code. A module manifest is not a sandbox.
-- Modules built with the default starter are read-only: `run_operation` hands them an executor that rejects `Privilege::Root` and `Privilege::RunAs`. That guard checks the privilege field only; it is not a sandbox and does not stop a user-level command from changing a server. Mutating work belongs in the plan, approval and operation engine enabled by `--enable-provisioning`, not in `run_operation`.
-- Secrets stay in the OS keychain. The frontend can run only operations registered in the app.
+It checks that `readonly` exposes no provisioning, AI, terminal or log-export command and no xterm dependency, that `provision` has exactly ten provisioning commands in `lib.rs`, `build.rs` and the capability file, that `assistant` has exactly ten AI commands and no provisioning, and that `tools` has the six terminal commands and `logs_save` and no provisioning. Then it runs `cargo check`, `pnpm install`, `pnpm typecheck` and `pnpm build` in each app.
 
 ## Read more
 
 - [architecture.md](architecture.md), [security.md](security.md), [roadmap.md](roadmap.md)
 - [verification/s02-modules-and-generator.md](verification/s02-modules-and-generator.md)
-- `templates/starter/README.md` (the README your generated app gets)
+- `templates/starter/README.md`, the README of a generated app

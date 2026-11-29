@@ -1,6 +1,6 @@
 # ADR-0007: Independent project generation and distribution
 
-Status: Accepted (2026-11-24), with open questions.
+Status: Accepted (2026-11-24), with open questions, revised 2026-11-29.
 
 ## Decision
 - Generator: a repository-local Rust CLI in `tools/ossiframe-cli`, run with `cargo run -p ossiframe-cli -- create <name>`. It reuses the module registry's dependency resolver.
@@ -15,3 +15,7 @@ Status: Accepted (2026-11-24), with open questions.
 
 ## Open questions (resolve in S06)
 - macOS signing and notarization.
+
+## Revised (2026-11-29)
+
+- The generator command is `new`, not `create`: `cargo run -p ossiframe-cli -- new <dir>`. Since S12 it also has `list`, `add`, `remove`, `new-module` and `recover`, and writes a project record (`ossiframe.json`). See the CLI reference in `docs/developer-guide.md`.

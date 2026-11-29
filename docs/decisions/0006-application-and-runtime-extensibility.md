@@ -1,6 +1,6 @@
 # ADR-0006: Application and runtime extensibility
 
-Status: Accepted (2026-11-24)
+Status: Accepted (2026-11-24), revised 2026-11-29
 
 ## Decision
 - A server is a set of observed facts and installed capabilities, never a runtime-typed server. Runtime families and versions can coexist.
@@ -14,3 +14,7 @@ Status: Accepted (2026-11-24)
 ## Consequences
 - Per-user separation stops one app from reading another's files when permissions are correct. It is not container or VM isolation, and docs must not describe it that way.
 - Rolling back code does not reverse migrations or data changes.
+
+## Revised (2026-11-29)
+
+- The first deployment strategy changed in S05 from an in-place Git update to releases: each deployment goes into `<app_root>/releases/<id>`, the `current` link switches after the build, up to 5 earlier releases are kept besides the current one, and rollback switches back (`modules/app-deploy/src/release.rs`). Deploy steps are fixed by Ossiframe; there is no user-editable deploy script, and step output is not streamed to the frontend.

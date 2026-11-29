@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - Unreleased
+
+First release. Not tagged yet; see [docs/release.md](docs/release.md).
+
+### Added
+
+- **Framework.** `ossiframe-core` (types, contracts, structured command executor), `ossiframe-ssh` (russh: host key pinning, key authentication, remote execution, terminal, SFTP and local forwarding), `ossiframe-desktop` (SQLite, OS keychain, typed IPC, sessions).
+- **Modules.** `linux-inventory`, `linux-audit`, `linux-monitoring`, `linux-logs`, `ai-assistant`, `ubuntu-provisioning`, `app-deploy`, `ssh-terminal`, `ssh-filesystem`, `ssh-tunnel`, and the example module `ports`.
+- **Ossiframe Doctor.** Read-only discovery and audit with JSON and HTML reports, Monitoring, Logs and an optional bring-your-own-key AI copilot.
+- **Ossiframe Deploy.** Ubuntu 24.04 provisioning with plan and approval, application deployment (Laravel, PHP, static), Monitoring, Logs, Terminal, Files and Tunnels.
+- **Generator.** `ossiframe-cli` (`new`, `list`, `add`, `remove`, `new-module`, `recover`), presets, the project record `ossiframe.json`, and opt-in flags for privileged and interactive modules. It runs from a checkout of this repository.
+- **Design system.** Shared tokens, light and dark themes, and shared UI in `@ossiframe/ui`.
+- **Release workflow.** macOS Apple Silicon builds with `SHA256SUMS`, published as a draft GitHub release.
+
+### Verification
+
+What ran on a real server is listed in [docs/compatibility.md](docs/compatibility.md), with records in [docs/verification/](docs/verification/). Everything else, including the AI copilot and password authentication, is listed in [docs/known-limitations.md](docs/known-limitations.md). This section is finalized before the tag.
+
+[Unreleased]: https://github.com/shojibur/Ossiframe/commits/main
+[0.1.0]: https://github.com/shojibur/Ossiframe/commits/main

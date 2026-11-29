@@ -1,18 +1,50 @@
 # Documentation
 
-| Document                                           | Purpose                                                                 |
-| -------------------------------------------------- | ----------------------------------------------------------------------- |
-| [product/vision.md](product/vision.md)             | What Ossiframe is, who it is for, principles                            |
-| [product/requirements.md](product/requirements.md) | Product requirements and full capability roadmap                        |
-| [install.md](install.md)                           | Download, verify, open, data locations and uninstall                    |
-| [known-limitations.md](known-limitations.md)       | What is not supported yet and what is not verified on a real server     |
-| [developer-guide.md](developer-guide.md)           | Quick-start: generate an app, add modules, local vs standalone mode, CI |
-| [architecture.md](architecture.md)                 | Skeleton, modules, apps, execution, data ownership                      |
-| [security.md](security.md)                         | Trust boundaries, credentials, privilege, threats                       |
-| [decisions/](decisions/README.md)                  | Architecture decisions                                                  |
-| [roadmap.md](roadmap.md)                           | Specification sequence and risks                                        |
-| [compatibility.md](compatibility.md)               | Supported platforms and verification state                              |
-| [design-system.md](design-system.md)               | UI rules and navigation                                                 |
-| [knowledge-base/](knowledge-base/README.md)        | Implementation notes, added as work progresses                          |
+Each topic has one owning document. Other documents link to it instead of repeating it.
 
-Verification evidence is in [verification/](verification/), one file per specification. `release-notes.md` is the body of each GitHub release.
+## Use
+
+| Document                                     | Purpose                                                                                      |
+| -------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [install.md](install.md)                     | Download, verify and open the release builds. Data locations and uninstall                   |
+| [user-guide.md](user-guide.md)               | Using Doctor and Deploy, opt-in tools, the AI copilot, server prerequisites, troubleshooting |
+| [known-limitations.md](known-limitations.md) | What is not supported and what is not verified on a real server                              |
+| [compatibility.md](compatibility.md)         | What was tested where, with links to evidence                                                |
+
+## Build
+
+| Document                                 | Purpose                                                                                               |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [developer-guide.md](developer-guide.md) | Building, checks, the CLI reference, generating and updating apps, module development, Core contracts |
+| [architecture.md](architecture.md)       | Layers, crates, cargo features, module composition, request path, operation engine, storage           |
+| [design-system.md](design-system.md)     | UI rules, tokens, components, navigation                                                              |
+| [decisions/](decisions/README.md)        | Architecture decision records                                                                         |
+
+## Trust and evidence
+
+| Document                       | Purpose                                                         |
+| ------------------------------ | --------------------------------------------------------------- |
+| [security.md](security.md)     | Threat model and guarantees                                     |
+| [verification/](verification/) | Evidence from runs on real machines, one file per specification |
+
+## Project
+
+| Document                                           | Purpose                                        |
+| -------------------------------------------------- | ---------------------------------------------- |
+| [product/vision.md](product/vision.md)             | What Ossiframe is, who it is for, principles   |
+| [product/requirements.md](product/requirements.md) | Product requirements and capability roadmap    |
+| [roadmap.md](roadmap.md)                           | What each specification delivered, with status |
+| [release.md](release.md)                           | Release process and checklist                  |
+| [release-notes.md](release-notes.md)               | Notes template for the v0.1.0 release          |
+| [knowledge-base/](knowledge-base/README.md)        | Implementation notes                           |
+
+## Repository root
+
+| File                                        | Purpose                   |
+| ------------------------------------------- | ------------------------- |
+| [README.md](../README.md)                   | Overview and quick start  |
+| [CONTRIBUTING.md](../CONTRIBUTING.md)       | How to contribute         |
+| [SECURITY.md](../SECURITY.md)               | Reporting vulnerabilities |
+| [CODE_OF_CONDUCT.md](../CODE_OF_CONDUCT.md) | Community standards       |
+| [CHANGELOG.md](../CHANGELOG.md)             | Changes by version        |
+| [LICENSE](../LICENSE)                       | MIT license               |

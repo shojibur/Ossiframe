@@ -8,10 +8,10 @@ Every team that builds a tool for managing remote servers solves the same proble
 
 ## Product
 
-Ossiframe is a local-first framework for building desktop and command-line applications that manage remote infrastructure over SSH. It has three layers:
+Ossiframe is a local-first framework for building desktop applications that manage remote infrastructure over SSH. It has three layers:
 
 1. **Core**: the reusable skeleton. Connections, credentials, remote execution, operations, persistence, module contracts and a shared desktop foundation.
-2. **Modules**: optional, independently selectable capabilities such as Linux inventory, Ubuntu provisioning, NGINX, PHP, MySQL, Laravel and auditing.
+2. **Modules**: optional, independently selectable capabilities such as Linux inventory, auditing, monitoring, logs, Ubuntu provisioning (NGINX, PHP, MySQL) and application deployment (Laravel, PHP, static sites).
 3. **Applications**: products that combine Core and modules. The first two are **Ossiframe Deploy** (provision and deploy) and **Ossiframe Doctor** (discover, audit, diagnose).
 
 A developer generates a new application, picks modules, writes their own module against the public SDK, and ships it without changing Core.

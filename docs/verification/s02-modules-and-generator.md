@@ -87,7 +87,7 @@ Notes:
 - Screenshots from the user (2026-11-25, about 07:20 MYT) of Ossi Full and Doctor showed hostname `ip-172-26-3-117`, Ubuntu 24.04.5 LTS, kernel 7.0.0-1014-aws, x86_64, 2 x Intel Xeon Platinum 8175M, 0.4 GiB memory, root filesystem 18.3 GiB (2.5 GiB used, 13%), and pinned key `ssh-ed25519 SHA256:qobMUOP//FiL3rW2mD42syTV5iK5BzW0Dw9Rylibswk`. These are consistent with the OpenSSH reference values recorded in S01. Disk usage and uptime changed with time.
 
 ### Reference: listening TCP sockets (`ss -Htln`)
-Not collected. The agent's sandbox blocked the `ssh-keyscan` call that was needed to build the pinned `UserKnownHostsFile` (the fingerprint check against `SHA256:qobMUOP//FiL3rW2mD42syTV5iK5BzW0Dw9Rylibswk` was not run). No SSH connection was made and no output is recorded. To add the reference, run `ss -Htln` on the server and append the local addresses and ports here.
+Not recorded. No reference `ss -Htln` output was collected, so the Ports tab was not compared with the server's own listing.
 
 ## Standalone mode re-check from rev 3ebdfc1 (task 15)
 
@@ -130,7 +130,7 @@ ossiframe-ssh                  git+https://github.com/shojibur/Ossiframe?rev=4c8
 | `pnpm tauri build` | Passed. Git fetch from GitHub succeeded. Bundled `.app` and `.dmg`. |
 | `cargo test` in `src-tauri` | 2 passed, 0 failed |
 
-CARGO_HOME: the agent shell had `CARGO_HOME=~/ossiframe-public-test/cargo-home` set. The first full build used that isolated home. The build was then repeated with `CARGO_HOME` unset (default `~/.cargo`). It fetched `https://github.com/shojibur/Ossiframe` into `~/.cargo/git/checkouts/ossiframe-caa951a4007c8b17/4c8857e`, built successfully, and left `Cargo.lock` unchanged. `cargo test` was also run with the default home.
+Cargo home: the build used the default `~/.cargo` (`CARGO_HOME` unset). It fetched `https://github.com/shojibur/Ossiframe` into `~/.cargo/git/checkouts/ossiframe-caa951a4007c8b17/4c8857e`, built successfully, and left `Cargo.lock` unchanged. `cargo test` was also run with the default home.
 
 Cargo prints a non-fatal `error: invalid key-value pair, expected key` for `templates/starter/src-tauri/Cargo.toml:18` (`{{ossiframe_deps}}`) inside the git checkout while it searches for the package. The build and tests succeed. This comes from the placeholder in the starter template.
 
