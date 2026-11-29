@@ -80,6 +80,10 @@ cargo run -p ossiframe-cli -- new-module ../acme --id acme-disk --name "Acme Dis
   - Each change takes an exclusive `.ossiframe.lock`, stages everything in `.ossiframe-staging/` with a journal, applies it, and writes `ossiframe.json` last.
   - If a run is interrupted, `recover <project>` finishes it when staging is complete, or discards it when it is not.
   - If the lock was left behind and no CLI is running, use `recover <project> --release-lock`.
+- **Recovery never overwrites your changes.**
+  - Each staged step records the destination's original hash and the intended hash.
+  - Applying or replaying a step checks that the staged content matches the intended hash and that staging has no symlinks.
+  - If you changed the destination after staging, the step refuses to overwrite or remove it. Move your change aside and run `recover` again, or delete `.ossiframe-staging/` and rerun the command.
 - **Paths are checked.** The record is validated. Every path the CLI reads or writes must stay inside the project with no symlink component.
 ### Resolving conflicts
 A managed file that you changed and that the update also changes is a conflict. The CLI writes nothing except a proposal `<file>.ossiframe-new`, and never overwrites an existing proposal.
@@ -88,7 +92,7 @@ A managed file that you changed and that the update also changes is a conflict. 
 3. Rerun the same command with `--accept-merged <file>` for each merged file.
 
 For the security files (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`), a merge is accepted only if its declarations equal the proposal's:
-- the capability permissions;
+- the complete capability structure (identifier, windows, webviews, local and remote access, platforms and permissions; only `description` is ignored);
 - the build command list;
 - the handler commands, module registrations and plugins;
 - the Ossiframe and plugin dependencies.

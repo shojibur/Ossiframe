@@ -41,6 +41,10 @@ S12 makes the repository-local generator (`tools/ossiframe-cli`) easier to use a
   - Every new file and folder is written under `.ossiframe-staging/` first, with a journal of the steps (write, create folder, delete). A `READY` marker is added only after staging is complete.
   - Applying renames each staged entry into place. Deleted entries move into staging and are removed at the end.
   - `ossiframe.json` is written last, through a temporary file and a rename, and then staging and the lock are removed.
+- **Step integrity.**
+  - Every step records the destination's original hash (`from`) and the intended hash (`sha`).
+  - A step whose destination already has `sha` is done. Otherwise the staged content must hash to `sha`, reached without symlinks, and the destination must still have `from`.
+  - Anything else is a change made after staging: the step refuses, and nothing is overwritten or removed.
 - **Recovery.** `recover <project>`:
   - with `READY` present, it finishes the journal, which is idempotent because each step checks whether it already happened, and then writes `ossiframe.json`;
   - without `READY`, it discards staging and the project is unchanged;
@@ -52,7 +56,7 @@ S12 makes the repository-local generator (`tools/ossiframe-cli`) easier to use a
   - The developer merges by hand, deletes the proposal and reruns the same command with `--accept-merged <path>` for each merged file.
 - **Accepting a merge.**
   - For security declaration files the CLI compares the declarations in the merged file with those of the new output:
-    - `capabilities/main.json`: the permission set;
+    - `capabilities/main.json`: the complete JSON structure with keys sorted (identifier, windows, webviews, local, remote, platforms, permissions as a set); only `description` and `$schema` are ignored;
     - `build.rs`: the command list;
     - `src-tauri/src/lib.rs`: the `generate_handler!` command names, the `.register(..)` modules and the `.plugin(..)` calls;
     - `src-tauri/Cargo.toml`: the `ossiframe-*` and `tauri-plugin-*` dependency lines with their features.
@@ -90,6 +94,7 @@ S12 makes the repository-local generator (`tools/ossiframe-cli`) easier to use a
 - `ossiframe.json` stays at the project root.
 - `operator` stays, and `monitor` and `connect` are added. Presets never enable opt-in flags.
 - Standalone distribution is deferred.
+- Corrections after source review: recovery verifies original and intended hashes, staged content and staging symlinks; the capability check compares the complete JSON structure.
 - Safety details added at review:
   - the conflict workflow;
   - checked security declarations;

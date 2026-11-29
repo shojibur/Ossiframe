@@ -13,7 +13,7 @@
 use crate::plan::{self, GitProbe, OssiframeSource, ResolvedModule};
 use crate::record::{
     self, Checked, LocalModuleRecord, OptIns, RECORD_FILE, Record, RecordError, SECURITY_FILES,
-    hash_file, hash_managed, hash_tree, safe_path,
+    hash_managed, safe_path,
 };
 use crate::render::{self, Tokens};
 use crate::write::{self, Job};
@@ -114,11 +114,25 @@ pub fn declarations(rel: &str, text: &str) -> R<BTreeSet<String>> {
     let mut out = BTreeSet::new();
     match rel {
         "src-tauri/capabilities/main.json" => {
+            // The whole structure counts (identifier, windows, webviews,
+            // local, remote, platforms, permissions, ...), not only
+            // permissions. Only the descriptive keys are ignored.
             let v: serde_json::Value =
                 serde_json::from_str(text).map_err(|e| format!("{rel}: {e}"))?;
-            for key in ["permissions", "windows"] {
-                for p in v[key].as_array().into_iter().flatten() {
-                    out.insert(format!("{key}: {}", p.as_str().unwrap_or("<not a string>")));
+            let obj = v.as_object().ok_or(format!("{rel}: not a JSON object"))?;
+            for (key, val) in obj {
+                if key == "description" || key == "$schema" {
+                    continue;
+                }
+                match (key.as_str(), val.as_array()) {
+                    ("permissions", Some(items)) => {
+                        for p in items {
+                            out.insert(format!("permissions: {}", canonical(p)));
+                        }
+                    }
+                    _ => {
+                        out.insert(format!("{key}: {}", canonical(val)));
+                    }
                 }
             }
         }
@@ -169,6 +183,33 @@ pub fn declarations(rel: &str, text: &str) -> R<BTreeSet<String>> {
     }
     Ok(out)
 }
+/// JSON text with object keys sorted at every level.
+fn canonical(v: &serde_json::Value) -> String {
+    match v {
+        serde_json::Value::Object(m) => {
+            let mut keys: Vec<&String> = m.keys().collect();
+            keys.sort();
+            let parts: Vec<String> = keys
+                .iter()
+                .map(|k| {
+                    format!(
+                        "{}:{}",
+                        serde_json::Value::String((*k).clone()),
+                        canonical(&m[*k])
+                    )
+                })
+                .collect();
+            format!("{{{}}}", parts.join(","))
+        }
+        serde_json::Value::Array(a) => {
+            format!(
+                "[{}]",
+                a.iter().map(canonical).collect::<Vec<_>>().join(",")
+            )
+        }
+        other => other.to_string(),
+    }
+}
 fn compare_declarations(rel: &str, merged: &str, expected: &str) -> R<()> {
     let have = declarations(rel, merged)?;
     let want = declarations(rel, expected)?;
@@ -215,13 +256,16 @@ fn take_lock(project: &Path) -> R<Lock> {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "camelCase", deny_unknown_fields)]
 enum Step {
-    /// Moves `apply/<path>` into place; `sha` is the expected result.
-    Write { path: String, sha: String },
-    /// Moves the folder `apply/<path>` into place (the path must be absent).
-    PutDir { path: String, sha: String },
-    /// Moves the path into `trash/<n>` if it still has the expected old
-    /// content `sha`, so replaying a journal never removes a new entry.
-    Remove { path: String, sha: String },
+    /// Puts `apply/<path>` in place (a folder when `path` ends with `/`).
+    /// `from` is the destination's hash when the update was planned (`None`
+    /// if absent); `sha` is the staged content and the intended result.
+    Put {
+        path: String,
+        from: Option<String>,
+        sha: String,
+    },
+    /// Removes the path, which had hash `from` when the update was planned.
+    Remove { path: String, from: String },
 }
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -248,52 +292,67 @@ fn copy_dir(from: &Path, to: &Path) -> R<()> {
 fn path_str(path: &str) -> &str {
     path.trim_end_matches('/')
 }
+fn changed_after_staging(path: &str) -> String {
+    format!(
+        "{path} changed after the update was staged; it was not overwritten. Move your change aside and run `ossiframe-cli recover` again, or delete {STAGING_DIR} and rerun the command"
+    )
+}
+/// Moves the destination into `trash/<i>`. The trash entry also marks the
+/// step as half done for a replay.
+fn to_trash(staging: &Path, i: usize, target: &Path) -> R<()> {
+    let trash = safe_path(staging, "trash").map_err(rec_err)?;
+    fs::create_dir_all(&trash).map_err(io(&trash))?;
+    let slot = safe_path(&trash, &i.to_string()).map_err(rec_err)?;
+    fs::rename(target, &slot).map_err(io(target))
+}
+/// True if `trash/<i>` holds the destination's original content.
+fn trashed(staging: &Path, i: usize, path: &str, from: &str) -> R<bool> {
+    let slot = format!("trash/{i}{}", if path.ends_with('/') { "/" } else { "" });
+    Ok(hash_managed(staging, &slot).map_err(rec_err)?.as_deref() == Some(from))
+}
+/// Applies one step. Idempotent: a step whose destination already has the
+/// intended content is done. Otherwise the staged content must match its
+/// hash and the destination must still have its planned original content,
+/// so a change made after staging is never overwritten or removed.
 fn apply_step(project: &Path, staging: &Path, i: usize, step: &Step) -> R<()> {
     match step {
-        Step::Write { path, sha } => {
-            let staged = staging.join("apply").join(path);
+        Step::Put { path, from, sha } => {
             let target = safe_path(project, path).map_err(rec_err)?;
-            if staged.is_file() {
-                if let Some(parent) = target.parent() {
-                    fs::create_dir_all(parent).map_err(io(parent))?;
-                    safe_path(project, path).map_err(rec_err)?;
-                }
-                fs::rename(&staged, &target).map_err(io(&target))
-            } else if hash_file(&target).map_err(rec_err)?.as_deref() == Some(sha) {
-                Ok(())
-            } else {
-                Err(format!("{path}: neither staged nor in its expected state"))
+            let current = hash_managed(project, path).map_err(rec_err)?;
+            if current.as_deref() == Some(sha) {
+                return Ok(());
             }
+            let apply = safe_path(staging, "apply").map_err(rec_err)?;
+            if hash_managed(&apply, path).map_err(rec_err)?.as_deref() != Some(sha) {
+                return Err(format!(
+                    "{path}: the staged content does not match the journal"
+                ));
+            }
+            let staged = safe_path(&apply, path).map_err(rec_err)?;
+            let original_here = current == *from;
+            let original_trashed = current.is_none()
+                && from
+                    .as_deref()
+                    .is_some_and(|f| trashed(staging, i, path, f).unwrap_or(false));
+            if !original_here && !original_trashed {
+                return Err(changed_after_staging(path));
+            }
+            if original_here && current.is_some() && path.ends_with('/') {
+                to_trash(staging, i, &target)?;
+            }
+            if let Some(parent) = target.parent() {
+                fs::create_dir_all(parent).map_err(io(parent))?;
+            }
+            safe_path(project, path).map_err(rec_err)?;
+            fs::rename(&staged, &target).map_err(io(&target))
         }
-        Step::PutDir { path, sha } => {
-            let staged = staging.join("apply").join(path_str(path));
+        Step::Remove { path, from } => {
             let target = safe_path(project, path).map_err(rec_err)?;
-            let current = hash_tree(&target).map_err(rec_err)?;
-            if staged.is_dir() {
-                match current {
-                    None => {
-                        if let Some(parent) = target.parent() {
-                            fs::create_dir_all(parent).map_err(io(parent))?;
-                        }
-                        fs::rename(&staged, &target).map_err(io(&target))
-                    }
-                    Some(h) if &h == sha => Ok(()),
-                    Some(_) => Err(format!("{path}: exists with other content")),
-                }
-            } else if current.as_deref() == Some(sha) {
-                Ok(())
-            } else {
-                Err(format!("{path}: neither staged nor in its expected state"))
+            match hash_managed(project, path).map_err(rec_err)? {
+                None => Ok(()),
+                Some(h) if &h == from => to_trash(staging, i, &target),
+                Some(_) => Err(changed_after_staging(path)),
             }
-        }
-        Step::Remove { path, sha } => {
-            let target = safe_path(project, path).map_err(rec_err)?;
-            if hash_managed(project, path).map_err(rec_err)?.as_deref() == Some(sha) {
-                let trash = staging.join("trash");
-                fs::create_dir_all(&trash).map_err(io(&trash))?;
-                fs::rename(&target, trash.join(i.to_string())).map_err(io(&target))?;
-            }
-            Ok(())
         }
     }
 }
@@ -302,8 +361,16 @@ fn finish(project: &Path, staging: &Path, journal: &Journal) -> R<()> {
     for (i, step) in journal.steps.iter().enumerate() {
         apply_step(project, staging, i, step)?;
     }
-    let tmp = staging.join("record.tmp");
-    fs::write(&tmp, journal.record.to_json()).map_err(io(&tmp))?;
+    let tmp = safe_path(staging, "record.tmp").map_err(rec_err)?;
+    let _ = fs::remove_file(&tmp);
+    let mut f = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .map_err(io(&tmp))?;
+    f.write_all(journal.record.to_json().as_bytes())
+        .map_err(io(&tmp))?;
+    drop(f);
     let target = safe_path(project, RECORD_FILE).map_err(rec_err)?;
     fs::rename(&tmp, &target).map_err(io(&target))?;
     fs::remove_dir_all(staging).map_err(io(staging))
@@ -327,15 +394,26 @@ pub fn recover(project: &Path, release_lock: bool) -> R<String> {
     if !staging.exists() {
         return Ok("Nothing to recover.".into());
     }
-    if !staging.join(READY).is_file() {
+    let regular = |name: &str| {
+        safe_path(&staging, name)
+            .ok()
+            .and_then(|p| fs::symlink_metadata(p).ok())
+            .is_some_and(|m| m.is_file())
+    };
+    if !regular(READY) {
         fs::remove_dir_all(&staging).map_err(io(&staging))?;
         return Ok("Discarded an incomplete update. The project was not changed.".into());
+    }
+    if !regular(JOURNAL) {
+        return Err(format!(
+            "{JOURNAL} in {STAGING_DIR} is missing or not a regular file"
+        ));
     }
     let text = fs::read_to_string(staging.join(JOURNAL)).map_err(io(&staging))?;
     let journal: Journal = serde_json::from_str(&text).map_err(|e| format!("{JOURNAL}: {e}"))?;
     journal.record.check().map_err(rec_err)?;
     for s in &journal.steps {
-        let (Step::Write { path, .. } | Step::PutDir { path, .. } | Step::Remove { path, .. }) = s;
+        let (Step::Put { path, .. } | Step::Remove { path, .. }) = s;
         if !record::is_managed_path(path) && !is_local_module_path(&journal.record, path) {
             return Err(format!("{JOURNAL}: '{path}' is not a path the CLI manages"));
         }
@@ -590,24 +668,17 @@ fn plan_and_apply(
         }
         let current = hash_managed(project, rel).map_err(rec_err)?;
         if current == old {
-            if let Some(h) = &current
-                && (rel.ends_with('/') || new.is_none())
-            {
-                steps.push(Step::Remove {
+            match (&new, &current) {
+                (Some(h), _) => steps.push(Step::Put {
                     path: rel.clone(),
-                    sha: h.clone(),
-                });
-            }
-            match (&new, rel.ends_with('/')) {
-                (Some(h), true) => steps.push(Step::PutDir {
-                    path: rel.clone(),
+                    from: current.clone(),
                     sha: h.clone(),
                 }),
-                (Some(h), false) => steps.push(Step::Write {
+                (None, Some(c)) => steps.push(Step::Remove {
                     path: rel.clone(),
-                    sha: h.clone(),
+                    from: c.clone(),
                 }),
-                (None, _) => {}
+                (None, None) => {}
             }
         } else if current == new {
             // Already in the new state.
@@ -645,8 +716,9 @@ fn plan_and_apply(
         if fs::symlink_metadata(&target).is_ok() {
             return Err(format!("{path} already exists"));
         }
-        steps.push(Step::Write {
+        steps.push(Step::Put {
             path: path.clone(),
+            from: None,
             sha: record::sha_bytes(bytes),
         });
     }
@@ -668,7 +740,10 @@ fn plan_and_apply(
     let apply = work.join("apply");
     for s in &steps {
         match s {
-            Step::Write { path, .. } => {
+            Step::Put { path, .. } if path.ends_with('/') => {
+                copy_dir(&new_dir.join(path_str(path)), &apply.join(path_str(path)))?
+            }
+            Step::Put { path, .. } => {
                 let to = apply.join(path);
                 fs::create_dir_all(to.parent().unwrap_or(&apply)).map_err(io(&apply))?;
                 match new_files.iter().find(|(p, _)| p == path) {
@@ -677,9 +752,6 @@ fn plan_and_apply(
                         fs::copy(new_dir.join(path), &to).map_err(io(&to))?;
                     }
                 }
-            }
-            Step::PutDir { path, .. } => {
-                copy_dir(&new_dir.join(path_str(path)), &apply.join(path_str(path)))?
             }
             Step::Remove { .. } => {}
         }
@@ -716,8 +788,10 @@ fn describe(steps: &[Step], notes: &[String]) -> String {
     }
     for step in steps {
         match step {
-            Step::Write { path, .. } => s.push_str(&format!("  write   {path}\n")),
-            Step::PutDir { path, .. } => s.push_str(&format!("  add     {path}\n")),
+            Step::Put { path, .. } if path.ends_with('/') => {
+                s.push_str(&format!("  put     {path}\n"))
+            }
+            Step::Put { path, .. } => s.push_str(&format!("  write   {path}\n")),
             Step::Remove { path, .. } => s.push_str(&format!("  remove  {path}\n")),
         }
     }

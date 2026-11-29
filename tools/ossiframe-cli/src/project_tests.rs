@@ -1,5 +1,5 @@
 use super::*;
-use crate::record::{MANAGED_FILES, OptIns, SourceRecord};
+use crate::record::{MANAGED_FILES, OptIns, SourceRecord, hash_file, hash_tree};
 use std::cell::Cell;
 thread_local! {
     /// Stage an update but do not apply it (simulates an interruption).
@@ -479,7 +479,10 @@ fn projects_without_a_valid_record_are_refused() {
 fn declarations_cover_each_security_file() {
     let caps = r#"{"windows":["main"],"permissions":["core:event:default","allow-list-servers"]}"#;
     let d = declarations("src-tauri/capabilities/main.json", caps).unwrap();
-    assert!(d.contains("permissions: allow-list-servers") && d.contains("windows: main"));
+    assert!(
+        d.contains("permissions: \"allow-list-servers\"") && d.contains("windows: [\"main\"]"),
+        "{d:?}"
+    );
     let build = "let commands = &[\n \"a\",\n \"b\",\n];";
     assert_eq!(declarations("src-tauri/build.rs", build).unwrap().len(), 2);
     let cargo = "ossiframe-mod-x = { path = \"../x\", features = [\"tauri\"] }\nserde = \"1\"\n";
@@ -487,4 +490,123 @@ fn declarations_cover_each_security_file() {
         declarations("src-tauri/Cargo.toml", cargo).unwrap().len(),
         1
     );
+}
+/// Stages an update without applying it and returns the journal.
+fn stage(p: &Path, c: Change) -> Journal {
+    STOP_AFTER_STAGING.with(|s| s.set(true));
+    let r = change(p, c, opts(), &NoGit);
+    STOP_AFTER_STAGING.with(|s| s.set(false));
+    r.unwrap();
+    serde_json::from_str(&fs::read_to_string(p.join(STAGING_DIR).join(JOURNAL)).unwrap()).unwrap()
+}
+#[test]
+fn recovery_never_overwrites_changes_made_after_staging() {
+    let b = base("after");
+    let p = b.join("app");
+    new_project(&p, &record_for(&["linux-monitoring"], OptIns::default()));
+    stage(
+        &p,
+        Change::Add {
+            ids: vec![id("ssh-tunnel")],
+            flags: tunnels(),
+        },
+    );
+    let lib = p.join("src-tauri/src/lib.rs");
+    let mine = format!(
+        "{}// edited after staging\n",
+        fs::read_to_string(&lib).unwrap()
+    );
+    fs::write(&lib, &mine).unwrap();
+    let e = recover(&p, false).unwrap_err();
+    assert!(
+        e.contains("src-tauri/src/lib.rs changed after the update was staged"),
+        "{e}"
+    );
+    assert_eq!(fs::read_to_string(&lib).unwrap(), mine, "not overwritten");
+    assert!(
+        p.join(STAGING_DIR).exists(),
+        "staging kept for the developer to decide"
+    );
+    assert!(
+        !record::read(&p)
+            .unwrap()
+            .0
+            .modules
+            .contains(&"ssh-tunnel".to_owned())
+    );
+    let _ = fs::remove_dir_all(&b);
+}
+#[test]
+fn removals_refuse_folders_changed_after_staging() {
+    let b = base("rmafter");
+    let p = b.join("app");
+    new_project(
+        &p,
+        &record_for(&["linux-monitoring", "ssh-tunnel"], tunnels()),
+    );
+    stage(
+        &p,
+        Change::Remove {
+            ids: vec![id("ssh-tunnel")],
+        },
+    );
+    let mine = p.join("src/modules/ssh-tunnel/notes.md");
+    fs::write(&mine, "mine").unwrap();
+    let e = recover(&p, false).unwrap_err();
+    assert!(e.contains("src/modules/ssh-tunnel/ changed after"), "{e}");
+    assert_eq!(fs::read_to_string(&mine).unwrap(), "mine");
+    let _ = fs::remove_dir_all(&b);
+}
+#[test]
+fn staged_content_is_verified_and_staging_symlinks_are_refused() {
+    let b = base("staged");
+    let p = b.join("app");
+    new_project(&p, &record_for(&["linux-monitoring"], OptIns::default()));
+    let journal = stage(
+        &p,
+        Change::Add {
+            ids: vec![id("ssh-tunnel")],
+            flags: tunnels(),
+        },
+    );
+    let staged_lib = p.join(STAGING_DIR).join("apply/src-tauri/src/lib.rs");
+    let before = read(&p, "src-tauri/src/lib.rs");
+    fs::write(&staged_lib, "tampered").unwrap();
+    let e = recover(&p, false).unwrap_err();
+    assert!(e.contains("staged content does not match"), "{e}");
+    assert_eq!(read(&p, "src-tauri/src/lib.rs"), before);
+    // A symlink planted in staging is refused, and nothing outside is read.
+    fs::remove_file(&staged_lib).unwrap();
+    let outside = b.join("outside.rs");
+    fs::write(&outside, "outside").unwrap();
+    std::os::unix::fs::symlink(&outside, &staged_lib).unwrap();
+    let e = recover(&p, false).unwrap_err();
+    assert!(e.contains("symlink"), "{e}");
+    assert_eq!(read(&p, "src-tauri/src/lib.rs"), before);
+    assert!(journal.steps.iter().all(|s| match s {
+        Step::Put { from, .. } => from.as_ref().is_none_or(|h| h.len() == 64),
+        Step::Remove { from, .. } => from.len() == 64,
+    }));
+    let _ = fs::remove_dir_all(&b);
+}
+#[test]
+fn capability_structure_is_compared_completely() {
+    let rel = "src-tauri/capabilities/main.json";
+    let base = r#"{"identifier":"main","description":"x","windows":["main"],"permissions":["core:event:default","allow-a"]}"#;
+    let same = r#"{"description":"other text","permissions":["allow-a","core:event:default"],"windows":["main"],"identifier":"main"}"#;
+    assert!(
+        compare_declarations(rel, same, base).is_ok(),
+        "order and description do not matter"
+    );
+    for bad in [
+        r#"{"identifier":"main","description":"x","windows":["main"],"permissions":["core:event:default","allow-a"],"remote":{"urls":["https://example.com/*"]}}"#,
+        r#"{"identifier":"main","description":"x","windows":["main"],"permissions":["core:event:default","allow-a"],"local":false}"#,
+        r#"{"identifier":"main","description":"x","windows":["main"],"webviews":["*"],"permissions":["core:event:default","allow-a"]}"#,
+        r#"{"identifier":"main","description":"x","windows":["*"],"permissions":["core:event:default","allow-a"]}"#,
+        r#"{"identifier":"main","description":"x","windows":["main"],"permissions":["core:event:default","allow-a",{"identifier":"fs:allow-read","allow":[{"path":"/"}]}]}"#,
+        r#"{"identifier":"main","description":"x","windows":["main"],"platforms":["linux"],"permissions":["core:event:default","allow-a"]}"#,
+    ] {
+        let e = compare_declarations(rel, bad, base).unwrap_err();
+        assert!(e.contains("extra") || e.contains("missing"), "{e}");
+    }
 }
