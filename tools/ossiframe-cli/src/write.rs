@@ -396,6 +396,9 @@ mod tests {
     /// Generates an app with the given modules into a temp dir and returns the
     /// dir. Caller removes it.
     fn generate_with(tag: &str, mods: &[&str]) -> PathBuf {
+        generate_files(tag, mods, false)
+    }
+    fn generate_files(tag: &str, mods: &[&str], file_write: bool) -> PathBuf {
         use crate::plan::{catalog, check_privileged, resolve_modules};
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let base = std::env::temp_dir().join(format!("ossiframe-cli-{tag}-{}", std::process::id()));
@@ -408,6 +411,8 @@ mod tests {
         let modules = resolve_modules(&catalog(), &ids, false).unwrap();
         check_privileged(&modules, mods.contains(&"ubuntu-provisioning")).unwrap();
         crate::plan::check_terminal(&modules, mods.contains(&"ssh-terminal")).unwrap();
+        let files = mods.contains(&"ssh-filesystem");
+        crate::plan::check_files(&modules, files, file_write).unwrap();
         let tokens = render::starter_tokens(
             "Acme Ops",
             "dev.example.acme",
@@ -415,6 +420,7 @@ mod tests {
             "acme_ops",
             &src,
             &modules,
+            file_write,
         );
         let job = Job {
             repo_root: &root,
@@ -676,6 +682,96 @@ mod tests {
         assert!(read(&base, "OSSIFRAME-LICENSE").contains("- src/modules/ssh-terminal\n"));
         fs::remove_dir_all(&base).unwrap();
     }
+    const WRITE_NAMES: [&str; 5] = [
+        "files_pick_upload",
+        "files_upload",
+        "files_mkdir",
+        "files_rename",
+        "files_delete",
+    ];
+    const READ_NAMES: [&str; 8] = [
+        "files_info",
+        "files_list",
+        "files_stat",
+        "files_preview",
+        "files_download",
+        "files_transfers",
+        "files_cancel",
+        "files_set_mode",
+    ];
+    #[test]
+    fn files_only_output_has_read_commands_dialog_and_no_write_names() {
+        let base = generate_files("files-ro", &["ssh-filesystem"], false);
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(
+            cargo.contains("ossiframe-mod-ssh-filesystem = { git = "),
+            "{cargo}"
+        );
+        assert!(cargo.contains("features = [\"tauri\"] }"), "{cargo}");
+        assert!(cargo.contains("tauri-plugin-dialog = \"2\""), "{cargo}");
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        assert!(lib.contains(".register(ossiframe_mod_ssh_filesystem::SshFilesystem)"));
+        assert!(lib.contains(".plugin(tauri_plugin_dialog::init())"));
+        let build = read(&base, "src-tauri/build.rs");
+        let cap = read(&base, "src-tauri/capabilities/main.json");
+        for n in READ_NAMES {
+            assert!(
+                lib.contains(&format!("ossiframe_mod_ssh_filesystem::commands::{n},")),
+                "{n}"
+            );
+            assert!(build.contains(&format!("\"{n}\",")), "{n}");
+            assert!(
+                cap.contains(&format!("\"allow-{}\"", n.replace('_', "-"))),
+                "{n}"
+            );
+        }
+        assert!(!cap.contains("dialog:"));
+        serde_check(&cap);
+        for (rel, text) in [
+            ("Cargo.toml", &cargo),
+            ("lib.rs", &lib),
+            ("build.rs", &build),
+            ("main.json", &cap),
+        ] {
+            for n in WRITE_NAMES {
+                assert!(
+                    !text.contains(n) && !text.contains(&n.replace('_', "-")),
+                    "{rel} has {n}"
+                );
+            }
+            assert!(
+                !text.contains("WRITE_COMMAND_NAMES") && !text.contains("\"write\""),
+                "{rel}"
+            );
+        }
+        assert!(read(&base, "src/modules.ts").contains("ui_ssh_filesystem"));
+        assert!(read(&base, "OSSIFRAME-LICENSE").contains("- src/modules/ssh-filesystem\n"));
+        assert!(!lib.contains("terminal") && !lib.contains("logs"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
+    fn files_write_output_has_all_thirteen_commands() {
+        let base = generate_files("files-rw", &["ssh-filesystem"], true);
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(cargo.contains("features = [\"write\"] }"), "{cargo}");
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        let build = read(&base, "src-tauri/build.rs");
+        let cap = read(&base, "src-tauri/capabilities/main.json");
+        for n in READ_NAMES.iter().chain(&WRITE_NAMES) {
+            assert!(
+                lib.contains(&format!("ossiframe_mod_ssh_filesystem::commands::{n},")),
+                "{n}"
+            );
+            assert!(build.contains(&format!("\"{n}\",")), "{n}");
+            assert!(
+                cap.contains(&format!("\"allow-{}\"", n.replace('_', "-"))),
+                "{n}"
+            );
+        }
+        assert!(lib.contains("WRITE_COMMAND_NAMES as FILES_WRITE_COMMAND_NAMES"));
+        serde_check(&cap);
+        fs::remove_dir_all(&base).unwrap();
+    }
     #[test]
     fn default_and_other_outputs_have_no_xterm_or_terminal_text() {
         let base = generate_with("noterm", &["linux-inventory", "ai-assistant"]);
@@ -790,6 +886,7 @@ mod tests {
             "acme_ops",
             &src,
             &modules,
+            false,
         );
         let target = base.join("app");
         let job = Job {

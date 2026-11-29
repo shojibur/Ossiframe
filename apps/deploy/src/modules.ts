@@ -20,6 +20,10 @@ import {
   moduleUi as monitoringUi,
 } from "../../../modules/linux-monitoring/ui";
 import {
+  hooks as filesHooks,
+  moduleUi as filesUi,
+} from "../../../modules/ssh-filesystem/ui";
+import {
   hooks as terminalHooks,
   moduleUi as terminalUi,
 } from "../../../modules/ssh-terminal/ui";
@@ -66,6 +70,7 @@ export const pages: ModuleUi[] = [
   ...provisioningPages,
   { ...monitoringUi, icon: icons.Activity },
   { ...logsUi, icon: icons.ScrollText },
+  { ...filesUi, icon: icons.Folder },
   { ...terminalUi, icon: icons.SquareTerminal },
   { ...aiUi, icon: icons.Sparkles },
 ];
@@ -76,6 +81,7 @@ export function markStale(serverId: string) {
   provisioningHooks.onStale(serverId);
   monitoringHooks.onStale(serverId);
   logsHooks.onStale(serverId);
+  filesHooks.onStale(serverId);
   terminalHooks.onStale(serverId);
   aiHooks.onStale(serverId);
 }
@@ -93,6 +99,7 @@ export function clearServer(serverId: string) {
   appHooks.onRemoved(serverId);
   monitoringHooks.onRemoved(serverId);
   logsHooks.onRemoved(serverId);
+  filesHooks.onRemoved(serverId);
   terminalHooks.onRemoved(serverId);
   aiHooks.onRemoved(serverId);
 }

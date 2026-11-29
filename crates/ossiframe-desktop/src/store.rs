@@ -509,6 +509,18 @@ fn auth_cols(a: &AuthConfig) -> (&'static str, Option<&str>) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    /// Inserts a running operation for `server_id`, for tests outside this
+    /// module that need an unresolved operation without the engine.
+    #[cfg(feature = "files")]
+    pub(crate) fn insert_running_operation(s: &Store, id: &str, server_id: &str) {
+        s.db()
+            .execute(
+                "INSERT INTO operations (id, server_id, server_name, server_host, server_port, server_user, host_key_sha256, kind, plan_digest, plan_json, status, created_at)
+                 VALUES (?1, ?2, 'web', 'example.com', 22, 'root', 'SHA256:abc', 'provision', '', '{}', 'running', '')",
+                params![id, server_id],
+            )
+            .unwrap();
+    }
 
     pub fn record(id: &str) -> ServerRecord {
         ServerRecord {

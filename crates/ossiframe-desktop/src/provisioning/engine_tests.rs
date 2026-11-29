@@ -435,6 +435,7 @@ struct H {
     prov: Arc<FakeProv>,
     events: Arc<Rec>,
     plan: Plan,
+    activity: Arc<crate::activity::ServerActivity>,
 }
 
 fn harness(steps: Vec<PlanStep>) -> H {
@@ -447,6 +448,7 @@ fn harness(steps: Vec<PlanStep>) -> H {
         checks: Mutex::new(vec![check(CheckStatus::Pass, true)]),
     });
     let events = Arc::new(Rec(Mutex::default()));
+    let activity = crate::activity::ServerActivity::new();
     let engine = Engine::new(
         store.clone(),
         prov.clone(),
@@ -456,6 +458,7 @@ fn harness(steps: Vec<PlanStep>) -> H {
             journal_interval: Duration::from_secs(3600),
             max_poll_misses: 3,
         },
+        activity.clone(),
     );
     H {
         engine,
@@ -464,6 +467,7 @@ fn harness(steps: Vec<PlanStep>) -> H {
         prov,
         events,
         plan: plan_with(steps),
+        activity,
     }
 }
 
@@ -610,6 +614,21 @@ async fn stdin_reaches_the_engine_from_memory_and_a_reloaded_plan_refuses_the_st
     assert_eq!(ran, 1, "the reloaded plan ran nothing");
 }
 // ---- start --------------------------------------------------------------------------
+
+#[tokio::test]
+async fn an_active_file_write_keeps_an_operation_from_starting() {
+    let h = harness(vec![durable("apt-update")]);
+    let write = h.activity.try_file_write(SERVER).unwrap();
+    let err = match h.engine.start(approve(&h), h.fake.clone()).await {
+        Err(e) => e,
+        Ok(_) => panic!("must not start during a file write"),
+    };
+    assert!(matches!(err, StartError::Busy { holder: None }));
+    assert!(h.fake.lines().is_empty(), "nothing ran");
+    assert!(h.store.list_operations(None, 5).unwrap().is_empty());
+    drop(write);
+    assert!(h.engine.start(approve(&h), h.fake.clone()).await.is_ok());
+}
 
 #[tokio::test]
 async fn nothing_runs_before_start_and_a_busy_lock_creates_no_operation() {

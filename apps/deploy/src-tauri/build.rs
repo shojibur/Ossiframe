@@ -3,7 +3,8 @@ fn main() {
     // Keep in sync with `ossiframe_desktop::tauri_support::COMMAND_NAMES` and
     // `ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES` and
     // `apps::APP_COMMAND_NAMES`, `ossiframe_mod_linux_logs::commands::COMMAND_NAMES` and
-    // `ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES` (a unit test in src/lib.rs checks this list
+    // `ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES` and the `ssh-filesystem` read and write
+    // command lists (a unit test in src/lib.rs checks this list
     // and the capability file).
     let commands = &[
         "list_servers",
@@ -53,6 +54,20 @@ fn main() {
         "terminal_resize",
         "terminal_close",
         "terminal_list",
+        // SFTP Files page (S10, ADR-0009). Deploy and opt-in apps only.
+        "files_info",
+        "files_list",
+        "files_stat",
+        "files_preview",
+        "files_download",
+        "files_transfers",
+        "files_cancel",
+        "files_set_mode",
+        "files_pick_upload",
+        "files_upload",
+        "files_mkdir",
+        "files_rename",
+        "files_delete",
         // AI copilot (S07). Optional; read-only tools only.
         "ai_get_settings",
         "ai_set_provider",

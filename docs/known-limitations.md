@@ -60,6 +60,13 @@ Source: `.kiro/specs/08-shared-infrastructure-tools/`. Implemented, but nothing 
 - `journalctl --since` and cursor behaviour is unverified, and so is behaviour across journal rotation.
 - That Doctor shows Monitoring and Logs and has no terminal.
 
+### SSH filesystem (S10)
+Source: `.kiro/specs/10-ssh-filesystem/`. Implemented, but nothing has been run against a real server and no result is recorded in `docs/verification/`. Not checked:
+- Browsing, hidden files, previews of text, large and binary files.
+- Upload and download with progress and cancel, overwrite confirmation, and a disconnect during a transfer.
+- New folder, rename, move and delete, and the refusals for a non-empty folder, `~/.ssh` and a root-owned path.
+- Read-only mode refusals and the reset to read-only after reconnecting.
+- Behaviour with OpenSSH's `sftp-server` on Ubuntu 24.04, including `posix-rename` support.
 ### Application deployment (S05)
 
 Source: `docs/verification/s05-application-deployment.md`. One static app was created and deployed on a real server with both health checks passing. Not verified yet:
@@ -89,9 +96,16 @@ Source: `docs/verification/s05-application-deployment.md`. One static app was cr
 ### Shared infrastructure tools (S08)
 - Log sources can be unreadable without the `adm` group (files) or `adm` or `systemd-journal` (journal). Ossiframe does not use `sudo` for logs and shows a hint instead.
 - Process CPU in Monitoring is approximate (derived between two samples).
-- Terminal: no session recording, and no SFTP or file browsing.
+- Terminal: no session recording. File browsing is the separate `ssh-filesystem` module (S10).
 - Metrics history and log text are in memory only and are lost on disconnect or restart.
 
+### SSH filesystem (S10)
+- No recursive delete: only files, symlinks and empty folders can be deleted.
+- No in-place editing, directory upload or download, recursive search, chmod or chown, drag and drop, or resume of interrupted transfers.
+- The `~/.ssh` protection is best-effort and not race-proof, and a custom `AuthorizedKeysFile` location in `sshd_config` is not detected.
+- Entries whose names are not UTF-8 or contain control characters are shown escaped and cannot be acted on.
+- An interrupted upload can leave a hidden `.<name>.ossiframe-part-<random>` file on the server. The transfer result shows its path.
+- The operation exclusion covers one app instance. Another Ossiframe installation is stopped by the remote operation lock only when it starts a managed operation.
 ### Application deployment (S05)
 
 Source: S05 `tasks.md` notes and `design.md`.

@@ -107,6 +107,7 @@ export type IpcError =
       fingerprints?: GitHostFingerprint[];
     }
   | { kind: "ai"; reason: AiReason; message: string }
+  | { kind: "files"; reason: FilesReason; message: string }
   | { kind: "internal" };
 
 export interface OsInfo {
@@ -223,3 +224,20 @@ export interface ModuleInfo {
   dependencies: string[];
   operations: OperationInfo[];
 }
+/** Why a file request was refused or failed (S10, `ssh-filesystem`). */
+export type FilesReason =
+  | "readOnly"
+  | "writeNotBuilt"
+  | "busy"
+  | "protected"
+  | "exists"
+  | "notEmpty"
+  | "notRegularFile"
+  | "notFound"
+  | "permissionDenied"
+  | "unsupported"
+  | "limit"
+  | "resultUnknown"
+  | "notUtf8"
+  | "expired"
+  | "failed";

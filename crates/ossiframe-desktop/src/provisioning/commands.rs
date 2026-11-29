@@ -414,6 +414,7 @@ impl Provisioning {
             provisioner.clone(),
             events,
             Timing::default(),
+            service.activity(),
         );
         Self {
             service,

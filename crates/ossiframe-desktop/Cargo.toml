@@ -32,3 +32,5 @@ tauri = ["dep:tauri"]
 provisioning = ["tauri", "dep:sha2"]
 # Interactive terminal transport (ADR-0008). Doctor never enables it.
 terminal = ["ossiframe-ssh/terminal"]
+# SFTP file sessions (ADR-0009). Doctor never enables it.
+files = ["ossiframe-ssh/sftp", "tokio/fs", "tokio/io-util"]

@@ -34,6 +34,8 @@ pub struct CatalogEntry {
     pub tauri_feature: bool,
     /// Opens an interactive shell on servers (ADR-0008). Only generated with `--enable-terminal`.
     pub terminal: bool,
+    /// Opt-in SFTP Files page (ADR-0009). Only generated with `--enable-files`.
+    pub files: bool,
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -48,6 +50,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: false,
             tauri_feature: false,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_audit::LinuxAudit.manifest(),
@@ -59,6 +62,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: false,
             tauri_feature: false,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ports_example::Ports.manifest(),
@@ -70,6 +74,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: false,
             tauri_feature: false,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning.manifest(),
@@ -81,6 +86,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: true,
             tauri_feature: false,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ai_assistant::AiAssistant.manifest(),
@@ -93,6 +99,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: false,
             tauri_feature: true,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_monitoring::LinuxMonitoring.manifest(),
@@ -104,6 +111,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: false,
             tauri_feature: false,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_logs::LinuxLogs.manifest(),
@@ -116,6 +124,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             // `logs_save` (save dialog) needs the `tauri` feature and the dialog plugin.
             tauri_feature: true,
             terminal: false,
+            files: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ssh_terminal::SshTerminal.manifest(),
@@ -127,6 +136,19 @@ pub fn catalog() -> Vec<CatalogEntry> {
             privileged: false,
             tauri_feature: true,
             terminal: true,
+            files: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_ssh_filesystem::SshFilesystem.manifest(),
+            crate_name: "ossiframe-mod-ssh-filesystem",
+            type_path: "ossiframe_mod_ssh_filesystem::SshFilesystem",
+            crate_dir: "modules/ssh-filesystem",
+            ui_dir: Some("modules/ssh-filesystem/ui"),
+            is_example: false,
+            privileged: false,
+            tauri_feature: true,
+            terminal: false,
+            files: true,
         },
     ]
 }
@@ -226,6 +248,33 @@ pub fn check_terminal(modules: &[ResolvedModule], enable_terminal: bool) -> Resu
     if !has && enable_terminal {
         return Err(PlanError::Modules(
             "--enable-terminal needs --modules ssh-terminal".to_owned(),
+        ));
+    }
+    Ok(())
+}
+/// The generated app may browse and transfer files only when the user opted in
+/// (ADR-0009). `--enable-files` and the module need each other; the write
+/// commands need `--enable-file-write`, which needs `--enable-files`.
+pub fn check_files(
+    modules: &[ResolvedModule],
+    enable_files: bool,
+    enable_file_write: bool,
+) -> Result<(), PlanError> {
+    let has = modules.iter().any(|m| m.entry.files);
+    if has && !enable_files {
+        return Err(PlanError::Modules(
+            "'ssh-filesystem' browses and transfers files on servers and is off by default; pass --enable-files to generate an app that includes it"
+                .to_owned(),
+        ));
+    }
+    if !has && enable_files {
+        return Err(PlanError::Modules(
+            "--enable-files needs --modules ssh-filesystem".to_owned(),
+        ));
+    }
+    if enable_file_write && !enable_files {
+        return Err(PlanError::Modules(
+            "--enable-file-write needs --enable-files".to_owned(),
         ));
     }
     Ok(())
@@ -347,6 +396,7 @@ mod tests {
             privileged: false,
             tauri_feature: false,
             terminal: false,
+            files: false,
         }
     }
     fn ids(v: &[ResolvedModule]) -> Vec<&str> {
@@ -412,6 +462,29 @@ mod tests {
         assert!(m[1].entry.tauri_feature && !m[1].entry.terminal);
         assert_eq!(m[1].entry.ui_dir, Some("modules/linux-logs/ui"));
         assert!(check_privileged(&m, false).is_ok() && check_terminal(&m, false).is_ok());
+    }
+    #[test]
+    fn files_module_needs_its_flag_and_write_needs_files() {
+        let m = resolve_modules(&catalog(), &[id("ssh-filesystem")], false).unwrap();
+        assert_eq!(ids(&m), ["ssh-filesystem"]);
+        assert_eq!(m[0].ui_alias, "ui_ssh_filesystem");
+        let e = check_files(&m, false, false).unwrap_err().to_string();
+        assert!(e.contains("--enable-files"), "{e}");
+        assert!(check_files(&m, true, false).is_ok());
+        assert!(check_files(&m, true, true).is_ok());
+        let e = check_files(&m, false, true).unwrap_err().to_string();
+        assert!(e.contains("--enable-files"), "{e}");
+        let plain = resolve_modules(&catalog(), &[id("linux-inventory")], false).unwrap();
+        assert!(check_files(&plain, false, false).is_ok());
+        let e = check_files(&plain, true, false).unwrap_err().to_string();
+        assert!(e.contains("--modules ssh-filesystem"), "{e}");
+        let e = check_files(&plain, false, true).unwrap_err().to_string();
+        assert!(
+            e.contains("--enable-file-write needs --enable-files"),
+            "{e}"
+        );
+        let e = check_files(&plain, true, true).unwrap_err().to_string();
+        assert!(e.contains("--modules ssh-filesystem"), "{e}");
     }
     #[test]
     fn terminal_module_needs_the_flag_and_the_flag_needs_the_module() {

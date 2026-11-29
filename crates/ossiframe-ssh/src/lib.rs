@@ -5,10 +5,16 @@
 
 mod connect;
 mod exec;
+#[cfg(feature = "sftp")]
+mod sftp;
 #[cfg(feature = "terminal")]
 mod shell;
 
 pub use connect::{AuthMethod, ConnectError, ConnectOptions, ConnectTarget, connect};
 pub use exec::SshExecutor;
+#[cfg(feature = "sftp")]
+pub use sftp::{
+    EntryKind, REQUEST_TIMEOUT_SECS, RemoteAttrs, RemoteEntry, RemoteHandle, SftpClient, SftpError,
+};
 #[cfg(feature = "terminal")]
 pub use shell::{MAX_OUTPUT_CHUNK, OUTPUT_QUEUE, ShellEvent, ShellSession};

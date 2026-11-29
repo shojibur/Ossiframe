@@ -44,6 +44,32 @@ Not verified live yet. The `ssh-terminal` module is the one exception to "no gen
 - **Clipboard** is used only on an explicit user action (copy selection, paste). Multi-line paste asks for confirmation.
 - A terminal can run any command the SSH user can. It does not use the plan and approval engine, and it can change the server in ways Ossiframe does not track.
 
+## SSH filesystem (S10, ADR-0009, opt-in)
+Not verified live yet. The `ssh-filesystem` module is the one exception to "no generic file access over IPC", and the second exception (after the terminal) to "remote work goes through the Core executor".
+- **SFTP, not shell.** A file session is an SFTP subsystem channel inside `ossiframe-ssh` on the existing connection. It sends typed SFTP requests (`russh-sftp`), runs as the SSH user, and never uses `sudo` or a shell command.
+- **User-driven only.** Only the Files page calls the `files_*` commands. The module registers no operations, so plans, the operation engine and the AI copilot cannot reach it. The copilot's tool allowlist rejects it, and the Files page has no AI action.
+- **Read-only by default.**
+  - Write commands are compiled only with the module's `write` feature: Deploy, and generated apps with `--enable-file-write`.
+  - Builds without the feature refuse read/write mode.
+  - Every server's file session starts read-only and returns to read-only on every new connection.
+- **Exclusive with operations.** One per-server registry, shared with the provisioning engine, keeps file writes and managed operations apart under one mutex. An operation cannot start while a write or upload runs, and a write cannot start while an operation is claimed or unresolved.
+- **SSH access protection (best-effort).**
+  - Delete, rename and move are refused for `~/.ssh`, anything inside it and every folder that contains it.
+  - New entries and uploads into `~/.ssh` are refused.
+  - Paths are compared after resolving the parent with `realpath`, so a symlinked `~/.ssh` and alias folders are covered.
+  - The protection is not race-proof, because the server can change between the check and the request.
+  - A custom `AuthorizedKeysFile` location is not detected.
+- **No silent overwrite.**
+  - Uploads write to a uniquely named remote temporary file created with O_EXCL, then rename it, which refuses an existing target. Replacing an existing file needs the user's confirmation and the server's atomic `posix-rename`.
+  - Downloads write to a uniquely named local temporary file created with `create_new`. They replace an existing local file only if the user confirmed that in the save dialog; otherwise finalizing fails if a file appeared at the target.
+- **Bounded.**
+  - Listings stop collecting at 10,000 entries, and previews stop at 256 KiB.
+  - At most 2 transfers run per server and 4 in total, and 50 finished transfers are kept.
+  - Special files (FIFOs, sockets, devices) are refused for preview and download.
+- **Local paths stay in Rust.** Rust opens the save and open dialogs. The frontend never sends or receives a local path, and no window is granted `dialog:` permissions.
+- **Not logged or stored.** File contents, previews and transfer data are never written to logs, SQLite or IPC errors. Previews render as plain text.
+- **Not in Doctor.** Doctor does not depend on the module or enable the `files` or `sftp` features. Doctor's drift tests and the CI dependency and feature guards check this.
+- Changes made on the Files page apply directly as the SSH user. Ossiframe does not track or undo them, and the page says so.
 ## Polling priority (S08)
 Monitoring and log polls are read-only, unprivileged and low priority. A poll tick is skipped while other work runs on the same server, and polling stops when the page is hidden, unmounted or the server disconnects. History and log text are kept in memory only.
 

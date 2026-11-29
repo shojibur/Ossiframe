@@ -15,6 +15,7 @@
 //! - A successful step never implies plan success: only verification does.
 use super::plans::{ApprovedPlan, ServerIdentity, canonical_json, verify_stored_plan};
 use super::reconcile::{self, Decision, EvidenceReport, StepFacts, UnitObs, UnitShow, unit_name};
+use crate::activity::{ActivityGuard, ServerActivity};
 use crate::ipc::cap;
 use crate::remote_lock::{
     self as lock, AcquireOutcome, HolderInfo, LockError, OwnerRecord, StaleRefusal,
@@ -34,7 +35,7 @@ use ossiframe_core::provision::{
     Event as StateEvent, OperationState, Plan, PlanStep, Provisioner, StepMode, next,
 };
 use serde::Serialize;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -229,20 +230,10 @@ pub struct Engine {
     provisioner: Arc<dyn Provisioner>,
     events: Arc<dyn OperationEvents>,
     timing: Timing,
-    /// Local per-server lock. Held while a task, reconcile or resolution runs.
-    claimed: Mutex<HashSet<String>>,
+    /// Local per-server claim, shared with file writes (ADR-0009). Held
+    /// while a task, reconcile or resolution runs.
+    activity: Arc<ServerActivity>,
     cancels: Mutex<HashMap<String, Arc<AtomicBool>>>,
-}
-
-struct ServerClaim {
-    engine: Arc<Engine>,
-    server_id: String,
-}
-
-impl Drop for ServerClaim {
-    fn drop(&mut self) {
-        lockset(&self.engine.claimed).remove(&self.server_id);
-    }
 }
 
 fn lockset<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -262,24 +253,21 @@ impl Engine {
         provisioner: Arc<dyn Provisioner>,
         events: Arc<dyn OperationEvents>,
         timing: Timing,
+        activity: Arc<ServerActivity>,
     ) -> Arc<Self> {
         Arc::new(Self {
             store,
             provisioner,
             events,
             timing,
-            claimed: Mutex::default(),
+            activity,
             cancels: Mutex::default(),
         })
     }
 
-    fn claim(self: &Arc<Self>, server_id: &str) -> Option<ServerClaim> {
-        lockset(&self.claimed)
-            .insert(server_id.to_owned())
-            .then(|| ServerClaim {
-                engine: self.clone(),
-                server_id: server_id.to_owned(),
-            })
+    /// `None` while another claim or a file write is active on the server.
+    fn claim(&self, server_id: &str) -> Option<ActivityGuard> {
+        self.activity.try_operation(server_id)
     }
 
     /// Records a cancel request. A running step is never interrupted; the
@@ -809,7 +797,7 @@ struct OpCtx {
     state: OperationState,
     token: CancelToken,
     cancel: Arc<AtomicBool>,
-    _claim: ServerClaim,
+    _claim: ActivityGuard,
 }
 
 impl OpCtx {

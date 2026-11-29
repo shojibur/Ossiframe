@@ -153,8 +153,12 @@ pub struct ServerService {
     events: Arc<dyn SessionEvents>,
     sessions: Arc<Sessions>,
     tokens: Arc<TrustTokens>,
+    /// Operation and file-write exclusion per server (ADR-0009).
+    activity: Arc<crate::activity::ServerActivity>,
     #[cfg(feature = "terminal")]
     terminals: crate::terminal::Terminals,
+    #[cfg(feature = "files")]
+    files: crate::files::Files,
 }
 
 impl ServerService {
@@ -164,38 +168,48 @@ impl ServerService {
         connector: Arc<dyn Connector>,
         events: Arc<dyn SessionEvents>,
     ) -> Self {
+        let store = Arc::new(store);
+        let activity: Arc<crate::activity::ServerActivity> = Arc::default();
         Self {
-            store: Arc::new(store),
+            #[cfg(feature = "files")]
+            files: crate::files::Files::new(store.clone(), activity.clone()),
+            store,
             vault,
             connector,
             events,
             sessions: Arc::default(),
             tokens: Arc::default(),
+            activity,
             #[cfg(feature = "terminal")]
             terminals: Default::default(),
         }
     }
 
-    /// Closes the profile's terminal sessions because its connection ended.
-    #[cfg(feature = "terminal")]
-    async fn close_terminals(&self, id: &str) {
+    /// Closes the profile's terminal and file sessions because its
+    /// connection ended.
+    async fn close_channels(&self, id: &str) {
+        #[cfg(feature = "terminal")]
         self.terminals
             .close_server(id, crate::terminal::CloseReason::Disconnected)
             .await;
+        #[cfg(feature = "files")]
+        self.files.close_server(id);
+        let _ = id;
     }
-    #[cfg(not(feature = "terminal"))]
-    async fn close_terminals(&self, _id: &str) {}
     /// Closes terminal sessions opened under a host key other than the
-    /// profile's current pin.
-    #[cfg(feature = "terminal")]
-    async fn close_terminals_for_identity(&self, id: &str) {
-        let current = self.store.get_pin(id).ok().flatten().map(|p| p.sha256);
-        self.terminals
-            .close_pin_changed(id, current.as_deref())
-            .await;
+    /// profile's current pin, and the profile's file session.
+    async fn close_channels_for_identity(&self, id: &str) {
+        #[cfg(feature = "terminal")]
+        {
+            let current = self.store.get_pin(id).ok().flatten().map(|p| p.sha256);
+            self.terminals
+                .close_pin_changed(id, current.as_deref())
+                .await;
+        }
+        #[cfg(feature = "files")]
+        self.files.close_server(id);
+        let _ = id;
     }
-    #[cfg(not(feature = "terminal"))]
-    async fn close_terminals_for_identity(&self, _id: &str) {}
     /// The terminal sessions of this app (ADR-0008).
     #[cfg(feature = "terminal")]
     pub fn terminals(&self) -> crate::terminal::Terminals {
@@ -218,6 +232,33 @@ impl ServerService {
             user: rec.username.as_str().to_owned(),
             operation_active: self.store.has_unresolved_operation(id)?,
         })
+    }
+    /// The file sessions and transfers of this app (ADR-0009).
+    #[cfg(feature = "files")]
+    pub fn files(&self) -> crate::files::Files {
+        self.files.clone()
+    }
+    /// What a file session needs: the live connection and the login user.
+    /// Fails unless the server is connected with a pinned key. Does not take
+    /// the per-server guard.
+    #[cfg(feature = "files")]
+    pub fn files_target(&self, id: &str) -> Result<crate::files::FilesTarget, ServiceError> {
+        let rec = self.store.get(id)?;
+        self.store.get_pin(id)?.ok_or(ServiceError::NotConnected)?;
+        let conn = self
+            .sessions
+            .get(id, &*self.events)
+            .ok_or(ServiceError::NotConnected)?;
+        Ok(crate::files::FilesTarget {
+            server_id: id.to_owned(),
+            conn,
+            user: rec.username.as_str().to_owned(),
+        })
+    }
+    /// The per-server registry that keeps managed operations and file
+    /// writes apart. The provisioning engine and the file manager share it.
+    pub fn activity(&self) -> Arc<crate::activity::ServerActivity> {
+        self.activity.clone()
     }
     /// The shared local store, for the provisioning engine.
     pub fn store(&self) -> Arc<Store> {
@@ -317,8 +358,8 @@ impl ServerService {
             self.tokens.invalidate_server(id);
         }
         if endpoint_changed || auth_changed {
-            self.close_terminals_for_identity(id).await;
-            self.close_terminals(id).await;
+            self.close_channels_for_identity(id).await;
+            self.close_channels(id).await;
             self.sessions.close(id).await;
             self.events.state_changed(id, ConnState::Disconnected);
         }
@@ -344,7 +385,7 @@ impl ServerService {
         let rec = self.store.get(id)?;
         // Checked again before any side effect; the store re-checks atomically.
         self.refuse_if_in_use(id)?;
-        self.close_terminals(id).await;
+        self.close_channels(id).await;
         self.sessions.close(id).await;
         self.tokens.invalidate_server(id);
         if let Some(r) = &rec.secret_ref {
@@ -452,7 +493,7 @@ impl ServerService {
         }
 
         // Shells of an earlier connection are dead; do not let them linger.
-        self.close_terminals(id).await;
+        self.close_channels(id).await;
         self.sessions.insert(id, conn);
         self.events.state_changed(id, ConnState::Connected);
         Ok(ConnectOutcome::Connected { warning })
@@ -503,7 +544,7 @@ impl ServerService {
         let guard = self.sessions.guard(id);
         let _g = guard.lock().await;
         self.store.get(id)?;
-        self.close_terminals(id).await;
+        self.close_channels(id).await;
         self.sessions.close(id).await;
         self.events.state_changed(id, ConnState::Disconnected);
         Ok(())
@@ -544,8 +585,8 @@ impl ServerService {
         }
         self.store.replace_host_key(id, &pending.key)?;
         self.tokens.invalidate_server(id);
-        self.close_terminals_for_identity(id).await;
-        self.close_terminals(id).await;
+        self.close_channels_for_identity(id).await;
+        self.close_channels(id).await;
         self.sessions.close(id).await;
         self.events.state_changed(id, ConnState::Disconnected);
         Ok(())

@@ -56,6 +56,12 @@ struct NewArgs {
     /// Allow modules that open an interactive shell on servers (`ssh-terminal`).
     #[arg(long)]
     enable_terminal: bool,
+    /// Allow modules that browse and transfer files over SFTP (`ssh-filesystem`).
+    #[arg(long)]
+    enable_files: bool,
+    /// Also generate the file write commands (upload, new folder, rename, delete). Needs --enable-files.
+    #[arg(long)]
+    enable_file_write: bool,
     /// Allow identifiers under dev.ossiframe.*.
     #[arg(long)]
     allow_ossiframe_namespace: bool,
@@ -74,6 +80,8 @@ struct NewRequest {
     with_example_module: bool,
     enable_provisioning: bool,
     enable_terminal: bool,
+    enable_files: bool,
+    enable_file_write: bool,
     rev: Option<String>,
     ossiframe_local: Option<PathBuf>,
 }
@@ -96,6 +104,8 @@ fn validate_new(a: NewArgs) -> Result<NewRequest, InputError> {
         with_example_module: a.with_example_module,
         enable_provisioning: a.enable_provisioning,
         enable_terminal: a.enable_terminal,
+        enable_files: a.enable_files,
+        enable_file_write: a.enable_file_write,
         rev,
         ossiframe_local: a.ossiframe_local,
     })
@@ -146,6 +156,7 @@ fn prepare(req: &NewRequest) -> Result<Prepared, plan::PlanError> {
     let modules = plan::resolve_modules(&plan::catalog(), &req.modules, req.with_example_module)?;
     plan::check_privileged(&modules, req.enable_provisioning)?;
     plan::check_terminal(&modules, req.enable_terminal)?;
+    plan::check_files(&modules, req.enable_files, req.enable_file_write)?;
     let repo = repo_root();
     let source = plan::pick_source(
         req.rev.as_deref(),
@@ -159,6 +170,7 @@ fn prepare(req: &NewRequest) -> Result<Prepared, plan::PlanError> {
         &req.lib_name,
         &source,
         &modules,
+        req.enable_file_write,
     );
     Ok(Prepared {
         modules,
@@ -273,6 +285,8 @@ mod tests {
             with_example_module: false,
             enable_provisioning: false,
             enable_terminal: false,
+            enable_files: false,
+            enable_file_write: false,
             rev: None,
             ossiframe_local: None,
             allow_ossiframe_namespace: false,

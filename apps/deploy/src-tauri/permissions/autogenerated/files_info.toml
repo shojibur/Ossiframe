@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-files-info"
+description = "Enables the files_info command without any pre-configured scope."
+commands.allow = ["files_info"]
+
+[[permission]]
+identifier = "deny-files-info"
+description = "Denies the files_info command without any pre-configured scope."
+commands.deny = ["files_info"]

@@ -186,6 +186,29 @@ pub enum AiReason {
     Limit,
 }
 
+/// Why a file request on the Files page was refused or failed (S10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FilesReason {
+    ReadOnly,
+    WriteNotBuilt,
+    /// An Ossiframe operation is running or unresolved, or file writes are
+    /// in progress.
+    Busy,
+    Protected,
+    Exists,
+    NotEmpty,
+    NotRegularFile,
+    NotFound,
+    PermissionDenied,
+    Unsupported,
+    Limit,
+    /// The connection dropped before the server replied to a write.
+    ResultUnknown,
+    NotUtf8,
+    Expired,
+    Failed,
+}
 /// A scanned SSH host key of a Git host, shown so the user can compare its
 /// fingerprint with the host's published one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -268,6 +291,13 @@ pub enum IpcError {
     /// and never contains a key or raw server output.
     #[error("assistant: {message}")]
     Ai { reason: AiReason, message: String },
+    /// A file request was refused or failed (S10). The message is short and
+    /// never contains file data.
+    #[error("files: {message}")]
+    Files {
+        reason: FilesReason,
+        message: String,
+    },
     #[error("internal error")]
     Internal,
 }

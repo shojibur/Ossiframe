@@ -21,5 +21,6 @@
     {{ai_permissions}}
     {{logs_permissions}}
     {{terminal_permissions}}
+    {{files_permissions}}
   ]
 }

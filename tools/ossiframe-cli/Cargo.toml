@@ -15,6 +15,7 @@ ossiframe-mod-linux-audit = { version = "0.1.0", path = "../../modules/linux-aud
 ossiframe-mod-linux-inventory = { version = "0.1.0", path = "../../modules/linux-inventory" }
 ossiframe-mod-linux-logs = { version = "0.1.0", path = "../../modules/linux-logs" }
 ossiframe-mod-linux-monitoring = { version = "0.1.0", path = "../../modules/linux-monitoring" }
+ossiframe-mod-ssh-filesystem = { version = "0.1.0", path = "../../modules/ssh-filesystem" }
 ossiframe-mod-ssh-terminal = { version = "0.1.0", path = "../../modules/ssh-terminal" }
 ossiframe-mod-ubuntu-provisioning = { version = "0.1.0", path = "../../modules/ubuntu-provisioning" }
 ossiframe-mod-ports-example = { version = "0.1.0", path = "../../examples/custom-module" }

@@ -1,0 +1,27 @@
+[package]
+name = "ossiframe-mod-ssh-filesystem"
+description = "Ossiframe module: opt-in SFTP file browser and transfers (ADR-0009)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[features]
+# Read commands (browse, preview, download, mode) and the SFTP transport.
+# Only apps that opt in enable it; Doctor never does.
+tauri = ["dep:tauri", "dep:tauri-plugin-dialog", "dep:ossiframe-desktop", "ossiframe-desktop/tauri", "ossiframe-desktop/files"]
+# Adds the write commands (upload, new folder, rename and move, delete).
+# Builds without it refuse read/write mode.
+write = ["tauri"]
+
+[dependencies]
+async-trait = "0.1.92"
+ossiframe-core = { version = "0.1.0", path = "../../crates/ossiframe-core" }
+ossiframe-desktop = { version = "0.1.0", path = "../../crates/ossiframe-desktop", optional = true }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+tauri = { version = "2", default-features = false, optional = true }
+tauri-plugin-dialog = { version = "2", optional = true }
+
+[dev-dependencies]
+ossiframe-mod-ai-assistant = { version = "0.1.0", path = "../ai-assistant" }

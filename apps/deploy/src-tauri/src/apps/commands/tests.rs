@@ -93,6 +93,7 @@ fn apps(reply: fn(&str, &str) -> (i32, String)) -> (Apps, Arc<Store>) {
         Arc::new(AppProvisioner::new(store.clone())),
         Arc::new(NoOperationEvents),
         Timing::default(),
+        ossiframe_desktop::activity::ServerActivity::new(),
     );
     (
         Apps::new(

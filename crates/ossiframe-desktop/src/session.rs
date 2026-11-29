@@ -25,6 +25,16 @@ pub trait Connection: Executor {
             "interactive shell is not supported by this connection".into(),
         ))
     }
+    /// Opens an SFTP session on this connection (ADR-0009). Only the SSH
+    /// connection supports it.
+    #[cfg(feature = "files")]
+    async fn open_sftp(
+        &self,
+    ) -> Result<std::sync::Arc<dyn crate::files::SftpIo>, ossiframe_core::ExecError> {
+        Err(ossiframe_core::ExecError::Channel(
+            "SFTP is not supported by this connection".into(),
+        ))
+    }
 }
 
 #[async_trait]
@@ -46,6 +56,13 @@ impl Connection for ossiframe_ssh::SshExecutor {
             ossiframe_core::ExecError::Channel("shell output is unavailable".into())
         })?;
         Ok((std::sync::Arc::new(shell), output))
+    }
+    #[cfg(feature = "files")]
+    async fn open_sftp(
+        &self,
+    ) -> Result<std::sync::Arc<dyn crate::files::SftpIo>, ossiframe_core::ExecError> {
+        let client = ossiframe_ssh::SshExecutor::open_sftp(self).await?;
+        Ok(std::sync::Arc::new(client))
     }
 }
 

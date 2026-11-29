@@ -84,6 +84,19 @@ jobs:
             echo "error: Doctor enables a terminal feature" >&2
             exit 1
           fi
+      - name: Doctor has no file access
+        run: |
+          # Doctor alone: no SFTP module, crate or feature (ADR-0009).
+          tree="$(cargo tree -p ossiframe-doctor -e normal)"
+          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-ssh-filesystem|russh-sftp'; then
+            echo "error: Doctor depends on SFTP file access" >&2
+            exit 1
+          fi
+          features="$(cargo tree -p ossiframe-doctor -e features)"
+          if printf '%s\n' "$features" | grep -E 'feature "(sftp|files)"'; then
+            echo "error: Doctor enables a file access feature" >&2
+            exit 1
+          fi
 
       - name: pnpm typecheck
         run: pnpm typecheck

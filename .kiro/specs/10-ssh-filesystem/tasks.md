@@ -2,34 +2,34 @@
 ## Overview
 The steering exception comes first. Then the transport, the desktop manager and the module commands, in order. Next the UI, which can be built alongside task 3 against the command types. Last, apps, generator, docs and checks. Plain unit tests only for the high-risk parts.
 ## Tasks
-- [ ] 0. Steering exception
+- [x] 0. Steering exception
   - After user approval: ADR-0009 "SSH filesystem" and the matching sentence in `.kiro/steering/engineering.md`, as worded in the design.
   - _Requirements: 7.1, 7.4, 7.5_
-- [ ] 1. SFTP transport in `ossiframe-ssh` (feature `sftp`)
+- [x] 1. SFTP transport in `ossiframe-ssh` (feature `sftp`)
   - Check the current `russh-sftp` 4.0 client API and russh 0.65 `request_subsystem` and `into_stream` first. Add `russh-sftp` and run `cargo audit`.
   - `SshExecutor::open_sftp()` returns an `SftpClient` wrapper with `realpath`, `list` (bounded), `stat`, `lstat`, `readlink`, `read_head`, chunked read and write handles, `mkdir`, `rename`, `posix_rename` (if supported), `remove_file` and `remove_dir`. Typed errors from SFTP status codes. No russh types in the public API.
   - _Requirements: 1.1, 1.2, 7.1_
-- [ ] 2. `Files` manager in `ossiframe-desktop` (feature `files`)
-  - [ ] 2.1 `Connection::open_sftp`, which refuses by default. Covers the session per server (opened lazily and reopened when closed), closing on disconnect, removal and host key change, and the mode, which resets to read-only on connect.
+- [x] 2. `Files` manager in `ossiframe-desktop` (feature `files`)
+  - [x] 2.1 `Connection::open_sftp`, which refuses by default. Covers the session per server (opened lazily and reopened when closed), closing on disconnect, removal and host key change, and the mode, which resets to read-only on connect.
     - Unit tests: mode gate; reset on reconnect; sessions closed on disconnect and host key change (fake connection).
     - _Requirements: 1.3, 1.4, 6.2, 6.3_
-  - [ ] 2.2 Validation and guards: `RemotePath` and new-name types, protected paths after `realpath`, refusal during an unresolved operation, and "Result unknown" when the connection drops.
+  - [x] 2.2 Validation and guards: `RemotePath` and new-name types, protected paths after `realpath`, refusal during an unresolved operation, and "Result unknown" when the connection drops.
     - Unit tests: hostile paths and names; protected paths, including a symlink to `~/.ssh`; operation conflict.
     - _Requirements: 5.4, 5.5, 5.6, 7.2_
-  - [ ] 2.3 Listing, preview and transfers:
+  - [x] 2.3 Listing, preview and transfers:
     - listing limit and `truncated` flag;
     - preview bounds and binary detection;
     - transfers with progress sink, cancellation, temp-file and rename handling, partial-file cleanup or reporting, and the 2 per server and 4 total limits.
     - Unit tests: preview bounds; transfer limits; cancel and failure cleanup (fake client).
     - _Requirements: 2.1, 3.1, 3.2, 4.1, 4.2, 4.4, 4.5_
-- [ ] 3. `modules/ssh-filesystem`
+- [x] 3. `modules/ssh-filesystem`
   - The module registers zero operations.
-  - Commands (feature `tauri`): `files_home`, `files_list`, `files_stat`, `files_preview`, `files_download`, `files_transfers`, `files_cancel`, `files_set_mode`.
+  - Commands (feature `tauri`): `files_info`, `files_list`, `files_stat`, `files_preview`, `files_download`, `files_transfers`, `files_cancel`, `files_set_mode`.
   - Feature `write` adds `files_upload`, `files_mkdir`, `files_rename` and `files_delete`.
   - Downloads and uploads use the backend dialogs; progress flows through a Tauri `Channel`. The module exports `READ_COMMAND_NAMES` and `WRITE_COMMAND_NAMES`.
   - Unit tests: `ToolSet` rejects the module; command name lists; error mapping without data.
   - _Requirements: 4.3, 6.1, 7.3, 7.4_
-- [ ] 4. Files page (`modules/ssh-filesystem/ui`)
+- [x] 4. Files page (`modules/ssh-filesystem/ui`)
   - Uses S09 components and covers:
     - breadcrumbs, path field, Up and Refresh;
     - hidden toggle and name search;
@@ -40,7 +40,7 @@ The steering exception comes first. Then the transport, the desktop manager and 
     - all states and notices.
   - Write controls appear only when the app has write commands and the mode is read/write. No AI actions.
   - _Requirements: 2.2, 2.3, 2.4, 2.5, 3.3, 5.1, 5.2, 5.3, 6.4, 8.5_
-- [ ] 5. Apps, generator, docs and checks
+- [x] 5. Apps, generator, docs and checks
   - Deploy: register with `write`, plus commands, `build.rs`, capability and a "Files" sidebar entry. Drift tests check that the command lists match.
   - Doctor: a drift test (no `files_*`, no module, no `files` feature).
   - Generator: a catalog entry; `--enable-files` and `--enable-file-write` gating with error messages; the dialog plugin when logs or files are included; generator tests.

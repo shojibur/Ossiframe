@@ -9,7 +9,9 @@
 //! commands. Its tools are the read-only `linux-inventory` operations listed
 //! explicitly in `run`; Deploy has no `linux-audit`. `linux-monitoring` and
 //! `linux-logs` (the typed `logs_save` command) are read-only. The opt-in
-//! `ssh-terminal` module adds six typed `terminal_*` commands (ADR-0008).
+//! `ssh-terminal` module adds six typed `terminal_*` commands (ADR-0008), and
+//! the opt-in `ssh-filesystem` module thirteen typed `files_*` commands for
+//! SFTP browsing and transfers as the SSH user (ADR-0009).
 pub mod apps;
 
 use ossiframe_core::Registry;
@@ -19,6 +21,7 @@ use ossiframe_mod_ai_assistant::{AiAssistant, commands as ai, tools};
 use ossiframe_mod_linux_inventory::LinuxInventory;
 use ossiframe_mod_linux_logs::{LinuxLogs, commands as logs};
 use ossiframe_mod_linux_monitoring::LinuxMonitoring;
+use ossiframe_mod_ssh_filesystem::{SshFilesystem, commands as files};
 use ossiframe_mod_ssh_terminal::{SshTerminal, commands as terminal};
 use ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning;
 
@@ -29,12 +32,13 @@ pub fn run() {
         .register(LinuxMonitoring)
         .register(LinuxLogs)
         .register(SshTerminal)
+        .register(SshFilesystem)
         .register(UbuntuProvisioning)
         .register(AiAssistant)
         .build()
         .expect("module registry");
     tauri::Builder::default()
-        // Rust API only (log export). No window is granted `dialog:` permissions.
+        // Rust API only (log export, file transfers). No window is granted `dialog:` permissions.
         .plugin(tauri_plugin_dialog::init())
         .setup(move |app| {
             setup(
@@ -93,6 +97,19 @@ pub fn run() {
             terminal::terminal_resize,
             terminal::terminal_close,
             terminal::terminal_list,
+            files::files_info,
+            files::files_list,
+            files::files_stat,
+            files::files_preview,
+            files::files_download,
+            files::files_transfers,
+            files::files_cancel,
+            files::files_set_mode,
+            files::files_pick_upload,
+            files::files_upload,
+            files::files_mkdir,
+            files::files_rename,
+            files::files_delete,
             ai::ai_get_settings,
             ai::ai_set_provider,
             ai::ai_set_key,
@@ -115,6 +132,10 @@ mod tests {
     use ossiframe_desktop::tauri_support::COMMAND_NAMES;
     use ossiframe_mod_ai_assistant::commands::COMMAND_NAMES as AI_COMMAND_NAMES;
     use ossiframe_mod_linux_logs::commands::COMMAND_NAMES as LOGS_COMMAND_NAMES;
+    use ossiframe_mod_ssh_filesystem::commands::{
+        READ_COMMAND_NAMES as FILES_READ_COMMAND_NAMES,
+        WRITE_COMMAND_NAMES as FILES_WRITE_COMMAND_NAMES,
+    };
     use ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES as TERMINAL_COMMAND_NAMES;
     use std::collections::BTreeSet;
 
@@ -130,6 +151,8 @@ mod tests {
             .chain(&AI_COMMAND_NAMES)
             .chain(&LOGS_COMMAND_NAMES)
             .chain(&TERMINAL_COMMAND_NAMES)
+            .chain(&FILES_READ_COMMAND_NAMES)
+            .chain(&FILES_WRITE_COMMAND_NAMES)
             .map(|n| kebab(n))
             .collect()
     }
@@ -170,6 +193,8 @@ mod tests {
             .chain(&AI_COMMAND_NAMES)
             .chain(&LOGS_COMMAND_NAMES)
             .chain(&TERMINAL_COMMAND_NAMES)
+            .chain(&FILES_READ_COMMAND_NAMES)
+            .chain(&FILES_WRITE_COMMAND_NAMES)
         {
             assert!(
                 text.contains(&format!("\"{name}\"")),
@@ -184,9 +209,29 @@ mod tests {
                 + AI_COMMAND_NAMES.len()
                 + LOGS_COMMAND_NAMES.len()
                 + TERMINAL_COMMAND_NAMES.len()
+                + FILES_READ_COMMAND_NAMES.len()
+                + FILES_WRITE_COMMAND_NAMES.len()
         );
     }
 
+    #[test]
+    fn handler_registers_exactly_the_files_read_and_write_commands() {
+        let src = include_str!("lib.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("test module marker")];
+        for name in FILES_READ_COMMAND_NAMES
+            .iter()
+            .chain(&FILES_WRITE_COMMAND_NAMES)
+        {
+            assert!(
+                prod.contains(&format!("files::{name},")),
+                "handler lacks {name}"
+            );
+        }
+        assert_eq!(
+            prod.matches("files::files_").count(),
+            FILES_READ_COMMAND_NAMES.len() + FILES_WRITE_COMMAND_NAMES.len()
+        );
+    }
     #[test]
     fn handler_registers_exactly_the_ai_commands_and_the_inventory_tools() {
         let src = include_str!("lib.rs");

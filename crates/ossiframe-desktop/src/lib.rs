@@ -4,7 +4,10 @@
 //! This crate has no Tauri dependency so that its logic can be reused and
 //! tested on its own. Apps register Tauri commands that call into it.
 
+pub mod activity;
 pub mod dispatch;
+#[cfg(feature = "files")]
+pub mod files;
 pub mod ipc;
 #[cfg(feature = "provisioning")]
 pub mod provisioning;

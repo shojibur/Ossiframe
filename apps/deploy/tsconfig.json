@@ -12,5 +12,5 @@
       "react/jsx-runtime": ["./node_modules/@types/react/jsx-runtime"]
     }
   },
-  "include": ["src", "vite.config.ts", "node-url.d.ts", "../../modules/linux-inventory/ui", "../../modules/ubuntu-provisioning/ui", "../../modules/app-deploy/ui", "../../modules/linux-monitoring/ui", "../../modules/linux-logs/ui", "../../modules/ssh-terminal/ui", "../../modules/ai-assistant/ui"]
+  "include": ["src", "vite.config.ts", "node-url.d.ts", "../../modules/linux-inventory/ui", "../../modules/ubuntu-provisioning/ui", "../../modules/app-deploy/ui", "../../modules/linux-monitoring/ui", "../../modules/linux-logs/ui", "../../modules/ssh-terminal/ui", "../../modules/ssh-filesystem/ui", "../../modules/ai-assistant/ui"]
 }

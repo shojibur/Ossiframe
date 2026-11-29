@@ -346,6 +346,33 @@ mod tests {
             assert!(!text.contains("ssh_terminal"), "{what} names ssh_terminal");
         }
     }
+    // File access boundary (S10, ADR-0009): Doctor has no SFTP file access.
+    #[test]
+    fn no_file_access_in_capability_manifest_or_handler() {
+        for (what, text) in [
+            ("capability", include_str!("../capabilities/main.json")),
+            ("build.rs", include_str!("../build.rs")),
+            ("invoke handler source", production_source()),
+        ] {
+            assert!(!text.contains("files_"), "{what} contains files_");
+            assert!(!text.contains("allow-files-"), "{what} grants files-");
+            assert!(
+                !text.contains("ssh_filesystem"),
+                "{what} names ssh_filesystem"
+            );
+            assert!(!text.contains("sftp"), "{what} mentions sftp");
+        }
+    }
+    #[test]
+    fn manifest_has_no_filesystem_module_or_feature() {
+        let toml = include_str!("../Cargo.toml");
+        assert!(!toml.contains("ssh-filesystem"));
+        assert!(!toml.contains("sftp"));
+        for line in toml.lines().filter(|l| l.starts_with("ossiframe-")) {
+            assert!(!line.contains("\"files\""), "feature files enabled: {line}");
+            assert!(!line.contains("\"write\""), "feature write enabled: {line}");
+        }
+    }
     #[test]
     fn manifest_has_no_terminal_module_or_feature() {
         let toml = include_str!("../Cargo.toml");

@@ -150,10 +150,30 @@ const TERMINAL_COMMANDS: [&str; 6] = [
     "terminal_close",
     "terminal_list",
 ];
-/// The end of the capability description. Without logs or the terminal it is
-/// the starter's original sentence, so those apps are unchanged.
-fn capability_note(logs: bool, term: bool) -> String {
-    if !logs && !term {
+/// Command names of `ssh-filesystem` (kept equal to its `READ_COMMAND_NAMES`
+/// and `WRITE_COMMAND_NAMES` by a test). The write names exist only with
+/// `--enable-file-write`.
+const FILES_READ_COMMANDS: [&str; 8] = [
+    "files_info",
+    "files_list",
+    "files_stat",
+    "files_preview",
+    "files_download",
+    "files_transfers",
+    "files_cancel",
+    "files_set_mode",
+];
+const FILES_WRITE_COMMANDS: [&str; 5] = [
+    "files_pick_upload",
+    "files_upload",
+    "files_mkdir",
+    "files_rename",
+    "files_delete",
+];
+/// The end of the capability description. Without logs, the terminal or files
+/// it is the starter's original sentence, so those apps are unchanged.
+fn capability_note(logs: bool, term: bool, files: bool) -> String {
+    if !logs && !term && !files {
         return "No fs, shell, http, opener or dialog plugins.".to_owned();
     }
     let mut s = "No fs, shell, http, opener or dialog plugin permissions.".to_owned();
@@ -163,6 +183,9 @@ fn capability_note(logs: bool, term: bool) -> String {
     if term {
         s.push_str(" The terminal_* commands open an interactive shell on the server, typed by the user only (ADR-0008).");
     }
+    if files {
+        s.push_str(" The file transfer dialogs are opened from Rust only. The files_* commands run SFTP as the SSH user, driven by the user only (ADR-0009).");
+    }
     s
 }
 
@@ -171,6 +194,8 @@ const LOGS_MODULE: &str = "linux-logs";
 const TERMINAL_MODULE: &str = "ssh-terminal";
 const LOGS_PATH: &str = "ossiframe_mod_linux_logs";
 const TERMINAL_PATH: &str = "ossiframe_mod_ssh_terminal";
+const FILES_MODULE: &str = "ssh-filesystem";
+const FILES_PATH: &str = "ossiframe_mod_ssh_filesystem";
 fn perm(name: &str) -> String {
     format!("\"allow-{}\"", name.replace('_', "-"))
 }
@@ -204,6 +229,7 @@ pub fn starter_tokens(
     lib_name: &str,
     source: &OssiframeSource,
     modules: &[ResolvedModule],
+    file_write: bool,
 ) -> Tokens {
     let prov = modules.iter().find(|m| m.entry.privileged);
     let on = prov.is_some();
@@ -211,10 +237,12 @@ pub fn starter_tokens(
     let audit = modules.iter().any(|m| m.id().as_str() == "linux-audit");
     let logs = modules.iter().any(|m| m.id().as_str() == LOGS_MODULE);
     let term = modules.iter().any(|m| m.id().as_str() == TERMINAL_MODULE);
-    let any_extra = on || ai || logs || term;
+    let files = modules.iter().any(|m| m.id().as_str() == FILES_MODULE);
+    let any_extra = on || ai || logs || term || files;
     let when_ai = |lines: Vec<String>| if ai { lines } else { Vec::new() };
     let when_logs = |lines: Vec<String>| if logs { lines } else { Vec::new() };
     let when_term = |lines: Vec<String>| if term { lines } else { Vec::new() };
+    let when_files = |lines: Vec<String>| if files { lines } else { Vec::new() };
     // `?;` after a setup step that is followed by another one.
     let semi_ai = if term { "?;" } else { "" };
     // Extra `.chain(..)` calls for the test lists, in a fixed order.
@@ -235,6 +263,14 @@ pub fn starter_tokens(
     if term {
         chain.push_str(".chain(&TERMINAL_COMMAND_NAMES)");
         extra_len.push_str(" + TERMINAL_COMMAND_NAMES.len()");
+    }
+    if files {
+        chain.push_str(".chain(&FILES_READ_COMMAND_NAMES)");
+        extra_len.push_str(" + FILES_READ_COMMAND_NAMES.len()");
+        if file_write {
+            chain.push_str(".chain(&FILES_WRITE_COMMAND_NAMES)");
+            extra_len.push_str(" + FILES_WRITE_COMMAND_NAMES.len()");
+        }
     }
     let loop_expr = if any_extra {
         chain.clone()
@@ -269,6 +305,8 @@ pub fn starter_tokens(
                 // the desktop operation engine, so only provisioning apps get it.
                 let extra = match (m.entry.tauri_feature, on && m.id().as_str() == AI_MODULE) {
                     (true, true) => ", features = [\"records\"]",
+                    // File write commands exist only in builds with `write`.
+                    (true, false) if m.entry.files && file_write => ", features = [\"write\"]",
                     (true, false) => ", features = [\"tauri\"]",
                     (false, _) => "",
                 };
@@ -291,17 +329,27 @@ pub fn starter_tokens(
     } else {
         Vec::new()
     };
-    let mut later = permission_groups(&[ai_names, logs_names, term_names]).into_iter();
+    let mut files_names: Vec<&str> = if files {
+        FILES_READ_COMMANDS.to_vec()
+    } else {
+        Vec::new()
+    };
+    if files && file_write {
+        files_names.extend(FILES_WRITE_COMMANDS);
+    }
+    let mut later =
+        permission_groups(&[ai_names, logs_names, term_names, files_names.clone()]).into_iter();
     let ai_perms = later.next().unwrap_or_default();
     let logs_perms = later.next().unwrap_or_default();
     let term_perms = later.next().unwrap_or_default();
+    let files_perms = later.next().unwrap_or_default();
     Tokens::default()
         .inline("product_name", product_name)
         .inline("identifier", identifier)
         .inline("package_name", package_name)
         .inline("lib_name", lib_name)
         .inline("setup_try", if on || ai || term { "?;" } else { "" })
-        .inline("capability_note", capability_note(logs, term))
+        .inline("capability_note", capability_note(logs, term, files))
         .inline("command_names_iter", chain)
         .inline("command_names_loop", loop_expr)
         .inline("command_names_len", extra_len)
@@ -335,7 +383,7 @@ pub fn starter_tokens(
                 names()
                     .enumerate()
                     .map(|(i, n)| {
-                        let sep = if i == last && !(ai || logs || term) { "" } else { "," };
+                        let sep = if i == last && !(ai || logs || term || files) { "" } else { "," };
                         format!("\"allow-{}\"{sep}", n.replace('_', "-"))
                     })
                     .collect(),
@@ -393,12 +441,16 @@ pub fn starter_tokens(
         )
         .lines(
             "dialog_plugin",
-            when_logs(vec![
-                "// Rust API only (log export). No window is granted `dialog:` permissions.".to_owned(),
+            if logs || files {
+                vec![
+                "// Rust API only (log export, file transfers). No window is granted `dialog:` permissions.".to_owned(),
                 ".plugin(tauri_plugin_dialog::init())".to_owned(),
-            ]),
+                ]
+            } else {
+                Vec::new()
+            },
         )
-        .lines("dialog_dep", when_logs(vec!["tauri-plugin-dialog = \"2\"".to_owned()]))
+        .lines("dialog_dep", if logs || files { vec!["tauri-plugin-dialog = \"2\"".to_owned()] } else { Vec::new() })
         .lines(
             "logs_handlers",
             when_logs(LOGS_COMMANDS.iter().map(|n| format!("{LOGS_PATH}::commands::{n},")).collect()),
@@ -433,6 +485,34 @@ pub fn starter_tokens(
             when_term(vec![format!(
                 "use {TERMINAL_PATH}::commands::COMMAND_NAMES as TERMINAL_COMMAND_NAMES;"
             )]),
+        )
+        .lines(
+            "files_handlers",
+            when_files(
+                files_names
+                    .iter()
+                    .map(|n| format!("{FILES_PATH}::commands::{n},"))
+                    .collect(),
+            ),
+        )
+        .lines(
+            "files_build_names",
+            when_files(files_names.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines("files_permissions", files_perms)
+        .lines(
+            "files_test_uses",
+            when_files({
+                let mut v = vec![format!(
+                    "use {FILES_PATH}::commands::READ_COMMAND_NAMES as FILES_READ_COMMAND_NAMES;"
+                )];
+                if file_write {
+                    v.push(format!(
+                        "use {FILES_PATH}::commands::WRITE_COMMAND_NAMES as FILES_WRITE_COMMAND_NAMES;"
+                    ));
+                }
+                v
+            }),
         )
         .lines(
             "terminal_npm_deps",
@@ -710,16 +790,16 @@ mod tests {
     fn capability_description_matches_logs_and_terminal() {
         // Apps without logs or the terminal keep the starter's sentence.
         assert_eq!(
-            capability_note(false, false),
+            capability_note(false, false, false),
             "No fs, shell, http, opener or dialog plugins."
         );
-        let logs = capability_note(true, false);
+        let logs = capability_note(true, false, false);
         assert!(logs.contains("save dialog is opened from Rust only"));
         assert!(!logs.contains("dialog plugins.") && !logs.contains("terminal"));
-        let term = capability_note(false, true);
+        let term = capability_note(false, true, false);
         assert!(term.contains("interactive shell") && term.contains("ADR-0008"));
         assert!(!term.contains("save dialog"));
-        let both = capability_note(true, true);
+        let both = capability_note(true, true, false);
         assert!(both.contains("save dialog") && both.contains("ADR-0008"));
         // No JSON-breaking characters in the description.
         assert!(!both.contains('"') && !both.contains('\\'));
@@ -767,6 +847,85 @@ mod tests {
         assert!(out.contains("})?;\n"), "{out}");
     }
     #[test]
+    fn files_tokens_have_read_commands_and_write_only_with_the_flag() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let ids = [ModuleId::parse("ssh-filesystem").unwrap()];
+        let m = resolve_modules(&catalog(), &ids, false).unwrap();
+        let probe = "{{dialog_plugin}}\n{{dialog_dep}}\n{{module_deps}}\n{{files_handlers}}\n{{files_build_names}}\n{{files_permissions}}\n{{files_test_uses}}\n[{{command_names_iter}}]\n{{capability_note}}\n";
+        let tk = |w| {
+            starter_tokens(
+                "Acme Ops",
+                "dev.example.acme",
+                "acme-ops",
+                "acme_ops",
+                &src,
+                &m,
+                w,
+            )
+        };
+        let ro = render(probe, &tk(false)).unwrap();
+        assert!(
+            ro.contains("tauri_plugin_dialog::init()")
+                && ro.contains("tauri-plugin-dialog = \"2\"")
+        );
+        assert!(
+            ro.contains("features = [\"tauri\"]") && !ro.contains("write"),
+            "{ro}"
+        );
+        assert!(ro.contains("ossiframe_mod_ssh_filesystem::commands::files_set_mode,"));
+        assert!(
+            ro.contains("\"allow-files-set-mode\"\n"),
+            "last permission has no comma: {ro}"
+        );
+        assert!(
+            !ro.contains("WRITE") && !ro.contains("files_upload") && !ro.contains("files_delete"),
+            "{ro}"
+        );
+        let rw = render(probe, &tk(true)).unwrap();
+        assert!(rw.contains("features = [\"write\"]"), "{rw}");
+        for n in FILES_READ_COMMANDS.iter().chain(&FILES_WRITE_COMMANDS) {
+            assert!(rw.contains(&format!("commands::{n},")), "{n}");
+            assert!(rw.contains(&format!("\"{n}\",")), "{n}");
+        }
+        assert!(rw.contains("\"allow-files-delete\"\n"), "{rw}");
+        assert!(
+            rw.contains("FILES_WRITE_COMMAND_NAMES.len()")
+                || rw.contains(".chain(&FILES_WRITE_COMMAND_NAMES)")
+        );
+        assert!(rw.contains("ADR-0009"));
+    }
+    #[test]
+    fn files_command_lists_equal_the_module_source() {
+        let src = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../modules/ssh-filesystem/src/commands.rs"),
+        )
+        .unwrap();
+        for (marker, expected) in [
+            (
+                "pub const READ_COMMAND_NAMES: [&str; 8] = [",
+                FILES_READ_COMMANDS.to_vec(),
+            ),
+            (
+                "pub const WRITE_COMMAND_NAMES: [&str; 5] = [",
+                FILES_WRITE_COMMANDS.to_vec(),
+            ),
+        ] {
+            let block = src.split(marker).nth(1).expect(marker);
+            let names: Vec<&str> = block
+                .split("];")
+                .next()
+                .unwrap()
+                .split('"')
+                .skip(1)
+                .step_by(2)
+                .collect();
+            assert_eq!(names, expected, "{marker}");
+        }
+    }
+    #[test]
     fn logs_and_terminal_command_lists_equal_the_module_sources() {
         for (file, count, expected) in [
             ("linux-logs", 1, LOGS_COMMANDS.to_vec()),
@@ -808,6 +967,7 @@ mod tests {
             "acme_ops",
             source,
             &m,
+            false,
         )
     }
 
