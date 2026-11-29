@@ -67,6 +67,25 @@ function Banner({ tone, children, action }: { tone: "info" | "warn"; children: R
   );
 }
 
+/** Small dot that says what state the session is in, with a text alternative. */
+function SessionDot({ status, reason }: { status: TerminalTab["status"]; reason: TerminalCloseReason | null }) {
+  const [color, text] =
+    status === "open"
+      ? ["bg-ok", "Connected"]
+      : status === "closed"
+        ? [reason === "exited" || reason === "closedByUser" ? "bg-fg-faint" : "bg-warn", "Ended"]
+        : ["bg-info animate-pulse", "Starting"];
+  return (
+    <span role="img" aria-label={text} title={text} className={cn("size-2 shrink-0 rounded-full", color)} />
+  );
+}
+
+function sessionText(t: TerminalTab): string {
+  if (t.status === "open") return t.user ? `${t.user} · connected` : "connected";
+  if (t.status === "closed") return "session ended";
+  return "starting…";
+}
+
 /** The Terminal tab of Deploy and of generated apps that opt in. */
 export function TerminalPage({ serverId, connected }: { serverId: string; connected: boolean }) {
   const tabs = useTerminalTabs(serverId);
@@ -192,23 +211,6 @@ export function TerminalPage({ serverId, connected }: { serverId: string; connec
               New terminal
             </Button>
           </div>
-          <div className="ml-auto flex items-center gap-1 pb-1">
-            <Button size="sm" variant="ghost" disabled={!active} onClick={() => active && copySelection(active.id)}>
-              Copy
-            </Button>
-            <Button size="sm" variant="ghost" disabled={!active || active.status !== "open"} onClick={() => void pasteFromClipboard()}>
-              Paste
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!active}
-              onClick={() => setFull((f) => !f)}
-              title={full ? "Esc outside the terminal, or Shift+Esc inside it" : "Full screen"}
-            >
-              {full ? "Exit full screen" : "Full screen"}
-            </Button>
-          </div>
         </div>
       )}
       {tabs.length === 0 && connected && (
@@ -219,9 +221,6 @@ export function TerminalPage({ serverId, connected }: { serverId: string; connec
         />
       )}
       {note && <Banner tone="warn">{note}</Banner>}
-      {active?.status === "open" && active.user !== null && (
-        <Banner tone="info">Commands you type run directly on the server as {active.user}. Ossiframe does not review them.</Banner>
-      )}
       {active?.status === "open" && active.operationActive && (
         <Banner tone="warn">An Ossiframe operation is running or needs review on this server. Commands you type here can interfere with it.</Banner>
       )}
@@ -240,11 +239,40 @@ export function TerminalPage({ serverId, connected }: { serverId: string; connec
         </Banner>
       )}
       {active && (
-        <div
-          data-terminal
-          className={cn("min-h-0 rounded-md border border-border bg-surface p-2", full ? "flex-1" : "h-[480px]")}
-        >
-          <TerminalView key={active.id} tabId={active.id} onPaste={requestPaste} onExitFullscreen={() => setFull(false)} />
+        <div className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg border border-border-strong shadow-sm", full && "flex-1")}>
+          <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border bg-sidebar px-3">
+            <SessionDot status={active.status} reason={active.reason} />
+            <span className="min-w-0 truncate text-body font-medium text-fg">{active.title}</span>
+            <span className="min-w-0 truncate font-mono text-label text-fg-muted">{sessionText(active)}</span>
+            <div className="ml-auto flex shrink-0 items-center gap-1">
+              <Button size="sm" variant="ghost" disabled={!active} onClick={() => active && copySelection(active.id)}>
+                <icons.Copy aria-hidden size={14} />
+                Copy
+              </Button>
+              <Button size="sm" variant="ghost" disabled={active.status !== "open"} onClick={() => void pasteFromClipboard()}>
+                <icons.ClipboardPaste aria-hidden size={14} />
+                Paste
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                onClick={() => setFull((f) => !f)}
+                title={full ? "Esc outside the terminal, or Shift+Esc inside it" : "Full screen"}
+              >
+                {full ? <icons.Minimize2 aria-hidden size={14} /> : <icons.Maximize2 aria-hidden size={14} />}
+                {full ? "Exit full screen" : "Full screen"}
+              </Button>
+            </div>
+          </div>
+          {active.status === "open" && active.user !== null && (
+            <p role="status" className="flex items-center gap-2 border-b border-border bg-info/8 px-3 py-1.5 text-label text-fg">
+              <Info aria-hidden size={14} className="shrink-0 text-info" />
+              Commands you type run directly on the server as {active.user}. Ossiframe does not review them.
+            </p>
+          )}
+          <div data-terminal className={cn("min-h-0 bg-[#fbfbfd] p-3 dark:bg-[#0c0c0f]", full ? "flex-1" : "h-[480px]")}>
+            <TerminalView key={active.id} tabId={active.id} onPaste={requestPaste} onExitFullscreen={() => setFull(false)} />
+          </div>
         </div>
       )}
       {full && (

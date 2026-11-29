@@ -73,9 +73,10 @@ export function SoftwarePage({ serverId, connected }: { serverId: string; connec
                 {
                   key: "select",
                   header: <span className="sr-only">Select</span>,
-                  className: "w-8 align-top",
+                  // Same vertical padding as the text cells, so the box sits on the first line of the name.
+                  className: "w-10 py-1.5 align-top",
                   cell: (c) => (
-                    <Checkbox aria-label={`Install ${c.title}`} checked={selection.includes(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} />
+                    <Checkbox className="mt-0.5" aria-label={`Install ${c.title}`} checked={selection.includes(c.id)} onChange={(e) => toggle(c.id, e.target.checked)} />
                   ),
                 },
                 {

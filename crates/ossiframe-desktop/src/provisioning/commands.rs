@@ -947,8 +947,8 @@ mod tests {
             );
             assert!(!crate::tauri_support::COMMAND_NAMES.contains(n));
         }
-        // The eleven S01/S02 shared commands plus `poll_operation` (S08).
-        assert_eq!(crate::tauri_support::COMMAND_NAMES.len(), 12);
+        // The eleven S01/S02 shared commands plus `poll_operation` (S08) and `list_ssh_keys` (S15).
+        assert_eq!(crate::tauri_support::COMMAND_NAMES.len(), 13);
     }
 
     #[test]

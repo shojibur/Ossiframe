@@ -104,6 +104,45 @@
   }
 }
 
+@layer components {
+  /* Token-coloured checkbox. The check mark is a mask in the accent foreground colour. */
+  .oss-checkbox {
+    appearance: none;
+    position: relative;
+    flex-shrink: 0;
+    width: 16px;
+    height: 16px;
+    cursor: pointer;
+    border: 1px solid var(--border-strong);
+    border-radius: 4px;
+    background-color: var(--surface);
+    transition: background-color 100ms, border-color 100ms;
+  }
+  .oss-checkbox:hover:not(:disabled) {
+    border-color: var(--fg-faint);
+  }
+  .oss-checkbox:checked,
+  .oss-checkbox:indeterminate {
+    border-color: var(--accent);
+    background-color: var(--accent);
+  }
+  .oss-checkbox:checked::after,
+  .oss-checkbox:indeterminate::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-color: var(--accent-fg);
+    -webkit-mask: var(--oss-check) center / 100% 100% no-repeat;
+    mask: var(--oss-check) center / 100% 100% no-repeat;
+  }
+  .oss-checkbox {
+    --oss-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M4 8.5l2.5 2.5L12 5.5' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  }
+  .oss-checkbox:indeterminate {
+    --oss-check: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path d='M4 8h8' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'/></svg>");
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   ::before,

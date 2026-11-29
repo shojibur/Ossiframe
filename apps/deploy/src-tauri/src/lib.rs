@@ -70,6 +70,7 @@ pub fn run() {
             commands::run_operation,
             commands::poll_operation,
             commands::list_modules,
+            commands::list_ssh_keys,
             provision::provision_components,
             provision::provision_preflight,
             provision::provision_create_plan,

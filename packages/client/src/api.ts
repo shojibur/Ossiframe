@@ -9,6 +9,7 @@ import type {
   ModuleInfo,
   ProfileInput,
   Server,
+  SshKeyInfo,
 } from "./types";
 
 export * from "./types";
@@ -54,6 +55,8 @@ export const api = {
   ) =>
     call<T | null>("poll_operation", { serverId, moduleId, operationId, args }),
   listModules: () => call<ModuleInfo[]>("list_modules"),
+  /** Private key files in `~/.ssh` (paths and names only; never contents). */
+  listSshKeys: () => call<SshKeyInfo[]>("list_ssh_keys"),
   cancelOperation: (serverId: string) =>
     call<void>("cancel_operation", { serverId }),
 };

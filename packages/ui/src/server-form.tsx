@@ -1,6 +1,6 @@
-import { useState, type FormEvent } from "react";
-import { api, type AuthKind, type IpcError, type ProfileInput, type Server } from "@ossiframe/client";
-import { Button, Dialog, Field, Input, Notice } from "@ossiframe/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { api, type AuthKind, type IpcError, type ProfileInput, type Server, type SshKeyInfo } from "@ossiframe/client";
+import { Button, Dialog, Field, Input, Notice, Select } from "@ossiframe/ui";
 import { errorMessage } from "./format";
 
 interface Props {
@@ -20,6 +20,34 @@ export function ServerForm({ open, server, onClose, onSaved }: Props) {
   );
   const [error, setError] = useState<IpcError | null>(null);
   const [busy, setBusy] = useState(false);
+  // Keys found in ~/.ssh. The list is only a convenience: "Other path…" always allows typing.
+  const [keys, setKeys] = useState<SshKeyInfo[]>([]);
+  const [custom, setCustom] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    let live = true;
+    api
+      .listSshKeys()
+      .then((found) => {
+        if (!live) return;
+        setKeys(found);
+        // A new profile starts on the first detected key; a saved path that is not listed stays typed.
+        setForm((p) => {
+          const listed = found.some((k) => k.path === p.keyPath);
+          if (server === null && !listed && found[0] && p.keyPath === empty.keyPath) return { ...p, keyPath: found[0].path };
+          return p;
+        });
+        setCustom((c) => c || (server !== null && server.keyPath !== null && !found.some((k) => k.path === server.keyPath)));
+      })
+      .catch(() => {
+        if (live) setCustom(true);
+      });
+    return () => {
+      live = false;
+    };
+  }, [open, server]);
+  const listed = keys.some((k) => k.path === form.keyPath);
+  const showTyped = custom || keys.length === 0 || !listed;
 
   const fieldError = (f: string) => (error?.kind === "validation" && error.field === f ? error.message : undefined);
   const set = <K extends keyof ProfileInput>(k: K, v: ProfileInput[K]) => setForm((p) => ({ ...p, [k]: v }));
@@ -73,9 +101,43 @@ export function ServerForm({ open, server, onClose, onSaved }: Props) {
           ))}
         </fieldset>
         {form.authKind === "keyFile" && (
-          <Field label="Private key path" error={fieldError("keyPath")} hint="Absolute path or ~/… The key file stays on this computer.">
-            {(p) => <Input {...p} value={form.keyPath ?? ""} onChange={(e) => set("keyPath", e.target.value)} spellCheck={false} className="font-mono" />}
-          </Field>
+          <>
+            {keys.length > 0 && (
+              <Field label="Private key" hint="Keys found in ~/.ssh on this computer. Choose Other path to type one.">
+                {(p) => (
+                  <Select
+                    {...p}
+                    value={showTyped ? "__other" : (form.keyPath ?? "")}
+                    onChange={(e) => {
+                      if (e.target.value === "__other") {
+                        setCustom(true);
+                      } else {
+                        setCustom(false);
+                        set("keyPath", e.target.value);
+                      }
+                    }}
+                  >
+                    {keys.map((k) => (
+                      <option key={k.path} value={k.path}>
+                        {k.name}
+                        {k.kind ? ` (${k.kind})` : ""}
+                      </option>
+                    ))}
+                    <option value="__other">Other path…</option>
+                  </Select>
+                )}
+              </Field>
+            )}
+            {showTyped && (
+              <Field
+                label="Private key path"
+                error={fieldError("keyPath")}
+                hint={keys.length === 0 ? "No keys found in ~/.ssh. Enter an absolute path or ~/… The key file stays on this computer." : "Absolute path or ~/… The key file stays on this computer."}
+              >
+                {(p) => <Input {...p} value={form.keyPath ?? ""} onChange={(e) => set("keyPath", e.target.value)} spellCheck={false} className="font-mono" />}
+              </Field>
+            )}
+          </>
         )}
         <p className="text-label text-fg-muted">You are asked for a password or key passphrase when connecting. Saving it to the OS keychain is optional.</p>
         {endpointChanged && <Notice tone="warn">Changing the host or port disconnects the server and removes its pinned host key. You must verify the new fingerprint.</Notice>}

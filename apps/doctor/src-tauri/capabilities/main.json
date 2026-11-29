@@ -17,6 +17,7 @@
     "allow-run-operation",
     "allow-poll-operation",
     "allow-list-modules",
+    "allow-list-ssh-keys",
     "allow-audit-build-report",
     "allow-audit-save-report",
     "allow-logs-save",

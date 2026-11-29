@@ -16,7 +16,8 @@
     "allow-cancel-operation",
     "allow-run-operation",
     "allow-poll-operation",
-    "allow-list-modules"{{permissions_comma}}
+    "allow-list-modules",
+    "allow-list-ssh-keys"{{permissions_comma}}
     {{provision_permissions}}
     {{ai_permissions}}
     {{logs_permissions}}

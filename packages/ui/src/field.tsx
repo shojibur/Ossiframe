@@ -37,8 +37,14 @@ export interface CheckboxProps extends Omit<InputHTMLAttributes<HTMLInputElement
 }
 
 export const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox({ label, className, ...props }, ref) {
+  // Drawn by `.oss-checkbox` in theme.css with tokens, so it looks the same in light and dark.
   const box = (
-    <input ref={ref} type="checkbox" className={cn(`size-3.5 shrink-0 accent-accent ${focusRing} ${disabled}`, className)} {...props} />
+    <input
+      ref={ref}
+      type="checkbox"
+      className={cn("oss-checkbox", focusRing, disabled, className)}
+      {...props}
+    />
   );
   if (label === undefined) return box;
   return (

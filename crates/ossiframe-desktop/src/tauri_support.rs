@@ -27,6 +27,7 @@ pub const COMMAND_NAMES: &[&str] = &[
     "run_operation",
     "poll_operation",
     "list_modules",
+    "list_ssh_keys",
 ];
 
 /// Per-app settings for [`setup`].
@@ -264,6 +265,12 @@ pub mod commands {
             args.unwrap_or(serde_json::Value::Null),
         )
         .await
+    }
+
+    /// Private key files in `~/.ssh` (names and paths only), for the server form.
+    #[tauri::command]
+    pub async fn list_ssh_keys() -> Result<Vec<crate::ssh_keys::SshKeyDto>, IpcError> {
+        Ok(crate::ssh_keys::list_ssh_keys())
     }
 
     /// Registered modules and their operations.

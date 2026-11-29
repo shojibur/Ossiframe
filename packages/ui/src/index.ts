@@ -2,6 +2,8 @@ export { cn } from "./cn";
 export { Button, IconButton, type ButtonProps, type IconButtonProps } from "./button";
 export { Checkbox, Field, Input, Select, Textarea, type CheckboxProps } from "./field";
 export { Badge, Kbd, Shortcut, isMac, modKey, type BadgeTone } from "./badge";
+export { IconChip, Meter, Panel, StatTile, type ChipTone } from "./meter";
+export { CRITICAL_AT, WARN_AT, levelOf, type Level } from "./levels";
 export { Code, Metric, PageHeader, Section, Skeleton, Toolbar } from "./layout";
 export { Tabs, tabId, tabPanelId, type TabItem } from "./tabs";
 export { DataTable, type Column } from "./data-table";

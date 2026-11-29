@@ -43,6 +43,7 @@ pub fn run() {
             commands::run_operation,
             commands::poll_operation,
             commands::list_modules,
+            commands::list_ssh_keys,
             {{provision_handlers}}
             {{ai_handlers}}
             {{logs_handlers}}

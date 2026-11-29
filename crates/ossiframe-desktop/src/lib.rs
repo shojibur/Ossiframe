@@ -15,6 +15,7 @@ pub mod provisioning;
 pub mod remote_lock;
 pub mod service;
 pub mod session;
+pub mod ssh_keys;
 pub mod store;
 #[cfg(feature = "tauri")]
 pub mod tauri_support;

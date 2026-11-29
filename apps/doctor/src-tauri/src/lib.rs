@@ -58,6 +58,7 @@ pub fn run() {
             commands::run_operation,
             commands::poll_operation,
             commands::list_modules,
+            commands::list_ssh_keys,
             audit::audit_build_report,
             audit::audit_save_report,
             logs::logs_save,

@@ -9,16 +9,19 @@ import {
   ErrorState,
   KeyValue,
   LoadingState,
-  Metric,
+  Meter,
   Mono,
   Notice,
   Section,
+  StatTile,
   UnavailableState,
+  icons,
   diskUsedPercent,
   duration,
   gib,
   kbToGib,
   localTime,
+  IconChip,
 } from "@ossiframe/ui";
 import { loadServerInfo, useServerEntry, type ServerEntry } from "./info-store";
 
@@ -53,30 +56,37 @@ function osText(info: ServerInfo): string | null {
 
 const NA = <span className="text-fg-faint">n/a</span>;
 
-/** Key metrics from the inventory: uptime, CPU, memory, root filesystem. Renders `Metric`s for a grid parent. */
+/** Key metrics from the inventory: uptime, CPU, memory, root filesystem. Renders tiles for a grid parent. */
 export function InventoryMetrics({ info }: { info: ServerInfo }) {
   const memUsedKb =
     info.memoryTotalKb !== null && info.memoryAvailableKb !== null
       ? info.memoryTotalKb - info.memoryAvailableKb
       : null;
+  const memPercent =
+    memUsedKb !== null && info.memoryTotalKb
+      ? (memUsedKb / info.memoryTotalKb) * 100
+      : null;
   const fs = info.rootFs;
+  const fsPercent = fs ? diskUsedPercent(fs.usedBytes, fs.availableBytes) : null;
   return (
     <>
-      <Metric
+      <StatTile
+        icon={<icons.Clock size={16} />}
+        tone="info"
         label="Uptime"
         value={info.uptimeSeconds !== null ? duration(info.uptimeSeconds) : NA}
-        sub={info.uptimeSeconds === null ? "unavailable" : undefined}
+        sub={info.uptimeSeconds === null ? "unavailable" : "since the last boot"}
       />
-      <Metric
-        label="CPUs"
-        value={info.cpuCount ?? NA}
-        sub={
-          info.cpuUsagePercent !== null
-            ? `${info.cpuUsagePercent.toFixed(0)}% in use`
-            : "usage not measured"
-        }
+      <StatTile
+        icon={<icons.Cpu size={16} />}
+        label={info.cpuCount !== null ? `CPU · ${info.cpuCount} ${info.cpuCount === 1 ? "core" : "cores"}` : "CPU"}
+        value={info.cpuUsagePercent !== null ? `${info.cpuUsagePercent.toFixed(0)}%` : NA}
+        percent={info.cpuUsagePercent}
+        sub={info.cpuUsagePercent !== null ? "in use (one second sample)" : "usage not measured"}
       />
-      <Metric
+      <StatTile
+        icon={<icons.MemoryStick size={16} />}
+        tone="ok"
         label={memUsedKb !== null ? "Memory in use" : "Memory"}
         value={
           memUsedKb !== null
@@ -85,17 +95,21 @@ export function InventoryMetrics({ info }: { info: ServerInfo }) {
               ? kbToGib(info.memoryTotalKb)
               : NA
         }
+        percent={memUsedKb !== null ? memPercent : undefined}
         sub={
           info.memoryTotalKb !== null
             ? memUsedKb !== null
-              ? `of ${kbToGib(info.memoryTotalKb)}`
+              ? `of ${kbToGib(info.memoryTotalKb)}${memPercent !== null ? ` · ${memPercent.toFixed(0)}%` : ""}`
               : "available not reported"
             : "unavailable"
         }
       />
-      <Metric
+      <StatTile
+        icon={<icons.HardDrive size={16} />}
+        tone="info"
         label="Root filesystem"
         value={fs ? pct(fs) : NA}
+        percent={fs ? fsPercent : undefined}
         sub={
           fs
             ? `${gib(fs.usedBytes)} of ${gib(fs.totalBytes)} used`
@@ -103,6 +117,21 @@ export function InventoryMetrics({ info }: { info: ServerInfo }) {
         }
       />
     </>
+  );
+}
+
+/** Who this server is: host name, operating system, kernel and architecture, at a glance. */
+function Identity({ info }: { info: ServerInfo }) {
+  const parts = [osText(info), info.kernel ? `Linux ${info.kernel}` : null, info.arch].filter(Boolean);
+  if (!info.hostname && parts.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3">
+      <IconChip icon={<icons.Server size={18} />} className="size-10" />
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-title font-semibold text-fg">{info.hostname ?? "Server"}</span>
+        {parts.length > 0 && <span className="truncate text-body text-fg-muted">{parts.join(" · ")}</span>}
+      </div>
+    </div>
   );
 }
 
@@ -176,6 +205,17 @@ function Filesystems({ info }: { info: ServerInfo }) {
             header: "Available",
             align: "right",
             cell: (f) => gib(f.availableBytes),
+          },
+          {
+            key: "usage",
+            header: "Usage",
+            className: "w-40",
+            cell: (f) => (
+              <Meter
+                value={diskUsedPercent(f.usedBytes, f.availableBytes)}
+                label={`${f.mount} used`}
+              />
+            ),
           },
         ]}
       />
@@ -323,8 +363,9 @@ export function Overview({
   const entry = useServerEntry(serverId);
   return (
     <div className="flex flex-col gap-5">
+      {entry.info && <Identity info={entry.info.info} />}
       {entry.info && (
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-4">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
           <InventoryMetrics info={entry.info.info} />
         </div>
       )}

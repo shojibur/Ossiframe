@@ -16,6 +16,7 @@ fn main() {
         "run_operation",
         "poll_operation",
         "list_modules",
+        "list_ssh_keys",
         // Doctor-only.
         "audit_build_report",
         "audit_save_report",

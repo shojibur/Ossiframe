@@ -5,7 +5,8 @@ import {
   DataTable,
   EmptyState,
   KeyValue,
-  Metric,
+  StatTile,
+  icons,
   Mono,
   Notice,
   PageLink,
@@ -281,11 +282,21 @@ function FindingsMetric({
   const endpoint = useServerEndpoint(serverId, connected);
   const entry = useScanEntry(serverId, endpoint ?? "");
   if (entry.scanId === 0)
-    return <Metric label="Findings" value={NA} sub="no assessment run" />;
+    return (
+      <StatTile
+        icon={<icons.ShieldCheck size={16} />}
+        tone="warn"
+        label="Findings"
+        value={NA}
+        sub="no assessment run"
+      />
+    );
   const sum = summarize(entry);
   const running = entry.state === "running";
   return (
-    <Metric
+    <StatTile
+      icon={<icons.ShieldAlert size={16} />}
+      tone={sum.severities.critical + sum.severities.high > 0 ? "danger" : "warn"}
       label="Findings"
       value={sum.outcomes.finding}
       sub={`${sum.severities.critical} critical, ${sum.severities.high} high${running ? " so far" : ""}`}
@@ -303,7 +314,7 @@ export function DoctorOverview({
   const inventory = useServerEntry(serverId);
   return (
     <div className="flex flex-col gap-5">
-      <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-x-6 gap-y-4">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
         {inventory.info ? (
           <InventoryMetrics info={inventory.info.info} />
         ) : null}

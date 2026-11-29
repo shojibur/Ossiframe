@@ -5,18 +5,23 @@ import {
   DataTable,
   DisconnectedState,
   LoadingState,
-  Metric,
+  IconChip,
+  Meter,
   MetricChart,
   Notice,
+  Panel,
   Section,
   Select,
+  StatTile,
   Status,
   Toolbar,
   diskUsedPercent,
   duration,
   errorMessage,
+  icons,
   type Column,
 } from "@ossiframe/ui";
+import { assess, DISK_CRITICAL, DISK_WARN, type Assessment } from "./health";
 import {
   PROCESS_EVERY_N_TICKS,
   formatBytes,
@@ -127,6 +132,12 @@ const FS_COLUMNS: Column<Filesystem>[] = [
   { key: "used", header: "Used", align: "right", cell: (f) => formatBytes(f.usedBytes) },
   { key: "size", header: "Size", align: "right", cell: (f) => formatBytes(f.totalBytes) },
   { key: "use", header: "Use", align: "right", cell: (f) => orDash(diskUsedPercent(f.usedBytes, f.availableBytes), (p) => `${p}%`) },
+  {
+    key: "bar",
+    header: <span className="sr-only">Usage</span>,
+    className: "w-40",
+    cell: (f) => <Meter value={diskUsedPercent(f.usedBytes, f.availableBytes)} label={`${f.mount} used`} warnAt={DISK_WARN} criticalAt={DISK_CRITICAL} />,
+  },
 ];
 
 const PROC_COLUMNS: Column<ProcRow>[] = [
@@ -136,6 +147,41 @@ const PROC_COLUMNS: Column<ProcRow>[] = [
   { key: "cpu", header: "CPU (≈)", align: "right", cell: (p) => orDash(p.cpu, formatPercent) },
   { key: "mem", header: "Memory", align: "right", cell: (p) => formatBytes(p.rssKb * 1024) },
 ];
+
+const HEALTH_VIEW = {
+  ok: { icon: icons.CircleCheck, tone: "ok" as const, title: "Everything looks normal" },
+  warn: { icon: icons.TriangleAlert, tone: "warn" as const, title: "Worth keeping an eye on" },
+  critical: { icon: icons.CircleAlert, tone: "danger" as const, title: "Needs attention now" },
+  unknown: { icon: icons.CircleHelp, tone: "info" as const, title: "Not enough data yet" },
+};
+
+/** One plain-language answer to "is my server OK?", from the newest sample. */
+function HealthSummary({ a }: { a: Assessment }) {
+  const v = HEALTH_VIEW[a.level];
+  const Icon = v.icon;
+  return (
+    <section aria-label="Server health" className="flex items-start gap-3 rounded-lg border border-border bg-raised p-4">
+      <IconChip icon={<Icon size={18} />} tone={v.tone} className="size-10" />
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <h2 className="text-section font-semibold text-fg">{v.title}</h2>
+        {a.level === "ok" && <p className="text-body text-fg-muted">CPU, memory and disk space are all within normal range. This view updates as new samples arrive.</p>}
+        {a.findings.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {a.findings.map((f) => (
+              <li key={f.title} className="flex items-start gap-2 text-body">
+                <Status tone={f.level === "critical" ? "error" : "warn"}>
+                  <span className="font-medium">{f.title}.</span>
+                  <span className="ml-1 text-fg-muted">{f.detail}</span>
+                </Status>
+              </li>
+            ))}
+          </ul>
+        )}
+        {a.unknown.length > 0 && <p className="text-label text-fg-muted">Not checked yet: {a.unknown.join(", ")}.</p>}
+      </div>
+    </section>
+  );
+}
 
 export function Monitoring({ serverId, connected }: { serverId: string; connected: boolean }) {
   const s = useMonitoring(serverId);
@@ -181,7 +227,6 @@ export function Monitoring({ serverId, connected }: { serverId: string; connecte
         <span className="text-label text-fg-muted" role="status">
           {liveText}
           {s.observedAt && ` · observed ${new Date(s.observedAt).toLocaleTimeString()}`}
-          {s.entries.length > 0 && ` · ${s.entries.length} of 300 samples`}
         </span>
         {s.skipped > 0 && (
           <Status tone="warn">
@@ -200,79 +245,115 @@ export function Monitoring({ serverId, connected }: { serverId: string; connecte
 
       {last && (
         <>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-x-6 gap-y-3">
-            <Metric
-              label="CPU"
-              value={orDash(last.cpu, formatPercent)}
-              sub={last.cpu === null ? "needs two samples" : undefined}
-            />
-            <Metric label="Load (1 / 5 / 15 min)" value={last.load[0].toFixed(2)} sub={`${last.load[1].toFixed(2)} / ${last.load[2].toFixed(2)}`} />
-            <Metric
-              label="Memory"
-              value={orDash(memPct(last.memUsedKb, last.memTotalKb), formatPercent)}
-              sub={`${formatBytes(last.memUsedKb * 1024)} / ${formatBytes(last.memTotalKb * 1024)}`}
-            />
-            <Metric
-              label="Swap"
-              value={last.swapTotalKb === 0 ? "none" : orDash(memPct(last.swapUsedKb, last.swapTotalKb), formatPercent)}
-              sub={last.swapTotalKb === 0 ? "not configured" : `${formatBytes(last.swapUsedKb * 1024)} / ${formatBytes(last.swapTotalKb * 1024)}`}
-            />
-            <Metric label="Disk read" value={orDash(last.diskRead, formatRate)} />
-            <Metric label="Disk write" value={orDash(last.diskWrite, formatRate)} />
-            <Metric label="Network receive" value={orDash(last.netRx, formatRate)} />
-            <Metric label="Network transmit" value={orDash(last.netTx, formatRate)} />
-          </div>
-          <p className="text-label text-fg-muted">
-            Uptime {duration(last.uptime)}. Rates need two samples in a row, so they are blank after a gap, a reboot or a counter reset.
-          </p>
+          <HealthSummary a={assess(last, s.filesystems)} />
 
-          <div className="grid gap-x-6 gap-y-4 md:grid-cols-2 xl:grid-cols-3">
-            <MetricChart title="CPU usage" series={[{ label: "CPU %", points: col((e) => e.cpu) }]} format={(v) => `${v.toFixed(0)}%`} max={100} timeLabel={timeLabel} />
-            <MetricChart
-              title="Load average"
-              series={[
-                { label: "1 min", points: col((e) => e.load[0]) },
-                { label: "5 min", points: col((e) => e.load[1]) },
-                { label: "15 min", points: col((e) => e.load[2]) },
-              ]}
-              format={(v) => v.toFixed(1)}
-              timeLabel={timeLabel}
-            />
-            <MetricChart
-              title="Memory and swap used"
-              series={[
-                { label: "Memory %", points: col((e) => memPct(e.memUsedKb, e.memTotalKb)) },
-                { label: "Swap %", points: col((e) => memPct(e.swapUsedKb, e.swapTotalKb)) },
-              ]}
-              format={(v) => `${v.toFixed(0)}%`}
-              max={100}
-              timeLabel={timeLabel}
-            />
-            <div className="flex min-w-0 flex-col gap-1">
-              <MetricChart
-                title="Disk throughput"
-                series={[
-                  { label: "Read", points: col((e) => e.diskRead) },
-                  { label: "Write", points: col((e) => e.diskWrite) },
-                ]}
-                format={formatRate}
-                timeLabel={timeLabel}
+          <Section title="Processor and memory">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
+              <StatTile
+                icon={<icons.Cpu size={16} />}
+                label="CPU"
+                value={orDash(last.cpu, formatPercent)}
+                percent={last.cpu}
+                sub={last.cpu === null ? "needs two samples" : "busy right now"}
               />
-              <Devices list={last.disks} a="read" b="write" />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1">
-              <MetricChart
-                title="Network throughput"
-                series={[
-                  { label: "Receive", points: col((e) => e.netRx) },
-                  { label: "Transmit", points: col((e) => e.netTx) },
-                ]}
-                format={formatRate}
-                timeLabel={timeLabel}
+              <StatTile
+                icon={<icons.Gauge size={16} />}
+                tone="info"
+                label="Load (1 / 5 / 15 min)"
+                value={last.load[0].toFixed(2)}
+                sub={`${last.load[1].toFixed(2)} / ${last.load[2].toFixed(2)} averages`}
               />
-              <Devices list={last.interfaces} a="rx" b="tx" />
+              <StatTile
+                icon={<icons.MemoryStick size={16} />}
+                tone="ok"
+                label="Memory"
+                value={orDash(memPct(last.memUsedKb, last.memTotalKb), formatPercent)}
+                percent={memPct(last.memUsedKb, last.memTotalKb)}
+                sub={`${formatBytes(last.memUsedKb * 1024)} of ${formatBytes(last.memTotalKb * 1024)} used`}
+              />
+              <StatTile
+                icon={<icons.ArrowLeftRight size={16} />}
+                tone="info"
+                label="Swap"
+                value={last.swapTotalKb === 0 ? "none" : orDash(memPct(last.swapUsedKb, last.swapTotalKb), formatPercent)}
+                percent={last.swapTotalKb === 0 ? undefined : memPct(last.swapUsedKb, last.swapTotalKb)}
+                sub={last.swapTotalKb === 0 ? "not configured" : `${formatBytes(last.swapUsedKb * 1024)} of ${formatBytes(last.swapTotalKb * 1024)} used`}
+              />
             </div>
-          </div>
+          </Section>
+
+          <Section title="Disk and network">
+            <div className="grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] gap-3">
+              <StatTile icon={<icons.ArrowDownToLine size={16} />} tone="info" label="Disk read" value={orDash(last.diskRead, formatRate)} sub="data read from disk" />
+              <StatTile icon={<icons.ArrowUpFromLine size={16} />} tone="warn" label="Disk write" value={orDash(last.diskWrite, formatRate)} sub="data written to disk" />
+              <StatTile icon={<icons.ArrowDown size={16} />} tone="ok" label="Network receive" value={orDash(last.netRx, formatRate)} sub="data coming in" />
+              <StatTile icon={<icons.ArrowUp size={16} />} tone="accent" label="Network transmit" value={orDash(last.netTx, formatRate)} sub="data going out" />
+            </div>
+            <p className="text-label text-fg-muted">
+              Uptime {duration(last.uptime)}. Rates need two samples in a row, so they are blank after a gap, a reboot or a counter reset.
+            </p>
+          </Section>
+
+          <Section title="History" aside={`${s.entries.length} of 300 samples`}>
+            <div className="grid gap-3 md:grid-cols-2">
+              <Panel>
+                <MetricChart title="CPU usage" area current={orDash(last.cpu, formatPercent)} series={[{ label: "CPU %", points: col((e) => e.cpu) }]} format={(v) => `${v.toFixed(0)}%`} max={100} timeLabel={timeLabel} />
+              </Panel>
+              <Panel>
+                <MetricChart
+                  title="Load average"
+                  current={`${last.load[0].toFixed(2)} now`}
+                  series={[
+                    { label: "1 min", points: col((e) => e.load[0]) },
+                    { label: "5 min", points: col((e) => e.load[1]) },
+                    { label: "15 min", points: col((e) => e.load[2]) },
+                  ]}
+                  format={(v) => v.toFixed(1)}
+                  timeLabel={timeLabel}
+                />
+              </Panel>
+              <Panel>
+                <MetricChart
+                  title="Memory and swap used"
+                  area
+                  current={orDash(memPct(last.memUsedKb, last.memTotalKb), formatPercent)}
+                  series={[
+                    { label: "Memory %", points: col((e) => memPct(e.memUsedKb, e.memTotalKb)) },
+                    { label: "Swap %", points: col((e) => memPct(e.swapUsedKb, e.swapTotalKb)) },
+                  ]}
+                  format={(v) => `${v.toFixed(0)}%`}
+                  max={100}
+                  timeLabel={timeLabel}
+                />
+              </Panel>
+              <Panel>
+                <MetricChart
+                  title="Disk throughput"
+                  current={`${orDash(last.diskRead, formatRate)} read · ${orDash(last.diskWrite, formatRate)} write`}
+                  series={[
+                    { label: "Read", points: col((e) => e.diskRead) },
+                    { label: "Write", points: col((e) => e.diskWrite) },
+                  ]}
+                  format={formatRate}
+                  timeLabel={timeLabel}
+                />
+                <Devices list={last.disks} a="read" b="write" />
+              </Panel>
+              <Panel className="md:col-span-2">
+                <MetricChart
+                  title="Network throughput"
+                  current={`${orDash(last.netRx, formatRate)} in · ${orDash(last.netTx, formatRate)} out`}
+                  series={[
+                    { label: "Receive", points: col((e) => e.netRx) },
+                    { label: "Transmit", points: col((e) => e.netTx) },
+                  ]}
+                  format={formatRate}
+                  timeLabel={timeLabel}
+                />
+                <Devices list={last.interfaces} a="rx" b="tx" />
+              </Panel>
+            </div>
+          </Section>
         </>
       )}
 

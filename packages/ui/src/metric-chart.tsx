@@ -1,4 +1,4 @@
-import { useId, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useId, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { cn } from "./cn";
 import { focusRing } from "./styles";
 
@@ -18,6 +18,10 @@ export interface MetricChartProps {
   max?: number;
   /** Time of sample `index` for the hover readout, e.g. a local time string. Optional. */
   timeLabel?: (index: number) => string | null;
+  /** Shown in the title row while nothing is hovered, for example the newest value. */
+  current?: ReactNode;
+  /** Soft fill under the first series. */
+  area?: boolean;
   className?: string;
 }
 
@@ -53,6 +57,8 @@ export function MetricChart({
   format,
   max,
   timeLabel,
+  current,
+  area,
   className,
 }: MetricChartProps) {
   const hintId = useId();
@@ -112,6 +118,7 @@ export function MetricChart({
       <figcaption className="flex h-4 items-baseline justify-between gap-2 text-label text-fg-muted">
         <span className="shrink-0 font-medium">{title}</span>
         <span aria-live="polite" className="truncate tabular-nums text-fg">
+          {!readout && current !== undefined && <span className="font-semibold">{current}</span>}
           {readout && (
             <>
               <span className="text-fg-muted">{readout.time}</span>
@@ -170,6 +177,18 @@ export function MetricChart({
                 vectorEffect="non-scaling-stroke"
               />
             ))}
+            {area &&
+              series[0] &&
+              segments(series[0].points).map((seg, k) =>
+                seg.length < 2 ? null : (
+                  <path
+                    key={`area-${k}`}
+                    d={`${seg.map(([i, v], j) => `${j === 0 ? "M" : "L"}${xPct(i).toFixed(2)} ${yPct(v).toFixed(2)}`).join(" ")} L${xPct(seg[seg.length - 1]![0]).toFixed(2)} 100 L${xPct(seg[0]![0]).toFixed(2)} 100 Z`}
+                    className="fill-accent/10"
+                    stroke="none"
+                  />
+                ),
+              )}
             {series.map((s, si) =>
               segments(s.points).map((seg, k) => {
                 const d =

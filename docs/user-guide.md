@@ -20,7 +20,7 @@ Passwordless sudo is root-equivalent. Use it only on servers you control.
    - **Name**: a label for you.
    - **Host (IP or DNS name)** and **Port**.
    - **Username**.
-   - **Authentication**: **Private key file** or **Password**. For a key, enter the path to the key on your computer (an absolute path or `~/…`). The file stays where it is.
+   - **Authentication**: **Private key file** or **Password**. For a key, choose one of the private key files found in `~/.ssh` on your computer, or choose **Other path…** and type an absolute path or `~/…`. Only the file names are listed; Ossiframe never reads or sends the key itself here, and the file stays where it is.
 2. Select the server and connect. The app asks for the password or key passphrase. Tick **Save in the OS keychain after a successful login** to avoid being asked next time.
 Secrets are stored only in the macOS login keychain, never in the app's database. Changing authentication deletes the saved secret. Changing the host or port disconnects the server and removes its pinned host key, so you verify the fingerprint again. Removing a server deletes its profile, pinned key and saved secret from your computer. It does not touch the server.
 Encrypted keys (passphrase prompt) and the changed-host-key flow are **Not verified** live (release blockers).

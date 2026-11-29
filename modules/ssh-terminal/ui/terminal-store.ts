@@ -50,39 +50,63 @@ export interface Runtime {
   disposed: boolean;
 }
 
-/** xterm colours from the design tokens, read at runtime so light and dark both work. */
+/**
+ * xterm colours for the current theme. Full 16-colour palettes tuned for a light and a dark
+ * background, so `ls`, `git` and prompts stay readable; the cursor uses the accent token. The theme
+ * is read at runtime from `data-theme`, so both modes work.
+ */
 export function terminalTheme(): ITheme {
-  const css = getComputedStyle(document.documentElement);
+  const root = document.documentElement;
+  const dark = root.getAttribute("data-theme") === "dark";
+  const css = getComputedStyle(root);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const fg = v("--fg", "#18181b");
-  const bg = v("--surface", "#ffffff");
-  const danger = v("--danger", "#c62828");
-  const ok = v("--ok", "#1a7f37");
-  const warn = v("--warn", "#9a6700");
-  const info = v("--info", "#0b63ce");
-  const accent = v("--accent", "#4f5bd5");
+  if (dark) {
+    return {
+      background: "#0c0c0f",
+      foreground: "#e4e4ea",
+      cursor: v("--accent", "#8b93f2"),
+      cursorAccent: "#0c0c0f",
+      selectionBackground: "#33355a",
+      black: "#3b3b44",
+      red: "#f26d6a",
+      green: "#5fd068",
+      yellow: "#e2b340",
+      blue: "#6ea8fe",
+      magenta: "#c49bff",
+      cyan: "#4dd0e1",
+      white: "#d4d4dc",
+      brightBlack: "#6c6c78",
+      brightRed: "#ff8a86",
+      brightGreen: "#7ee787",
+      brightYellow: "#f2cc60",
+      brightBlue: "#8cbcff",
+      brightMagenta: "#d6b4ff",
+      brightCyan: "#7be0ee",
+      brightWhite: "#ffffff",
+    };
+  }
   return {
-    background: bg,
-    foreground: fg,
-    cursor: fg,
-    cursorAccent: bg,
-    selectionBackground: v("--border-strong", "#d4d4d9"),
-    black: v("--fg-faint", "#6c6c76"),
-    red: danger,
-    green: ok,
-    yellow: warn,
-    blue: info,
-    magenta: accent,
-    cyan: info,
-    white: v("--fg-muted", "#5c5c66"),
-    brightBlack: v("--fg-faint", "#6c6c76"),
-    brightRed: danger,
-    brightGreen: ok,
-    brightYellow: warn,
-    brightBlue: info,
-    brightMagenta: accent,
-    brightCyan: info,
-    brightWhite: fg,
+    background: "#fbfbfd",
+    foreground: "#1f1f26",
+    cursor: v("--accent", "#4f5bd5"),
+    cursorAccent: "#fbfbfd",
+    selectionBackground: "#cfd3f7",
+    black: "#3a3a44",
+    red: "#c62828",
+    green: "#1a7f37",
+    yellow: "#8a5a00",
+    blue: "#0b63ce",
+    magenta: "#7b3fb8",
+    cyan: "#0f7b8a",
+    white: "#8a8a96",
+    brightBlack: "#6c6c78",
+    brightRed: "#d93636",
+    brightGreen: "#238636",
+    brightYellow: "#9a6700",
+    brightBlue: "#1f6fe0",
+    brightMagenta: "#8e4ccf",
+    brightCyan: "#157f93",
+    brightWhite: "#2c2c34",
   };
 }
 let themeObserver: MutationObserver | null = null;
@@ -192,6 +216,9 @@ export function addTab(serverId: string): string | null {
     cursorBlink: true,
     fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
     fontSize: 13,
+    lineHeight: 1.25,
+    cursorStyle: "bar",
+    cursorWidth: 2,
     allowProposedApi: false,
     theme: terminalTheme(),
   });

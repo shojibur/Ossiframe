@@ -15,6 +15,7 @@ fn main() {
         "run_operation",
         "poll_operation",
         "list_modules",
+        "list_ssh_keys",
         {{provision_build_names}}
         {{ai_build_names}}
         {{logs_build_names}}

@@ -19,6 +19,7 @@ fn main() {
         "run_operation",
         "poll_operation",
         "list_modules",
+        "list_ssh_keys",
         // Provisioning.
         "provision_components",
         "provision_preflight",

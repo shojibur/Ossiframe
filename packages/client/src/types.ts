@@ -217,6 +217,15 @@ export interface OperationInfo {
   description: string;
 }
 
+/** A private key file found in `~/.ssh`. */
+export interface SshKeyInfo {
+  /** As stored in a profile, for example `~/.ssh/id_ed25519`. */
+  path: string;
+  name: string;
+  /** `ed25519`, `rsa`, `ecdsa`, `dsa` or null when unknown. */
+  kind: string | null;
+}
+
 export interface ModuleInfo {
   id: string;
   name: string;

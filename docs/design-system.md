@@ -56,7 +56,7 @@ WCAG 2 contrast ratios of the token pairs, computed from the values above. AA ne
 Known gap: `border-strong` on `surface` is 1.48 (light) and 1.59 (dark), below the 3:1 WCAG 1.4.11 suggests for control boundaries. Inputs are identified by their labels and placeholders; raising the border contrast is a follow-up.
 ## Components (`@ossiframe/ui`)
 - **Primitives:** `Button`, `IconButton`, `Input`, `Select`, `Textarea`, `Checkbox`, `Field`, `Badge`, `Kbd`, `Shortcut`, `Mono`, `Code`, `Skeleton`.
-- **Layout:** `PageHeader`, `Section`, `Toolbar`, `Tabs`, `DataTable` (keyboard rows, `selectedKey`), `KeyValue`, `Metric`, `MetricChart`, `ResizeHandle` and `useResizable`.
+- **Layout:** `PageHeader`, `Section`, `Toolbar`, `Tabs`, `DataTable` (keyboard rows, `selectedKey`), `KeyValue`, `Metric`, `StatTile`, `IconChip`, `Meter`, `Panel`, `MetricChart` (optional `area` fill and `current` value), `ResizeHandle` and `useResizable`.
 - **Status:** `Status`, `StatusBadge`, `StateBadge`, `SeverityBadge`, `Notice`.
 - **States:** `LoadingState`, `EmptyState`, `DisconnectedState`, `UnavailableState`, `ErrorState`.
 - **Dialogs and menus:** `Dialog`, `ConfirmDialog`, `ConfirmRemoveDialog`, `HostKeyDialog`, `HostKeyChangedDialog`, `CredentialDialog`, `Menu` and its items.
@@ -66,6 +66,13 @@ Known gap: `border-strong` on `surface` is 1.48 (light) and 1.59 (dark), below t
 Module pages declare `ModuleUi` with optional `group`, `section`, `icon` and `offline`. `offline: true` keeps a page reachable while disconnected, for pages that show stored data or recovery guidance (provisioning Operation and History, Applications, Doctor Reports).
 
 The component gallery opens at `#gallery` in development builds only and is removed from production bundles.
+### Status colour, bars and tiles (S15)
+- `Meter` is a usage bar (`role="meter"`). It is accent below 75%, warning from 75% and danger from 90% (`levelOf` in `@ossiframe/ui`). Filesystems use 85% and 95%. The value is always also written as text, so colour is never the only signal.
+- `StatTile` is an icon chip, a label, a large value, an optional sub-line and an optional `Meter`. Use it for the headline numbers of a page. `Panel` is a bordered block for a group or a chart.
+- `Checkbox` is drawn with tokens (`.oss-checkbox` in `theme.css`), so it looks the same in light and dark. Align it with the first line of a row by giving its cell the same vertical padding as the text cells.
+- Monitoring opens with a health summary computed by `assess` (`modules/linux-monitoring/ui/health.ts`): CPU and memory 75% warn, 90% critical; swap 50% warn; filesystems 85% warn, 95% critical. Missing values are reported as not checked, never guessed.
+- The terminal uses a complete 16-colour palette for light and for dark, read from `data-theme`.
+
 ## Keyboard
 | Keys                                           | Action                                                         |
 | ---------------------------------------------- | -------------------------------------------------------------- |
