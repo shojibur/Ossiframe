@@ -5,6 +5,7 @@
 //! the line. Unknown tokens and any `{{` left after substitution are errors.
 use crate::plan::{GIT_URL, OssiframeSource, ResolvedModule};
 use std::collections::BTreeMap;
+use std::path::Path;
 
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum RenderError {
@@ -97,6 +98,31 @@ fn toml_str(s: &str) -> String {
     format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\""))
 }
 
+/// A local path as it is written in a generated `Cargo.toml`.
+///
+/// On Windows, `canonicalize` returns a verbatim path (`\\?\C:\work`, or `\\?\UNC\host\share`), and
+/// `join` adds backslashes. Cargo and Windows both accept plain forward slashes, so the manifest gets
+/// `C:/work/crates/x` (or `//host/share/...`): no verbatim prefix, nothing to escape in TOML, and the
+/// same text on every platform. On other platforms a backslash is a legal file name character and is
+/// left alone.
+pub fn cargo_path(p: &Path) -> String {
+    to_cargo_path(&p.to_string_lossy(), cfg!(windows))
+}
+
+fn to_cargo_path(s: &str, windows: bool) -> String {
+    if !windows {
+        return s.to_owned();
+    }
+    let plain = if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
+        format!(r"\\{rest}")
+    } else if let Some(rest) = s.strip_prefix(r"\\?\") {
+        rest.to_owned()
+    } else {
+        s.to_owned()
+    };
+    plain.replace('\\', "/")
+}
+
 pub fn dep_line(name: &str, source: &OssiframeSource, repo_dir: &str, extra: &str) -> String {
     let src = match source {
         OssiframeSource::Git { rev } => {
@@ -104,7 +130,7 @@ pub fn dep_line(name: &str, source: &OssiframeSource, repo_dir: &str, extra: &st
         }
         OssiframeSource::Local { root } => {
             let p = root.join(repo_dir);
-            format!("path = {}", toml_str(&p.to_string_lossy()))
+            format!("path = {}", toml_str(&cargo_path(&p)))
         }
     };
     format!("{name} = {{ {src}{extra} }}")
@@ -1274,6 +1300,41 @@ mod tests {
                 "ossiframe-mod-linux-audit = { path = \"/work/Ossiframe/modules/linux-audit\", features = [\"tauri\"] }"
             ),
             "{out}"
+        );
+    }
+
+    #[test]
+    fn cargo_paths_are_plain_forward_slash_paths_on_windows() {
+        // Verbatim drive path from `canonicalize`, joined the way `dep_line` joins it.
+        assert_eq!(
+            to_cargo_path(r"\\?\C:\Users\me\Ossiframe\crates/ossiframe-core", true),
+            "C:/Users/me/Ossiframe/crates/ossiframe-core"
+        );
+        assert_eq!(
+            to_cargo_path(r"C:\Users\me\Ossiframe\modules\ssh-tunnel", true),
+            "C:/Users/me/Ossiframe/modules/ssh-tunnel"
+        );
+        assert_eq!(
+            to_cargo_path(r"\\?\UNC\build\share\Ossiframe\crates/x", true),
+            "//build/share/Ossiframe/crates/x"
+        );
+        assert_eq!(
+            to_cargo_path("/work/Ossiframe/crates/x", true),
+            "/work/Ossiframe/crates/x"
+        );
+        for p in [r"\\?\C:\a\b", r"C:\a\b", r"\\?\UNC\h\s\b", "/a/b"] {
+            let out = to_cargo_path(p, true);
+            assert!(!out.contains('\\') && !out.contains("?"), "{out}");
+            // The TOML string needs no escapes, so what Cargo reads is exactly what is shown.
+            assert_eq!(toml_str(&out), format!("\"{out}\""));
+        }
+    }
+
+    #[test]
+    fn other_platforms_leave_backslashes_in_paths_alone() {
+        assert_eq!(
+            to_cargo_path(r"/work/odd\name/x", false),
+            r"/work/odd\name/x"
         );
     }
 

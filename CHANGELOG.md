@@ -4,6 +4,15 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- Server form key picker: one read-only shared command, `list_ssh_keys`, lists private key files in `~/.ssh` (names only). Overview tiles and usage bars, a plain-language health summary in Monitoring, token-drawn checkboxes and a framed terminal. See [S15](docs/verification/s15-ui-ux-refinement.md).
+
+### Fixed
+
+- `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620).
+- Generated `Cargo.toml` files use forward-slash local paths on Windows.
+
 ## [0.1.0] - Unreleased
 
 First release. Not tagged yet; see [docs/release.md](docs/release.md).

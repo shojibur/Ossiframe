@@ -18,3 +18,5 @@
   - _Requirements: 7.3_
 - [ ] 9. Verification: required checks, remove old release bundles, rebuild Doctor, Deploy and the generated app, visual pass in both themes.
   - _Requirements: 6.1, 6.4, 7.1, 7.2_
+- [x] 10. CI follow-up: `curve25519-dalek` 5.1.0 for RUSTSEC-2026-0620; forward-slash Cargo paths for Windows in the generator; privacy and bounds review of `list_ssh_keys` (names only, 512 entries scanned, `spawn_blocking`). Record: `docs/verification/s15-ui-ux-refinement.md`.
+  - _Requirements: 1.3, 6.2_

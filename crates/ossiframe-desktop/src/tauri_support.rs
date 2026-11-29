@@ -270,7 +270,10 @@ pub mod commands {
     /// Private key files in `~/.ssh` (names and paths only), for the server form.
     #[tauri::command]
     pub async fn list_ssh_keys() -> Result<Vec<crate::ssh_keys::SshKeyDto>, IpcError> {
-        Ok(crate::ssh_keys::list_ssh_keys())
+        // Small, bounded file reads: kept off the async worker threads. A failed task is an empty list.
+        Ok(tokio::task::spawn_blocking(crate::ssh_keys::list_ssh_keys)
+            .await
+            .unwrap_or_default())
     }
 
     /// Registered modules and their operations.

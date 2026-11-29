@@ -3,6 +3,15 @@
 //! The listing is read-only and returns names and paths only. It reads at most the first line of a
 //! file (the key header) and never returns, logs or sends key contents. It never looks outside the
 //! `.ssh` directory: a symlink is listed only when it resolves to a regular file inside it.
+//!
+//! Privacy and bounds, checked by the tests below:
+//! - Output is `~/.ssh/<name>`, the name and a key type word. No absolute path (no user name), no
+//!   comment from a `.pub` file, no file content, and no error text. Failures give an empty list.
+//! - Work is bounded: at most `MAX_SCANNED` entries, 16 KiB per file, an 80 byte read of a private
+//!   candidate and a 512 byte read of its `.pub`, and `MAX_KEYS` results.
+//! - Only regular files are opened. A named pipe or device is skipped by the `stat` check first. (A
+//!   file swapped for a pipe between the check and the open would need write access to `~/.ssh`,
+//!   which already means the account is compromised.)
 
 use serde::Serialize;
 use std::fs::File;
@@ -13,6 +22,11 @@ use std::path::{Path, PathBuf};
 const MAX_KEY_BYTES: u64 = 16 * 1024;
 /// Most entries returned.
 const MAX_KEYS: usize = 50;
+/// Most directory entries examined. A normal `~/.ssh` has a handful; this bounds the work (one
+/// `canonicalize`, one `stat` and at most one 80 byte read per entry) when the directory is huge.
+const MAX_SCANNED: usize = 512;
+/// Names that are always checked, so the usual keys are found even in a directory over the cap.
+const WELL_KNOWN: [&str; 4] = ["id_ed25519", "id_ecdsa", "id_rsa", "id_dsa"];
 /// Bytes read from the start of a file to check the header.
 const HEADER_BYTES: usize = 80;
 
@@ -64,8 +78,18 @@ fn is_private_key_header(file: &Path) -> bool {
 }
 
 fn kind_from_pub(dir: &Path, name: &str) -> Option<String> {
+    let pub_path = dir.join(format!("{name}.pub"));
+    // Same rules as for keys: a regular, small file that stays inside the directory.
+    let real = pub_path.canonicalize().ok()?;
+    if real.parent() != Some(dir) {
+        return None;
+    }
+    let meta = std::fs::metadata(&real).ok()?;
+    if !meta.is_file() || meta.len() > MAX_KEY_BYTES {
+        return None;
+    }
     let mut text = String::new();
-    File::open(dir.join(format!("{name}.pub")))
+    File::open(real)
         .ok()?
         .take(512)
         .read_to_string(&mut text)
@@ -92,22 +116,33 @@ fn rank(name: &str) -> u8 {
 
 /// The same listing for an explicit directory, so tests do not depend on the real home.
 pub fn list_in(dir: &Path) -> Vec<SshKeyDto> {
+    list_in_limited(dir, MAX_SCANNED)
+}
+
+fn list_in_limited(dir: &Path, max_scanned: usize) -> Vec<SshKeyDto> {
     let Ok(root) = dir.canonicalize() else {
         return Vec::new();
     };
     let Ok(entries) = std::fs::read_dir(&root) else {
         return Vec::new();
     };
+    let mut names: Vec<String> = entries
+        .flatten()
+        .take(max_scanned)
+        .filter_map(|e| e.file_name().to_str().map(str::to_owned))
+        .collect();
+    for known in WELL_KNOWN {
+        if !names.iter().any(|n| n == known) && root.join(known).exists() {
+            names.push(known.to_owned());
+        }
+    }
     let mut out = Vec::new();
-    for entry in entries.flatten() {
-        let Some(name) = entry.file_name().to_str().map(str::to_owned) else {
-            continue;
-        };
+    for name in names {
         if skipped_name(&name) {
             continue;
         }
         // Resolve links and require the target to stay inside the directory.
-        let Ok(real) = entry.path().canonicalize() else {
+        let Ok(real) = root.join(&name).canonicalize() else {
             continue;
         };
         if real.parent() != Some(root.as_path()) {
@@ -177,6 +212,78 @@ mod tests {
         assert!(list_in(&d).is_empty());
         assert!(list_in(&d.join("does-not-exist")).is_empty());
         let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn output_is_names_only_and_never_leaks_paths_comments_or_content() {
+        let d = temp_dir("leak");
+        std::fs::write(d.join("id_ed25519"), KEY).unwrap();
+        std::fs::write(
+            d.join("id_ed25519.pub"),
+            "ssh-ed25519 AAAAC3Nza secret-comment-me@private-host\n",
+        )
+        .unwrap();
+        let keys = list_in(&d);
+        let json = serde_json::to_string(&keys).unwrap();
+        assert_eq!(
+            json,
+            r#"[{"path":"~/.ssh/id_ed25519","name":"id_ed25519","kind":"ed25519"}]"#
+        );
+        let home = std::env::temp_dir().to_string_lossy().into_owned();
+        assert!(!json.contains(&home) && !json.contains("secret-comment"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn a_header_alone_is_not_enough_and_long_lines_are_not_read_whole() {
+        let d = temp_dir("header");
+        // A first line that is far longer than the 80 byte read and never ends: not a header.
+        std::fs::write(
+            d.join("longline"),
+            "-----BEGIN ".to_owned() + &"x".repeat(10_000),
+        )
+        .unwrap();
+        // A real header followed by anything is accepted from the first line only.
+        std::fs::write(
+            d.join("real"),
+            "-----BEGIN RSA PRIVATE KEY-----\n\u{0}\u{1}garbage",
+        )
+        .unwrap();
+        let names: Vec<_> = list_in(&d).into_iter().map(|k| k.name).collect();
+        assert_eq!(names, ["real"]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[test]
+    fn work_is_bounded_but_the_usual_keys_are_always_found() {
+        let d = temp_dir("bounded");
+        for i in 0..40 {
+            std::fs::write(d.join(format!("k{i:03}")), KEY).unwrap();
+        }
+        std::fs::write(d.join("id_ed25519"), KEY).unwrap();
+        // Scanning only 5 entries: the cap is honoured, yet id_ed25519 is still probed by name.
+        let few = list_in_limited(&d, 5);
+        assert!(few.len() <= 6, "{}", few.len());
+        assert_eq!(few[0].name, "id_ed25519");
+        // The result list is capped too.
+        for i in 40..80 {
+            std::fs::write(d.join(format!("k{i:03}")), KEY).unwrap();
+        }
+        assert_eq!(list_in(&d).len(), MAX_KEYS);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_pub_link_to_another_file_gives_no_kind() {
+        let d = temp_dir("publink");
+        let outside = temp_dir("pubout");
+        std::fs::write(outside.join("other.pub"), "ssh-ed25519 AAAA x\n").unwrap();
+        std::fs::write(d.join("id_rsa"), KEY).unwrap();
+        std::os::unix::fs::symlink(outside.join("other.pub"), d.join("id_rsa.pub")).unwrap();
+        assert_eq!(list_in(&d)[0].kind, None);
+        let _ = std::fs::remove_dir_all(&d);
+        let _ = std::fs::remove_dir_all(&outside);
     }
 
     #[cfg(unix)]
