@@ -993,7 +993,7 @@ fn infra_html(o: &mut String, i: &Infra) {
             o,
             &[
                 (
-                    "Units (loaded ∪ installed)",
+                    "Units (loaded or installed)",
                     Some(s.units_loaded_or_installed.to_string()),
                 ),
                 ("Failed units", Some(s.failed_count.to_string())),

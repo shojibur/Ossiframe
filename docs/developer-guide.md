@@ -425,6 +425,8 @@ On pushes only, the `generated-projects` job generates four apps outside the che
 
 It checks that `readonly` exposes no provisioning, AI, terminal or log-export command and no xterm dependency, that `provision` has exactly ten provisioning commands in `lib.rs`, `build.rs` and the capability file, that `assistant` has exactly ten AI commands and no provisioning, and that `tools` has the six terminal commands and `logs_save` and no provisioning. Then it runs `cargo check`, `pnpm install`, `pnpm typecheck` and `pnpm build` in each app.
 
+`.github/workflows/windows.yml` is a separate build check for Windows x64. It runs on pushes to `main` that change code, and on demand. For Doctor and Deploy it runs `cargo check` and `tauri build --no-bundle`, and it runs the `ossiframe-cli` tests as information only. It is not part of the release and publishes nothing; a manual run keeps the unsigned `.exe` files for 7 days. Windows is not a supported platform ([known-limitations.md](known-limitations.md)).
+
 ## Read more
 
 - [architecture.md](architecture.md), [security.md](security.md), [roadmap.md](roadmap.md)

@@ -1,4 +1,11 @@
-import { CircleAlert, CircleCheck, CircleX, Info, Loader, Minus } from "lucide-react";
+import {
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Info,
+  Loader,
+  Minus,
+} from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./cn";
 
@@ -15,10 +22,23 @@ const icons = {
 } as const;
 
 /** Status is always an icon plus a text label, never color alone. */
-export function Status({ tone, children, className }: { tone: StatusTone; children: ReactNode; className?: string }) {
+export function Status({
+  tone,
+  children,
+  className,
+}: {
+  tone: StatusTone;
+  children: ReactNode;
+  className?: string;
+}) {
   const [Icon, color] = icons[tone];
   return (
-    <span className={cn("inline-flex items-center gap-1.5 text-label text-fg", className)}>
+    <span
+      className={cn(
+        "inline-flex items-center gap-1.5 align-middle text-label text-fg",
+        className,
+      )}
+    >
       <Icon aria-hidden size={14} className={cn("shrink-0", color)} />
       {children}
     </span>
@@ -26,11 +46,23 @@ export function Status({ tone, children, className }: { tone: StatusTone; childr
 }
 
 /** Existing name for `Status`. Same look. */
-export function StatusBadge({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function StatusBadge({
+  tone,
+  children,
+}: {
+  tone: Tone;
+  children: ReactNode;
+}) {
   return <Status tone={tone}>{children}</Status>;
 }
 
-export function Notice({ tone, children }: { tone: "error" | "warn" | "info"; children: ReactNode }) {
+export function Notice({
+  tone,
+  children,
+}: {
+  tone: "error" | "warn" | "info";
+  children: ReactNode;
+}) {
   const style = {
     error: "border-danger/50 bg-danger/10",
     warn: "border-warn/50 bg-warn/10",
@@ -38,7 +70,13 @@ export function Notice({ tone, children }: { tone: "error" | "warn" | "info"; ch
   }[tone];
   const [Icon, color] = icons[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("flex items-start gap-2 rounded-md border px-3 py-2 text-body text-fg", style)}>
+    <div
+      role={tone === "error" ? "alert" : "status"}
+      className={cn(
+        "flex items-start gap-2 rounded-md border px-3 py-2 text-body text-fg",
+        style,
+      )}
+    >
       <Icon aria-hidden size={14} className={cn("mt-0.5 shrink-0", color)} />
       <div className="min-w-0">{children}</div>
     </div>
@@ -60,6 +98,18 @@ export function KeyValue({ rows }: { rows: [string, ReactNode][] }) {
 }
 
 /** Monospace text for fingerprints, hosts and paths. */
-export function Mono({ children, className }: { children: ReactNode; className?: string }) {
-  return <code className={cn("font-mono text-label break-all select-all", className)}>{children}</code>;
+export function Mono({
+  children,
+  className,
+}: {
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <code
+      className={cn("font-mono text-label break-all select-all", className)}
+    >
+      {children}
+    </code>
+  );
 }

@@ -1,4 +1,4 @@
-import type { ModuleUi } from "@ossiframe/ui";
+import { icons, type ModuleUi } from "@ossiframe/ui";
 import { Overview } from "./Overview";
 import { clearServer, loadServerInfo, markStale } from "./info-store";
 
@@ -8,6 +8,7 @@ export { clearServer, loadServerInfo, markStale } from "./info-store";
 export const moduleUi: ModuleUi = {
   id: "linux-inventory",
   title: "Overview",
+  icon: icons.LayoutDashboard,
   Page: Overview,
 };
 

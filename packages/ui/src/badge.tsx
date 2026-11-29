@@ -15,7 +15,7 @@ const tones: Record<BadgeTone, string> = {
 /** Small neutral label. Colour only tints the border; the text stays readable. */
 export function Badge({ tone = "neutral", children, className }: { tone?: BadgeTone; children: ReactNode; className?: string }) {
   return (
-    <span className={cn("inline-flex h-5 items-center rounded-sm border px-1.5 text-label font-medium text-fg-muted", tones[tone], className)}>
+    <span className={cn("inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-sm border px-1.5 text-label font-medium text-fg-muted", tones[tone], className)}>
       {children}
     </span>
   );

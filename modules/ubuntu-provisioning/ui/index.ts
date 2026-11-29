@@ -1,4 +1,4 @@
-import type { ModuleUi } from "@ossiframe/ui";
+import { icons, type ModuleUi } from "@ossiframe/ui";
 import { HistoryPage } from "./HistoryPage";
 import { OperationPage } from "./OperationPage";
 import { PlanPage } from "./PlanPage";
@@ -14,11 +14,11 @@ export { clearServer, markStale } from "./store";
  * are unique so each page can be a tab.
  */
 export const moduleUis: ModuleUi[] = [
-  { id: "ubuntu-provisioning/preflight", title: "Preflight", Page: PreflightPage },
-  { id: "ubuntu-provisioning/software", title: "Software", Page: SoftwarePage },
-  { id: "ubuntu-provisioning/plan", title: "Plan", Page: PlanPage },
-  { id: "ubuntu-provisioning/operation", title: "Operation", Page: OperationPage },
-  { id: "ubuntu-provisioning/history", title: "History", Page: HistoryPage },
+  { id: "ubuntu-provisioning/preflight", title: "Preflight", icon: icons.Package, Page: PreflightPage },
+  { id: "ubuntu-provisioning/software", title: "Software", icon: icons.Package, Page: SoftwarePage },
+  { id: "ubuntu-provisioning/plan", title: "Plan", icon: icons.Package, Page: PlanPage },
+  { id: "ubuntu-provisioning/operation", title: "Operation", icon: icons.Package, Page: OperationPage },
+  { id: "ubuntu-provisioning/history", title: "History", icon: icons.Package, Page: HistoryPage },
 ];
 
 /** Optional lifecycle hooks that apps wire to the server list events. */

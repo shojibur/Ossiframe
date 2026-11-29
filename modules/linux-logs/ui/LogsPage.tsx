@@ -352,7 +352,7 @@ export function LogsPage({ serverId, connected }: { serverId: string; connected:
             stick.current = el.scrollHeight - el.scrollTop - el.clientHeight < 24;
           }}
           tabIndex={0}
-          className="h-[min(60vh,40rem)] min-h-64 overflow-auto rounded-md border border-border bg-sidebar px-2 py-1 font-mono text-[12px] leading-[1.35] break-all whitespace-pre-wrap text-fg focus-visible:outline-2 focus-visible:outline-focus"
+          className="h-[min(60vh,40rem)] min-h-64 overflow-auto rounded-md border border-border bg-sidebar px-2 py-1 font-mono text-[12px] leading-[1.35] [overflow-wrap:anywhere] whitespace-pre-wrap text-fg focus-visible:outline-2 focus-visible:outline-focus"
           aria-label="Log lines"
         >
           <Lines entries={shown} />

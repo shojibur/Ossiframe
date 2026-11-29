@@ -46,7 +46,7 @@ export interface ServicesEvidence {
   available: boolean;
   truncated: boolean;
   unrecognizedRecords: number;
-  /** Distinct units: loaded ∪ installed (unit files). */
+  /** Distinct units: loaded or installed (unit files). */
   unitsLoadedOrInstalled: number;
   failedCount: number;
   services: Service[];

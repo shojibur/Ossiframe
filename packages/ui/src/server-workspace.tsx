@@ -302,7 +302,7 @@ export function ServerWorkspace({
                   <span className="text-label">
                     Host key:{" "}
                     {hostKey ? (
-                      <span className="font-mono break-all">{hostKey}</span>
+                      <span className="font-mono [overflow-wrap:anywhere]">{hostKey}</span>
                     ) : (
                       "none pinned yet (verified on first connection)"
                     )}

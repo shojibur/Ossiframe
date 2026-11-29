@@ -1,4 +1,4 @@
-import type { ModuleUi } from "@ossiframe/ui";
+import { icons, type ModuleUi } from "@ossiframe/ui";
 import { Monitoring } from "./Monitoring";
 import { clearServer, removeServer } from "./store";
 export { clearServer, removeServer } from "./store";
@@ -6,6 +6,7 @@ export { clearServer, removeServer } from "./store";
 export const moduleUi: ModuleUi = {
   id: "linux-monitoring",
   title: "Monitoring",
+  icon: icons.Activity,
   Page: Monitoring,
 };
 /** Lifecycle hooks: history is dropped when the server disconnects, reconnects or is removed. */

@@ -205,7 +205,7 @@ export function ServicesPage({ serverId, connected }: { serverId: string; connec
     <div className="flex flex-col gap-3">
       <Banners entry={src.entry} result={src.result} truncated={ev.truncated} limitations={ev.limitations ?? []} />
       <Counts>
-        <Chip label="Units (loaded ∪ installed)" value={list.length} />
+        <Chip label="Units (loaded or installed)" value={list.length} />
         <Chip label="Installed" value={list.filter((s) => s.installed).length} />
         <Chip label="Loaded" value={list.filter((s) => s.load === "loaded").length} />
         <Chip label="Active" value={count("active")} />

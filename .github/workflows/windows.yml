@@ -1,0 +1,119 @@
+name: Windows build check
+# Build check for Ossiframe Doctor and Deploy on Windows x64
+# (x86_64-pc-windows-msvc). This workflow is separate on purpose:
+#   - It is not called from ci.yml or release.yml and is not a required check,
+#     so a Windows failure never delays the macOS release.
+#   - It publishes nothing. The optional artifact is an unsigned test build that
+#     expires after 7 days.
+# Windows is not a verified or supported platform yet. This only checks that it builds.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
+      - ".kiro/**"
+      - "LICENSE"
+permissions:
+  contents: read
+concurrency:
+  group: windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  CARGO_TERM_COLOR: always
+  # aws-lc-sys (russh's crypto backend) needs NASM on x86_64 Windows. The
+  # runner image does not list NASM, so allow the crate's prebuilt NASM
+  # objects. They are used only when no NASM is found.
+  # https://aws.github.io/aws-lc-rs/requirements/windows.html
+  AWS_LC_SYS_PREBUILT_NASM: "1"
+defaults:
+  run:
+    # Git Bash is preinstalled on the runner. One shell syntax for all steps.
+    shell: bash
+jobs:
+  build:
+    name: Build ${{ matrix.app }} (Windows x64)
+    # windows-latest currently maps to windows-2025. Pinning the label (like
+    # macos-26 in ci.yml) keeps the image from changing under the check. It has
+    # Visual Studio 2022 with the C++ workload, the Windows SDK, rustup, Git and
+    # CMake. Microsoft Edge WebView2 is only needed to run the app, not to
+    # build it.
+    runs-on: windows-2025
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [doctor, deploy]
+    steps:
+      # Keep line endings as committed, so templates and scripts hash and run
+      # the same as on macOS. Must run before checkout.
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # pnpm/action-setup v6.1.1 (version from packageManager in package.json)
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      # actions/setup-node v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+          cache: pnpm
+      # The toolchain comes from rust-toolchain.toml through the preinstalled rustup.
+      - name: Rust toolchain
+        run: rustup show active-toolchain
+      # Swatinem/rust-cache v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          key: windows-${{ matrix.app }}
+      - name: Install frontend dependencies
+        run: pnpm install --frozen-lockfile
+      - name: cargo check
+        run: cargo check --locked -p ossiframe-${{ matrix.app }}
+      # Tauri 2 CLI: `tauri build --no-bundle` skips installers even though
+      # bundle.active is true. tauri.conf.json lists the macOS-only targets
+      # ["app","dmg"], so a bundling run would fail on Windows. This step runs
+      # beforeBuildCommand (pnpm build: tsc and vite) and a release build of the
+      # Rust binary.
+      - name: Tauri release build (no installers)
+        run: pnpm --filter @ossiframe/${{ matrix.app }} tauri build --no-bundle
+      - name: Check the executable exists
+        run: |
+          exe="target/release/ossiframe-${{ matrix.app }}.exe"
+          ls -l "$exe"
+      # Unsigned test build for manual smoke tests. Only on manual runs.
+      # actions/upload-artifact v7.0.2
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: ossiframe-${{ matrix.app }}-windows-x64-UNSIGNED-TEST-BUILD
+          path: target/release/ossiframe-${{ matrix.app }}.exe
+          retention-days: 7
+          if-no-files-found: error
+  cli-tests:
+    name: ossiframe-cli tests (Windows x64)
+    # Informational: it covers local path handling. The Unix symlink tests are
+    # gated with cfg(unix). Known Windows path issues (separators in managed-file
+    # hashes, verbatim \\?\ paths from canonicalize) may still fail tests here.
+    # continue-on-error keeps this out of the overall result.
+    continue-on-error: true
+    runs-on: windows-2025
+    timeout-minutes: 60
+    steps:
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # The toolchain comes from rust-toolchain.toml through the preinstalled rustup.
+      - name: Rust toolchain
+        run: rustup show active-toolchain
+      # Swatinem/rust-cache v2.9.3
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          key: windows-cli
+      - name: cargo test (ossiframe-cli)
+        run: cargo test --locked -p ossiframe-cli

@@ -1,6 +1,6 @@
 # S14 Documentation and Release Readiness: verification
 
-Status: **In progress.** This file records the documentation checks. The visual review, screenshots, live blocker checks and the release dry run are not done yet.
+Status: **In progress.** This file records the documentation checks and the visual review. Screenshots, live blocker checks and the release dry run are not done yet.
 
 ## Diagrams in `docs/architecture.md`
 
@@ -43,9 +43,38 @@ Run on 2026-11-29 on the uncommitted S14 tree (based on `ff0b949`).
 | `cargo audit` | Passed (exit 0, 610 crates) |
 | `shellcheck` | Not run: not installed locally. No script changed in S14; CI runs it |
 
+Re-run after the visual fixes and the Windows workflow: the same results (803 tests passed). `.github/workflows/windows.yml` parses as YAML; it has not run on GitHub.
+
+## Visual consistency review
+
+Run on 2026-11-29. Release builds (`tauri build --bundles app`) of Doctor, Deploy and a generated app were built after the fixes below. The generated app used every UI module with all opt-in flags (`--ossiframe-local`).
+
+How the pages were reviewed: the production frontend of each build (the same `dist` that the bundle embeds) was opened in Chrome with mocked IPC responses, at 1440 x 900 and at the minimum window size of 900 x 600, in light and dark themes. No server was contacted. The native windows were not captured, because this machine does not allow the shell to control app windows.
+
+Pages: Doctor Overview, Diagnostics, Security, Reports, disconnected and welcome states; Deploy Applications, application detail, Provisioning Software and Operation, Monitoring, Logs, Files (read-only and read/write), Tunnels, Terminal, Assistant panel, Add server, welcome, collapsed sidebar and quick switcher; generated app Overview, Applications, Provisioning and welcome.
+
+Defects fixed (CSS and text only):
+
+| Defect | Fix |
+|---|---|
+| Status labels (icon and text) sat about 2 px above the rest of a table row | `Status` aligns to the middle of the line (`packages/ui/src/status.tsx`) |
+| Generated apps showed a placeholder circle instead of page icons for every module except the audit pages | Each module page has a default icon, matching Doctor and Deploy (`modules/*/ui/index.ts`) |
+| Host key fingerprints broke in the middle of the hash in the page header and the disconnected state | They wrap at the space first and break only if they still do not fit |
+| Log lines broke in the middle of words | Lines wrap at word boundaries (`modules/linux-logs/ui/LogsPage.tsx`) |
+| At the minimum window size, badges wrapped inside their border, and the "unusable name" badge squeezed the file name to one character per line | Badges do not wrap; in Files the badge moves under the name and sizes stay on one line |
+| Domains and release ids in the Applications list broke mid-token | They stay whole |
+| Reports and Services used the symbol "∪" ("loaded ∪ installed") | Plain words: "loaded or installed" (UI text and the HTML report label) |
+
+Open, not changed (would need layout work):
+
+- At 900 x 600 the Tunnels table is wider than the window. Start, Stop and Delete need a horizontal scroll.
+- Generated apps list provisioning pages flat, so "Software" appears both under Audit and as a provisioning page (the documented flat-navigation limitation).
+
+Branding: Doctor, Deploy and the starter template use the same placeholder icon (a plain dark circle), so the two apps cannot be told apart in the Dock or Finder. Bundle names, identifiers, window titles and version 0.1.0 are correct in both `Info.plist` files.
+
 ## Not done yet
 
-- Visual consistency review on release builds of Doctor, Deploy and a generated app.
+- The native windows of the release builds, checked while the user operates them.
 - Screenshots captured from release builds while the user operates the apps.
 - Live checks of the release blockers in `docs/known-limitations.md`.
 - Release dry run and the downloaded-build check on a clean macOS user.

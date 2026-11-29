@@ -274,7 +274,7 @@ function Files({ serverId }: { serverId: string }) {
       cell: (e) => {
         const Icon = kindIcon[e.kind];
         return (
-          <span className="flex items-center gap-2">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <Icon aria-hidden size={14} className="shrink-0 text-fg-muted" />
             <span className="break-all">{e.name}</span>
             {e.path === null && <Badge tone="warn">unusable name</Badge>}
@@ -282,7 +282,7 @@ function Files({ serverId }: { serverId: string }) {
         );
       },
     },
-    { key: "size", header: "Size", align: "right", cell: (e) => (e.kind === "dir" || e.size === null ? "" : humanBytes(e.size)) },
+    { key: "size", header: "Size", align: "right", className: "whitespace-nowrap", cell: (e) => (e.kind === "dir" || e.size === null ? "" : humanBytes(e.size)) },
     { key: "modified", header: "Modified", cell: (e) => modified(e.modified) },
     {
       key: "perm",

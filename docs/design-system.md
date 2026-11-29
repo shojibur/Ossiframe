@@ -79,7 +79,7 @@ The component gallery opens at `#gallery` in development builds only and is remo
 
 Global shortcuts are ignored while typing in inputs and in the terminal.
 ## Navigation
-Sidebar order follows `pages` in each app's `src/modules.ts`. Apps set grouping, titles and icons; the page components come from the modules.
+Sidebar order follows `pages` in each app's `src/modules.ts`. Apps set grouping and titles, and may override icons; each module page ships a default icon, so generated apps get the same icons as Doctor and Deploy. The page components come from the modules.
 - **Deploy:**
   - Overview
   - Applications (shown while disconnected; a list, then per application the tabs Overview, Deploy, Repository, Releases, Environment and Settings)

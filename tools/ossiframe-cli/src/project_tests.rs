@@ -402,6 +402,8 @@ fn interrupted_updates_are_finished_or_discarded() {
     leftovers(&p);
     let _ = fs::remove_dir_all(&b);
 }
+// Uses Unix symlinks; Windows symlinks need extra privileges.
+#[cfg(unix)]
 #[test]
 fn symlinks_in_managed_paths_are_refused() {
     let b = base("symlink");
@@ -557,6 +559,8 @@ fn removals_refuse_folders_changed_after_staging() {
     assert_eq!(fs::read_to_string(&mine).unwrap(), "mine");
     let _ = fs::remove_dir_all(&b);
 }
+// Uses Unix symlinks; Windows symlinks need extra privileges.
+#[cfg(unix)]
 #[test]
 fn staged_content_is_verified_and_staging_symlinks_are_refused() {
     let b = base("staged");

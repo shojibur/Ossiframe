@@ -483,6 +483,8 @@ mod tests {
             .is_err()
         );
     }
+    // Uses Unix symlinks; Windows symlinks need extra privileges.
+    #[cfg(unix)]
     #[test]
     fn paths_stay_inside_and_refuse_symlinks() {
         let d = std::env::temp_dir().join(format!("ossiframe-cli-rec-{}", std::process::id()));

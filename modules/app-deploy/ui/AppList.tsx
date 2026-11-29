@@ -99,7 +99,7 @@ export function AppList({
     {
       key: "domain",
       header: "Domain",
-      cell: (a) => <Mono className="select-text">{a.domain}</Mono>,
+      cell: (a) => <Mono className="select-text break-normal">{a.domain}</Mono>,
     },
     {
       key: "state",
@@ -111,7 +111,7 @@ export function AppList({
       header: "Current release",
       cell: (a) =>
         a.currentReleaseId ? (
-          <Mono className="select-text">{a.currentReleaseId}</Mono>
+          <Mono className="select-text break-normal">{a.currentReleaseId}</Mono>
         ) : (
           <span className="text-fg-muted">None</span>
         ),

@@ -103,7 +103,7 @@ export function DisconnectedState({
       {endpoint && <Mono className="text-fg">{endpoint}</Mono>}
       {hostKey !== undefined && (
         <p className="w-full text-label">
-          Pinned host key: {hostKey ? <Mono>{hostKey}</Mono> : "none yet. It is shown for you to confirm on the first connection."}
+          Pinned host key: {hostKey ? <Mono className="break-normal [overflow-wrap:anywhere]">{hostKey}</Mono> : "none yet. It is shown for you to confirm on the first connection."}
         </p>
       )}
     </StateFrame>

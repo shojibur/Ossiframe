@@ -1,4 +1,4 @@
-import type { ModuleUi } from "@ossiframe/ui";
+import { icons, type ModuleUi } from "@ossiframe/ui";
 import { LogsPage } from "./LogsPage";
 import { clearLogs } from "./logs-store";
 export { clearLogs } from "./logs-store";
@@ -6,6 +6,7 @@ export { clearLogs } from "./logs-store";
 export const moduleUi: ModuleUi = {
   id: "linux-logs",
   title: "Logs",
+  icon: icons.ScrollText,
   Page: LogsPage,
 };
 /**
