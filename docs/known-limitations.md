@@ -142,5 +142,10 @@ Source: S05 `tasks.md` notes and `design.md`.
 - The Operation tab notice for an unknown outcome names the tab but is not a clickable link.
 
 ### Generator
+- The generator runs only from a checkout of this repository; no standalone binary is distributed (deferred until after `v0.1.0`).
+- `add`, `remove` and `new-module` need `ossiframe.json`. Projects generated earlier are refused.
+- They also need the checkout at the project's pinned commit with no uncommitted changes. Changing the pin is not supported.
+- Conflicts are resolved by a hand merge and `--accept-merged`. There is no three-way merge, and changed copied module folders must be restored first.
+- The security-declaration check compares fixed declaration lines. It does not parse Rust, and the generated app's own drift tests remain the final check.
 
 - The `app-deploy` module is not offered by the project generator. Its Tauri commands live in the Deploy app, so a generated app cannot use it. (S06 design)

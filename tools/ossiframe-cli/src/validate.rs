@@ -14,6 +14,14 @@ pub struct InputError {
     pub reason: String,
 }
 
+impl InputError {
+    pub fn new(field: &'static str, reason: &str) -> Self {
+        Self {
+            field,
+            reason: reason.to_owned(),
+        }
+    }
+}
 fn err<T>(field: &'static str, reason: impl Into<String>) -> Result<T, InputError> {
     Err(InputError {
         field,

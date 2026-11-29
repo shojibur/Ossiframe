@@ -48,6 +48,53 @@ Flags of `new`:
 
 Invalid input stops with a one-line error and writes nothing.
 
+## Discover modules, presets and dry runs
+The generator runs from a checkout of this repository: `cargo run -p ossiframe-cli -- <command>`. A standalone binary is not distributed yet.
+- `list` shows every module with its dependencies, what it can do, the opt-in flag it needs, its command count and whether it has a UI page, followed by the presets. `list --json` prints the same data as JSON.
+- `--preset <name>` selects a module list: `minimal` (none, the default), `monitor`, `observe`, `audit`, `connect` or `operator`. `--modules` adds to it.
+- **Presets never enable opt-in flags.** `connect` and `operator` still need `--enable-terminal`, `--enable-files` and `--enable-tunnels`, and the error names the missing flags.
+- `--dry-run` on `new`, `add`, `remove` and `new-module` shows the resolved modules and the files that would change, and writes nothing.
+- `new --interactive` asks for each input in the terminal. Each opt-in needs a typed `yes`. It prints the equivalent command and asks for confirmation before writing.
+```sh
+cargo run -p ossiframe-cli -- list
+cargo run -p ossiframe-cli -- new ../acme --name "Acme" --identifier dev.example.acme --preset observe --dry-run
+cargo run -p ossiframe-cli -- new --interactive
+```
+## Change modules in a generated project
+`new` writes `ossiframe.json` at the project root: the inputs, the pinned Ossiframe source, the opt-ins and the hashes of the selection-dependent files. It holds no secrets.
+```sh
+cargo run -p ossiframe-cli -- add ../acme ssh-tunnel --enable-tunnels
+cargo run -p ossiframe-cli -- remove ../acme ssh-tunnel
+cargo run -p ossiframe-cli -- new-module ../acme --id acme-disk --name "Acme Disk"
+```
+- **Which files change.**
+  - The managed files are `package.json`, `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`, `src/App.tsx`, `src/modules.ts`, `OSSIFRAME-LICENSE` and the copied `src/modules/<catalog module>/` folders.
+  - A change touches only those whose generated output differs between the old and the new selection. Your edits to other files, and to managed files whose output does not change, are kept.
+- **Same rules as `new`.** Dependencies are resolved, and opt-in modules need their flag. `remove` refuses a module another module needs, and clears an opt-in when no module needs it any more.
+- **Pinned checkout.**
+  - A Git-pinned project needs this checkout to have no uncommitted changes and to be at the pinned commit; otherwise the CLI refuses.
+  - A Local_Mode project must point at this checkout.
+  - Changing the pin is not supported. Projects generated before `ossiframe.json` existed are refused.
+- **Local modules are yours.** `new-module` creates `modules/<id>/` (a crate with one read-only operation) and `src/modules/<id>/` (a page) and registers the module. The CLI never rewrites them. `remove` only unregisters a local module, or the copied `ports` example, and keeps its source.
+- **Safe updates.**
+  - Each change takes an exclusive `.ossiframe.lock`, stages everything in `.ossiframe-staging/` with a journal, applies it, and writes `ossiframe.json` last.
+  - If a run is interrupted, `recover <project>` finishes it when staging is complete, or discards it when it is not.
+  - If the lock was left behind and no CLI is running, use `recover <project> --release-lock`.
+- **Paths are checked.** The record is validated. Every path the CLI reads or writes must stay inside the project with no symlink component.
+### Resolving conflicts
+A managed file that you changed and that the update also changes is a conflict. The CLI writes nothing except a proposal `<file>.ossiframe-new`, and never overwrites an existing proposal.
+1. Merge the proposal into the file by hand, keeping your changes.
+2. Delete the `.ossiframe-new` file.
+3. Rerun the same command with `--accept-merged <file>` for each merged file.
+
+For the security files (`src-tauri/Cargo.toml`, `src-tauri/src/lib.rs`, `src-tauri/build.rs`, `src-tauri/capabilities/main.json`), a merge is accepted only if its declarations equal the proposal's:
+- the capability permissions;
+- the build command list;
+- the handler commands, module registrations and plugins;
+- the Ossiframe and plugin dependencies.
+
+Otherwise the CLI prints what is missing and what is extra, and changes nothing. A changed copied module folder cannot be merged: restore it from version control first.
+
 ## Module catalog
 
 The `linux-inventory`, `linux-audit` and `ports` operations are read-only, take no arguments (pass `null`; anything else is rejected) and use predefined commands without `sudo`. `ubuntu-provisioning` is different: see below.

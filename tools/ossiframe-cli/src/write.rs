@@ -45,6 +45,8 @@ pub struct Job<'a> {
     pub source: &'a OssiframeSource,
     pub modules: &'a [ResolvedModule],
     pub tokens: &'a Tokens,
+    /// Written as `ossiframe.json` (with the managed hashes) by `generate`.
+    pub record: Option<&'a crate::record::Record>,
 }
 
 fn skipped(name: &str) -> bool {
@@ -217,7 +219,7 @@ const OSSIFRAME_LICENSE: &str = include_str!("../../../LICENSE");
 /// directory (taken from what `build` copies), then the MIT text.
 fn license_file(modules: &[ResolvedModule]) -> String {
     let mut dirs = vec!["packages/ui".to_owned(), "packages/client".to_owned()];
-    for m in modules {
+    for m in modules.iter().filter(|m| !m.entry.local) {
         let id = m.id().as_str();
         if m.entry.ui_dir.is_some() {
             dirs.push(format!("src/modules/{id}"));
@@ -256,8 +258,9 @@ fn build(job: &Job, tmp: &Path) -> Result<(), WriteError> {
         }
         copy_tree(&from, &tmp.join("packages").join(pkg), None, &[])?;
     }
-    // 3. Module UI folders and the example crate.
-    for m in job.modules {
+    // 3. Module UI folders and the example crate. Local modules are
+    // developer-owned and already in the project: never copied.
+    for m in job.modules.iter().filter(|m| !m.entry.local) {
         let id = m.id().as_str();
         if let Some(ui) = m.entry.ui_dir {
             let from = root.join(ui);
@@ -309,6 +312,22 @@ fn build(job: &Job, tmp: &Path) -> Result<(), WriteError> {
     Ok(())
 }
 
+/// Writes the project record last, with the hashes of what was rendered.
+fn write_record(job: &Job, dir: &Path) -> Result<(), WriteError> {
+    let Some(rec) = job.record else {
+        return Ok(());
+    };
+    let mut rec = rec.clone();
+    rec.managed = crate::record::managed_hashes(dir).map_err(|e| WriteError::Msg(e.to_string()))?;
+    let p = dir.join(crate::record::RECORD_FILE);
+    fs::write(&p, rec.to_json()).at(&p)
+}
+/// Renders the full app into `dir`, which must not exist. Used to stage
+/// project updates; the caller compares and applies.
+pub fn render_to(job: &Job, dir: &Path) -> Result<(), WriteError> {
+    fs::create_dir_all(dir).at(dir)?;
+    build(job, dir)
+}
 /// Renders into `<parent>/.<name>.ossiframe-tmp-<pid>` and renames it to the
 /// target. The target must be absent or an empty directory.
 pub fn generate(job: &Job) -> Result<(), WriteError> {
@@ -323,14 +342,17 @@ pub fn generate(job: &Job) -> Result<(), WriteError> {
     fs::create_dir_all(&parent).at(&parent)?;
     let tmp = parent.join(format!(".{name}.ossiframe-tmp-{}", std::process::id()));
     fs::create_dir(&tmp).at(&tmp)?;
-    let result = build(job, &tmp).and_then(|()| {
-        // Re-check right before moving: absent or empty only.
-        crate::validate::check_target_dir(target).map_err(|e| WriteError::Msg(e.to_string()))?;
-        if target.is_dir() {
-            fs::remove_dir(target).at(target)?;
-        }
-        fs::rename(&tmp, target).at(target)
-    });
+    let result = build(job, &tmp)
+        .and_then(|()| write_record(job, &tmp))
+        .and_then(|()| {
+            // Re-check right before moving: absent or empty only.
+            crate::validate::check_target_dir(target)
+                .map_err(|e| WriteError::Msg(e.to_string()))?;
+            if target.is_dir() {
+                fs::remove_dir(target).at(target)?;
+            }
+            fs::rename(&tmp, target).at(target)
+        });
     if result.is_err() {
         let _ = fs::remove_dir_all(&tmp);
     }
@@ -429,6 +451,7 @@ mod tests {
             source: &src,
             modules: &modules,
             tokens: &tokens,
+            record: None,
         };
         generate(&job).unwrap();
         base
@@ -921,6 +944,7 @@ mod tests {
             source: &src,
             modules: &[],
             tokens: &tokens,
+            record: None,
         };
         assert!(generate(&job).is_err());
         assert!(!target.exists());
@@ -954,6 +978,7 @@ mod tests {
             source: &src,
             modules: &modules,
             tokens: &tokens,
+            record: None,
         };
         generate(&job).unwrap();
         assert!(target.join("packages/ui/src/index.ts").is_file());

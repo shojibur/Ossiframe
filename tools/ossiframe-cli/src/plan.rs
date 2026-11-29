@@ -38,6 +38,9 @@ pub struct CatalogEntry {
     pub files: bool,
     /// Opt-in local port forwarding (ADR-0010). Only generated with `--enable-tunnels`.
     pub tunnels: bool,
+    /// A developer-owned module scaffolded into the project (`new-module`).
+    /// Registered like the example module, but never copied or rendered.
+    pub local: bool,
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -54,6 +57,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_audit::LinuxAudit.manifest(),
@@ -67,6 +71,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ports_example::Ports.manifest(),
@@ -80,6 +85,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning.manifest(),
@@ -93,6 +99,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ai_assistant::AiAssistant.manifest(),
@@ -107,6 +114,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_monitoring::LinuxMonitoring.manifest(),
@@ -120,6 +128,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_logs::LinuxLogs.manifest(),
@@ -134,6 +143,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ssh_terminal::SshTerminal.manifest(),
@@ -147,6 +157,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: true,
             files: false,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ssh_filesystem::SshFilesystem.manifest(),
@@ -160,6 +171,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: true,
             tunnels: false,
+            local: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ssh_tunnel::SshTunnel.manifest(),
@@ -173,6 +185,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             terminal: false,
             files: false,
             tunnels: true,
+            local: false,
         },
     ]
 }
@@ -191,6 +204,129 @@ impl ResolvedModule {
     }
 }
 
+/// Composition presets: module lists only. A preset never enables an
+/// opt-in flag; the modules it includes still need their flags.
+pub const PRESETS: &[(&str, &str, &[&str])] = &[
+    ("minimal", "No modules (the default)", &[]),
+    ("monitor", "Live metrics", &["linux-monitoring"]),
+    (
+        "observe",
+        "Inventory, metrics and logs",
+        &["linux-inventory", "linux-monitoring", "linux-logs"],
+    ),
+    (
+        "audit",
+        "observe plus the read-only security audit",
+        &[
+            "linux-inventory",
+            "linux-monitoring",
+            "linux-logs",
+            "linux-audit",
+        ],
+    ),
+    (
+        "connect",
+        "Terminal, files and tunnels (each needs its --enable-* flag)",
+        &["ssh-terminal", "ssh-filesystem", "ssh-tunnel"],
+    ),
+    (
+        "operator",
+        "observe plus connect (each opt-in needs its flag)",
+        &[
+            "linux-inventory",
+            "linux-monitoring",
+            "linux-logs",
+            "ssh-terminal",
+            "ssh-filesystem",
+            "ssh-tunnel",
+        ],
+    ),
+];
+/// The module ids of a preset.
+pub fn preset(name: &str) -> Result<Vec<ModuleId>, PlanError> {
+    let (_, _, ids) = PRESETS.iter().find(|(n, _, _)| *n == name).ok_or_else(|| {
+        let names: Vec<&str> = PRESETS.iter().map(|(n, _, _)| *n).collect();
+        PlanError::Modules(format!(
+            "unknown preset '{name}' (known: {})",
+            names.join(", ")
+        ))
+    })?;
+    ids.iter()
+        .map(|i| ModuleId::parse(i).map_err(|e| PlanError::Modules(e.to_string())))
+        .collect()
+}
+/// A developer-owned module in a generated project, as recorded in
+/// `ossiframe.json`. Validated by `record.rs`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LocalModule {
+    pub id: ModuleId,
+    pub crate_name: String,
+    pub type_path: String,
+    pub ui: bool,
+}
+/// A catalog entry for a local module. Strings are leaked: the CLI is a
+/// short-lived process and handles a few local modules at most.
+pub fn local_entry(m: &LocalModule) -> CatalogEntry {
+    let leak = |s: &str| -> &'static str { Box::leak(s.to_owned().into_boxed_str()) };
+    CatalogEntry {
+        manifest: ModuleManifest {
+            id: m.id.clone(),
+            name: m.id.as_str().to_owned(),
+            version: "0.1.0".to_owned(),
+            description: "Local module".to_owned(),
+            dependencies: Vec::new(),
+        },
+        crate_name: leak(&m.crate_name),
+        type_path: leak(&m.type_path),
+        crate_dir: "",
+        ui_dir: if m.ui { Some("") } else { None },
+        is_example: true,
+        privileged: false,
+        tauri_feature: false,
+        terminal: false,
+        files: false,
+        tunnels: false,
+        local: true,
+    }
+}
+/// [`resolve_modules`] over the catalog plus the project's local modules.
+/// Local modules are always included; they cannot be requested by id.
+pub fn resolve_with_local(
+    requested: &[ModuleId],
+    with_example: bool,
+    local: &[LocalModule],
+) -> Result<Vec<ResolvedModule>, PlanError> {
+    let mut cat = catalog();
+    cat.extend(local.iter().map(local_entry));
+    let mut wanted: Vec<ModuleId> = Vec::new();
+    for id in requested {
+        if cat.iter().any(|e| &e.manifest.id == id && e.is_example) {
+            return Err(PlanError::Modules(format!(
+                "'{id}' is an example or local module and cannot be selected with --modules"
+            )));
+        }
+        wanted.push(id.clone());
+    }
+    if with_example {
+        wanted.extend(
+            cat.iter()
+                .filter(|e| e.is_example && !e.local)
+                .map(|e| e.manifest.id.clone()),
+        );
+    }
+    wanted.extend(local.iter().map(|m| m.id.clone()));
+    let manifests: Vec<ModuleManifest> = cat.iter().map(|e| e.manifest.clone()).collect();
+    let order = RegistryBuilder::resolve_selection(&manifests, &wanted)
+        .map_err(|e: RegistryError| PlanError::Modules(e.to_string()))?;
+    Ok(order
+        .iter()
+        .filter_map(|id| cat.iter().find(|e| &e.manifest.id == id))
+        .map(|e| ResolvedModule {
+            ui_alias: format!("ui_{}", e.manifest.id.as_str().replace('-', "_")),
+            entry: e.clone(),
+        })
+        .collect())
+}
 /// Selects the requested modules (plus `ports` for the example flag) and their
 /// required dependencies. No selection means no modules. Unknown ids,
 /// unknown dependencies and cycles fail here, before anything is written.
@@ -439,6 +575,7 @@ mod tests {
             terminal: false,
             files: false,
             tunnels: false,
+            local: false,
         }
     }
     fn ids(v: &[ResolvedModule]) -> Vec<&str> {

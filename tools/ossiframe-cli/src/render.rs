@@ -201,6 +201,21 @@ fn capability_note(logs: bool, term: bool, files: bool, tunnels: bool) -> String
     s
 }
 
+/// Tauri commands a catalog module adds to a generated app (for `list`).
+/// `ssh-filesystem` counts its read commands; `--enable-file-write` adds 5.
+pub fn command_count(id: &str, privileged: bool) -> usize {
+    match id {
+        AI_MODULE => AI_COMMANDS.len(),
+        LOGS_MODULE => LOGS_COMMANDS.len(),
+        TERMINAL_MODULE => TERMINAL_COMMANDS.len(),
+        FILES_MODULE => FILES_READ_COMMANDS.len(),
+        TUNNEL_MODULE => TUNNEL_COMMANDS.len(),
+        _ if privileged => PROVISION_COMMANDS.len(),
+        _ => 0,
+    }
+}
+/// Write commands `--enable-file-write` adds to `ssh-filesystem`.
+pub const FILES_WRITE_COMMAND_COUNT: usize = FILES_WRITE_COMMANDS.len();
 const AI_MODULE: &str = "ai-assistant";
 const LOGS_MODULE: &str = "linux-logs";
 const TERMINAL_MODULE: &str = "ssh-terminal";
