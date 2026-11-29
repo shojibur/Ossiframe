@@ -43,7 +43,7 @@ Run on 2026-11-29 on the uncommitted S14 tree (based on `ff0b949`).
 | `cargo audit` | Passed (exit 0, 610 crates) |
 | `shellcheck` | Not run: not installed locally. No script changed in S14; CI runs it |
 
-Re-run after the visual fixes and the Windows workflow: the same results (803 tests passed). `.github/workflows/windows.yml` parses as YAML; it has not run on GitHub.
+Re-run after the visual fixes and the Windows workflow, and again after the branding and UI refinements: the same results each time (803 tests passed).
 
 ## Visual consistency review
 
@@ -67,10 +67,40 @@ Defects fixed (CSS and text only):
 
 Open, not changed (would need layout work):
 
-- At 900 x 600 the Tunnels table is wider than the window. Start, Stop and Delete need a horizontal scroll.
-- Generated apps list provisioning pages flat, so "Software" appears both under Audit and as a provisioning page (the documented flat-navigation limitation).
+- At 900 x 600 the Tunnels table was wider than the window, and Start, Stop and Delete needed a horizontal scroll. Fixed afterwards, see below.
+- Generated apps list provisioning pages flat, so "Software" appeared both under Audit and as a provisioning page. Renamed afterwards, see below.
 
-Branding: Doctor, Deploy and the starter template use the same placeholder icon (a plain dark circle), so the two apps cannot be told apart in the Dock or Finder. Bundle names, identifiers, window titles and version 0.1.0 are correct in both `Info.plist` files.
+Branding at the time of this review: Doctor, Deploy and the starter template used the same placeholder icon. Replaced afterwards, see "Branding" below. Bundle names, identifiers, window titles and version 0.1.0 are correct in both `Info.plist` files.
+
+## Branding
+
+Run on 2026-11-29/30 with the supplied artwork (`ossiframe.png`, `doctor.png`, `deploy.png`, `starter.png`, each 1254 x 1254 RGB without transparency).
+
+Normalization, without changing the artwork: the rounded-square body of each image was found by its difference from the corner background colour, cropped a few pixels inside its edge, scaled to 824 x 824 on a transparent 1024 x 1024 canvas (100 px margin, the macOS icon grid) and clipped with a rounded-rectangle mask. A check found no pixel of the old white or black background along the mask edge for Doctor and Deploy, and at most 38 near-black pixels at the corners of the dark starter and framework icons, which match the artwork's own dark edge.
+
+Icons were generated with `tauri icon` (tauri-cli 2.12.6) and the files listed in `tauri.conf.json` were replaced: `32x32.png`, `64x64.png`, `128x128.png`, `128x128@2x.png`, `icon.png` (512 px), `icon.icns` and `icon.ico`, in `apps/doctor`, `apps/deploy` and `templates/starter`. The README logo is `docs/assets/brand/ossiframe-256.png`.
+
+Bundle check after `tauri build --bundles app,dmg`:
+
+| Bundle | Result |
+|---|---|
+| `Ossiframe Doctor.app` | `Contents/Resources/icon.icns` is byte-identical to `apps/doctor/src-tauri/icons/icon.icns`; `CFBundleIconFile` is `icon.icns` |
+| `Ossiframe Deploy.app` | Same check against the Deploy icon: identical |
+| `Ossiframe Doctor_0.1.0_aarch64.dmg`, `Ossiframe Deploy_0.1.0_aarch64.dmg` | The app inside and the volume icon (`.VolumeIcon.icns`) are identical to each app's icon |
+| Generated app (`Acme Ops.app`, all UI modules, `--ossiframe-local`) | `icon.icns` is identical to `templates/starter/src-tauri/icons/icon.icns`, so generated apps inherit the starter icon |
+
+Not checked: how the icons look in the Dock, Finder and window switcher. That is part of the native-window check.
+
+## UI refinements after the review
+
+- Tunnels: the actions column holds Start or Stop and a "More actions" menu (Edit, Delete). The column stays pinned to the right edge when a narrow window scrolls the table. Checked at 900 x 600 and 1440 x 900 with mocked IPC responses.
+- Generated apps: the provisioning page "Software" is titled "Stack Software" in navigation, so it differs from the audit "Software" page. Deploy keeps "Software" inside its Provisioning tabs.
+
+## CI and Windows
+
+- [CI #27](https://github.com/shojibur/Ossiframe/actions/runs/46275773111) on `38a619f`: passed.
+- [CI #26](https://github.com/shojibur/Ossiframe/actions/runs/46268820329) on `69fc0f8` and [CI #23](https://github.com/shojibur/Ossiframe/actions/runs/46254322388) on `f1e40e4` failed at `cargo test`; the runs after each passed. The job logs need a signed-in GitHub account, so the failing test is not recorded here. Five local runs of `cargo test --workspace --all-features` passed. The two test helpers that wait for a background transfer or tunnel state had a 1 s and a 2 s limit; both now wait up to 10 s, a likely but unconfirmed cause on slower runners.
+- [Windows build check #1](https://github.com/shojibur/Ossiframe/actions/runs/46275773099) on `38a619f`: Doctor and Deploy `cargo check` and `tauri build --no-bundle` passed on `windows-2025`. The informational `ossiframe-cli` test job failed (exit code 101); which tests failed is not recorded for the same reason. Windows stays experimental: compiling is not support, and the apps were never run on Windows.
 
 ## Not done yet
 

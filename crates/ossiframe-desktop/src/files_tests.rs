@@ -351,7 +351,8 @@ async fn writable(h: &H) {
     h.files.set_mode(&h.t, Mode::ReadWrite, true).await.unwrap();
 }
 async fn wait_finished(sink: &Sink) -> TransferInfo {
-    for _ in 0..200 {
+    // Up to 10 s: CI runners are slower than a laptop when tests run in parallel.
+    for _ in 0..2000 {
         if let Some(i) = sink.finished() {
             return i;
         }

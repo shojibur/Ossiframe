@@ -48,6 +48,10 @@ The `ossiframe-*` crates in `src-tauri/Cargo.toml` come from one of two sources.
 
 `@ossiframe/ui` and `@ossiframe/client` are copied into `packages/` in both modes and are not published to npm.
 
+## App icon
+
+The app starts with the Ossiframe starter icon in `src-tauri/icons/`. To use your own, make a square 1024 x 1024 PNG with a transparent background and run `pnpm tauri icon path/to/icon.png`. It regenerates the PNG, `.icns` and `.ico` files that `tauri.conf.json` lists. The icon files are yours: `ossiframe-cli add` and `remove` do not change them.
+
 ## License
 
 `OSSIFRAME-LICENSE` at the project root holds the MIT license for the Ossiframe source copied into this project and lists the copied directories. Keep it when you distribute the app. The license of your own code is your choice.

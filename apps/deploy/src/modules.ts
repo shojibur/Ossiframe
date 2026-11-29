@@ -55,6 +55,8 @@ const provisioningPages: ModuleUi[] = provisioningOrder.flatMap((name) => {
     ? [
         {
           ...page,
+          // Inside Deploy's Provisioning tabs the short title is unambiguous.
+          ...(name === "software" ? { title: "Software" } : {}),
           section: "Provisioning",
           icon: icons.Package,
           ...(offline ? { offline: true } : {}),

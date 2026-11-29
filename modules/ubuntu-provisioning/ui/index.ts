@@ -15,7 +15,7 @@ export { clearServer, markStale } from "./store";
  */
 export const moduleUis: ModuleUi[] = [
   { id: "ubuntu-provisioning/preflight", title: "Preflight", icon: icons.Package, Page: PreflightPage },
-  { id: "ubuntu-provisioning/software", title: "Software", icon: icons.Package, Page: SoftwarePage },
+  { id: "ubuntu-provisioning/software", title: "Stack Software", icon: icons.Package, Page: SoftwarePage },
   { id: "ubuntu-provisioning/plan", title: "Plan", icon: icons.Package, Page: PlanPage },
   { id: "ubuntu-provisioning/operation", title: "Operation", icon: icons.Package, Page: OperationPage },
   { id: "ubuntu-provisioning/history", title: "History", icon: icons.Package, Page: HistoryPage },

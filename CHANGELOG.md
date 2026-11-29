@@ -16,6 +16,7 @@ First release. Not tagged yet; see [docs/release.md](docs/release.md).
 - **Ossiframe Deploy.** Ubuntu 24.04 provisioning with plan and approval, application deployment (Laravel, PHP, static), Monitoring, Logs, Terminal, Files and Tunnels.
 - **Generator.** `ossiframe-cli` (`new`, `list`, `add`, `remove`, `new-module`, `recover`), presets, the project record `ossiframe.json`, and opt-in flags for privileged and interactive modules. It runs from a checkout of this repository.
 - **Design system.** Shared tokens, light and dark themes, and shared UI in `@ossiframe/ui`.
+- **Branding.** App icons for Doctor and Deploy, and a starter icon that generated apps inherit.
 - **Release workflow.** macOS Apple Silicon builds with `SHA256SUMS`, published as a draft GitHub release.
 
 ### Verification

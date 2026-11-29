@@ -1,4 +1,10 @@
-# Ossiframe
+<p align="center">
+  <img src="docs/assets/brand/ossiframe-256.png" alt="Ossiframe logo" width="128" height="128" />
+</p>
+
+<h1 align="center">Ossiframe</h1>
+
+<p align="center"><strong>One foundation. Endless infrastructure tools.</strong></p>
 
 Ossiframe is an open-source (MIT), local-first framework for building desktop apps that manage Linux servers over SSH. It gives you the parts every such app needs: SSH connections with host key pinning, credentials in the OS keychain, a typed remote execution layer, an operation model that handles unknown outcomes, compile-time modules and a shared UI.
 
@@ -19,22 +25,56 @@ You can also generate your own app from the starter template, choose modules, an
 
 ## Screenshots
 
-<!-- screenshot: docs/assets/screenshots/doctor-overview.png — Doctor Overview page for a connected server, light theme (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/doctor-diagnostics.png — Doctor Diagnostics page with audit findings, dark theme (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/deploy-applications.png — Deploy Applications list, light theme (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/deploy-provisioning-operation.png — Deploy provisioning operation with step list and verification, dark theme (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/generated-app.png — an app generated from the starter template (captured from a release build; pending) -->
+<!-- screenshot: docs/assets/screenshots/doctor-overview-light.png — Doctor Overview with a finished assessment (captured from a release build; pending) -->
+<!-- screenshot: docs/assets/screenshots/doctor-diagnostics-dark.png — Doctor Diagnostics with a selected finding (captured from a release build; pending) -->
+<!-- screenshot: docs/assets/screenshots/deploy-applications-light.png — Deploy Applications list (captured from a release build; pending) -->
+<!-- screenshot: docs/assets/screenshots/deploy-provisioning-operation-dark.png — Deploy provisioning operation with steps and verification (captured from a release build; pending) -->
+<!-- screenshot: docs/assets/screenshots/generated-app-overview-light.png — an app generated from the starter template (captured from a release build; pending) -->
 
-Screenshots will be added from release builds, in both the light and dark themes.
+Screenshots will be added from release builds connected to real servers.
 
 ## Architecture
 
 ```mermaid
-flowchart LR
-  Apps["Apps: Doctor, Deploy, generated apps"] --> Modules["Modules"] --> Core["Core: ossiframe-core, ossiframe-ssh, ossiframe-desktop"]
+flowchart TB
+  subgraph Apps["Applications"]
+    direction LR
+    Doctor["Ossiframe Doctor<br/>read-only"]
+    Deploy["Ossiframe Deploy"]
+    Custom["Your app<br/>from the starter template"]
+  end
+
+  subgraph Modules["Modules (compile-time, registered explicitly)"]
+    direction LR
+    inv["linux-inventory"]
+    audit["linux-audit"]
+    mon["linux-monitoring"]
+    logs["linux-logs"]
+    ai["ai-assistant"]
+    prov["ubuntu-provisioning"]
+    app["app-deploy"]
+    term["ssh-terminal"]
+    fs["ssh-filesystem"]
+    tun["ssh-tunnel"]
+  end
+
+  subgraph SDK["Shared SDK"]
+    direction LR
+    core["ossiframe-core<br/>contracts, executor"]
+    ssh["ossiframe-ssh<br/>russh, host keys"]
+    desktop["ossiframe-desktop<br/>SQLite, keychain, IPC"]
+    ui["@ossiframe/ui and @ossiframe/client"]
+  end
+
+  Doctor --> inv & audit & mon & logs & ai
+  Deploy --> inv & mon & logs & ai & prov & app & term & fs & tun
+  Custom -. "any selection" .-> Modules
+  Modules --> SDK
 ```
 
-Apps compose modules, and modules use Core. Core never depends on a module or an app, and Doctor and Deploy never depend on each other. A module is a trusted Rust crate that an app registers at compile time, with an optional UI folder. Details, diagrams and cargo features: [docs/architecture.md](docs/architecture.md).
+Source: `apps/*/src-tauri/src/lib.rs`, `apps/*/src/modules.ts` and `cargo run -p ossiframe-cli -- list`.
+
+Apps compose modules, and modules use the shared SDK. The SDK never depends on a module or an app, and Doctor and Deploy never depend on each other. Details, cargo features and the request path: [docs/architecture.md](docs/architecture.md).
 
 ## Modules
 
@@ -51,43 +91,54 @@ Apps compose modules, and modules use Core. Core never depends on a module or an
 | `ssh-filesystem`      | SFTP file browser and transfers                         | `--enable-files`, `--enable-file-write` |
 | `ssh-tunnel`          | Local port forwarding                                   | `--enable-tunnels`                      |
 
-The full catalog is in the [developer guide](docs/developer-guide.md).
+## Developer quick start
 
-## Quick start
-
-### Use the apps
-
-Download a release build and follow [docs/install.md](docs/install.md). Builds are for macOS on Apple Silicon. Then read the [user guide](docs/user-guide.md). Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan, so use it only on servers you can rebuild.
-
-### Build from source
-
-Prerequisites: Rust (stable, through rustup), Node.js 24, pnpm 11, and the Xcode Command Line Tools.
+Prerequisites: Rust stable (through rustup), Node.js 24, pnpm 11, git, and the Xcode Command Line Tools. macOS on Apple Silicon is the primary platform.
 
 ```bash
+git clone https://github.com/shojibur/Ossiframe
+cd Ossiframe
 pnpm install
-pnpm doctor                                  # Doctor in development mode
-pnpm --filter @ossiframe/deploy tauri dev    # Deploy in development mode
+
+pnpm doctor                                  # run Doctor in development mode
+pnpm --filter @ossiframe/deploy tauri dev    # run Deploy in development mode
 ```
 
-### Generate your own app
-
-From a checkout of this repository:
+Generate your own app from the checkout:
 
 ```bash
+cargo run -p ossiframe-cli -- list           # modules, presets and opt-in flags
+
 cargo run -p ossiframe-cli -- new ~/acme-ops \
   --name "Acme Ops" --identifier dev.example.acme \
   --preset audit --ossiframe-local "$PWD"
+
+cd ~/acme-ops && pnpm install && pnpm tauri dev
 ```
 
-`--ossiframe-local` points the new project at your checkout, for testing. Use `--rev <commit>` instead to build against a published revision. Run `cargo run -p ossiframe-cli -- list` to see modules and presets, and `new --help` for all flags. See the [developer guide](docs/developer-guide.md).
+`--ossiframe-local` points the new project at your checkout, for local testing. Use `--rev <commit>` to build against a published revision instead. Before you open a pull request, run the required checks listed in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan, so use it only on servers you can rebuild.
+
+## Documentation
+
+| Topic                                 | Document                                               |
+| ------------------------------------- | ------------------------------------------------------ |
+| Install the release builds            | [docs/install.md](docs/install.md)                     |
+| Use Doctor and Deploy                 | [docs/user-guide.md](docs/user-guide.md)               |
+| Build, CLI reference, write a module  | [docs/developer-guide.md](docs/developer-guide.md)     |
+| Layers, crates and features           | [docs/architecture.md](docs/architecture.md)           |
+| Threat model and guarantees           | [docs/security.md](docs/security.md)                   |
+| What is not supported or not verified | [docs/known-limitations.md](docs/known-limitations.md) |
+| What was tested where                 | [docs/compatibility.md](docs/compatibility.md)         |
+| All documents                         | [docs/README.md](docs/README.md)                       |
 
 ## Status
 
-Ossiframe is in early development and no release is published yet. Doctor, generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers. Other features are not verified live. Read [docs/known-limitations.md](docs/known-limitations.md) before relying on a feature, and see [docs/verification/](docs/verification/) for the recorded evidence and [docs/compatibility.md](docs/compatibility.md) for what was tested where.
+Ossiframe is in early development and no release is published yet. Doctor, generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers. Other features are not verified live. Release builds are for macOS on Apple Silicon; a Windows build check exists in CI, but Windows is not supported. See [docs/known-limitations.md](docs/known-limitations.md) and the evidence in [docs/verification/](docs/verification/).
 
 ## Project
 
-- [Documentation index](docs/README.md)
 - [Contributing](CONTRIBUTING.md), which also describes the repository's agent configuration in `.kiro/`
 - [Security policy](SECURITY.md)
 - [Code of conduct](CODE_OF_CONDUCT.md)

@@ -21,6 +21,10 @@ import {
   IconButton,
   Input,
   LoadingState,
+  Menu,
+  MenuContent,
+  MenuItem,
+  MenuTrigger,
   Mono,
   Notice,
   Select,
@@ -235,12 +239,14 @@ function Tunnels({ serverId, connected }: { serverId: string; connected: boolean
     {
       key: "actions",
       header: <span className="sr-only">Actions</span>,
+      // Stays visible at the right edge when a narrow window scrolls the table.
+      className: "sticky right-0 border-l border-border bg-surface [thead_&]:bg-sidebar",
       cell: (v) => {
         const id = v.config.id;
         const working = busy.has(id);
         const running = v.status?.listener === "listening";
         return (
-          <span className="flex items-center gap-1">
+          <span className="flex items-center justify-end gap-1 whitespace-nowrap">
             {running ? (
               <Button size="sm" variant="secondary" disabled={!connected || working} onClick={() => void withBusy(id, () => tunnelApi.stop(serverId, id))}>
                 Stop
@@ -250,14 +256,20 @@ function Tunnels({ serverId, connected }: { serverId: string; connected: boolean
                 Start
               </Button>
             )}
-            {!running && (
-              <Button size="sm" variant="secondary" disabled={working} onClick={() => setEditing({ config: v.config })}>
-                Edit
-              </Button>
-            )}
-            <Button size="sm" variant="danger" disabled={working} onClick={() => setDeleting(v.config)}>
-              Delete
-            </Button>
+            <Menu>
+              <MenuTrigger asChild>
+                <IconButton size="sm" label={`More actions for ${v.config.name}`} icon={<icons.MoreHorizontal size={14} />} disabled={working} />
+              </MenuTrigger>
+              <MenuContent align="end" className="min-w-32">
+                {/* A running tunnel is stopped before it can be edited. */}
+                <MenuItem disabled={running} onSelect={() => setEditing({ config: v.config })}>
+                  Edit
+                </MenuItem>
+                <MenuItem className="text-danger" onSelect={() => setDeleting(v.config)}>
+                  Delete
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </span>
         );
       },

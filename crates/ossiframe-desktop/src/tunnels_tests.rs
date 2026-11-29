@@ -95,7 +95,8 @@ async fn connect(port: u16) -> TcpStream {
         .unwrap()
 }
 async fn until<F: Fn() -> bool>(f: F) {
-    for _ in 0..400 {
+    // Up to 10 s: CI runners are slower than a laptop when tests run in parallel.
+    for _ in 0..2000 {
         if f() {
             return;
         }

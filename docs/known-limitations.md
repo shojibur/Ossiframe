@@ -17,7 +17,7 @@ Shipped as **Implemented** and **Not verified** if no record is added before the
 - Every "Not verified on a real server" and "Not supported" item below.
 ## Platforms and distribution
 - Desktop builds exist for macOS on Apple Silicon only. Intel macOS, Linux and Windows are not built or tested ([ADR-0007](decisions/0007-project-generation-and-distribution.md)).
-- Windows x64 has a separate build check in CI that has not run yet. Known gaps from a code review: the OS keychain has no Windows backend, so saving passwords, passphrases and API keys fails; `~/` in key paths uses `HOME`, which Windows does not set; and the generator's managed-file hashes use `\` separators on Windows, so a project moved between Windows and macOS looks changed.
+- Windows x64 is experimental. A separate CI check builds Doctor and Deploy for Windows x64 ([Windows build check #1](https://github.com/shojibur/Ossiframe/actions/runs/46275773099) on `38a619f`: both `.exe` builds passed; the `ossiframe-cli` tests failed). The apps have never been run on Windows. Known gaps from a code review: the OS keychain has no Windows backend, so saving passwords, passphrases and API keys fails; `~/` in key paths uses `HOME`, which Windows does not set; and the generator's managed-file hashes use `\` separators on Windows, so a project moved between Windows and macOS looks changed.
 - Release builds are ad-hoc signed unless the maintainer built them with Apple signing secrets. Ad-hoc builds are not notarized, so macOS asks for confirmation on first launch. See [install.md](install.md).
 - There is no auto-updater. Updates are a manual download.
 - Servers: Ubuntu 24.04 only. Ubuntu 26.04 is not verified ([compatibility.md](compatibility.md)).
