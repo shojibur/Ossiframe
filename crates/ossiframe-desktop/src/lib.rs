@@ -21,6 +21,8 @@ pub mod tauri_support;
 #[cfg(feature = "terminal")]
 pub mod terminal;
 pub mod tokens;
+#[cfg(feature = "tunnels")]
+pub mod tunnels;
 pub mod vault;
 
 pub use service::{ConnectOutcome, Connector, ServerService, ServiceError, SshConnector};

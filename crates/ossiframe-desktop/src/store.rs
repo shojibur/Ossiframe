@@ -163,6 +163,10 @@ const UNRESOLVED_SQL: &str = "('pending','running','verifying','unknownOutcome')
 
 mod apps;
 pub use apps::*;
+#[cfg(feature = "tunnels")]
+mod tunnels;
+#[cfg(feature = "tunnels")]
+pub use tunnels::*;
 #[cfg(feature = "provisioning")]
 mod operations;
 #[cfg(feature = "provisioning")]
@@ -191,6 +195,8 @@ impl Store {
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         migrate(&mut conn)?;
+        #[cfg(feature = "tunnels")]
+        tunnels::migrate_tunnels(&mut conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
         })

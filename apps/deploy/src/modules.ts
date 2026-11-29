@@ -24,6 +24,10 @@ import {
   moduleUi as filesUi,
 } from "../../../modules/ssh-filesystem/ui";
 import {
+  hooks as tunnelHooks,
+  moduleUi as tunnelUi,
+} from "../../../modules/ssh-tunnel/ui";
+import {
   hooks as terminalHooks,
   moduleUi as terminalUi,
 } from "../../../modules/ssh-terminal/ui";
@@ -71,6 +75,7 @@ export const pages: ModuleUi[] = [
   { ...monitoringUi, icon: icons.Activity },
   { ...logsUi, icon: icons.ScrollText },
   { ...filesUi, icon: icons.Folder },
+  { ...tunnelUi, icon: icons.Cable },
   { ...terminalUi, icon: icons.SquareTerminal },
   { ...aiUi, icon: icons.Sparkles },
 ];
@@ -82,6 +87,7 @@ export function markStale(serverId: string) {
   monitoringHooks.onStale(serverId);
   logsHooks.onStale(serverId);
   filesHooks.onStale(serverId);
+  tunnelHooks.onStale(serverId);
   terminalHooks.onStale(serverId);
   aiHooks.onStale(serverId);
 }
@@ -100,6 +106,7 @@ export function clearServer(serverId: string) {
   monitoringHooks.onRemoved(serverId);
   logsHooks.onRemoved(serverId);
   filesHooks.onRemoved(serverId);
+  tunnelHooks.onRemoved(serverId);
   terminalHooks.onRemoved(serverId);
   aiHooks.onRemoved(serverId);
 }

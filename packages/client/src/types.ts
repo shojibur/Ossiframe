@@ -108,6 +108,7 @@ export type IpcError =
     }
   | { kind: "ai"; reason: AiReason; message: string }
   | { kind: "files"; reason: FilesReason; message: string }
+  | { kind: "tunnel"; reason: TunnelReason; message: string }
   | { kind: "internal" };
 
 export interface OsInfo {
@@ -241,3 +242,5 @@ export type FilesReason =
   | "notUtf8"
   | "expired"
   | "failed";
+/** Why a tunnel request was refused or failed (S11, `ssh-tunnel`). */
+export type TunnelReason = "portInUse" | "limit" | "running" | "failed";

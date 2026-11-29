@@ -13,3 +13,4 @@ Each ADR separates **accepted decisions** from **unverified assumptions** (expec
 | [0007](0007-project-generation-and-distribution.md) | Independent project generation and distribution | Accepted, with open questions |
 | [0008](0008-interactive-terminal.md) | Interactive terminal (the one generic shell exception) | Accepted |
 | [0009](0009-ssh-filesystem.md) | SSH filesystem (the one generic file access exception) | Accepted |
+| [0010](0010-ssh-tunneling.md) | SSH tunneling (local forwarding only, loopback listeners) | Accepted |

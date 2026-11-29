@@ -209,6 +209,17 @@ pub enum FilesReason {
     Expired,
     Failed,
 }
+/// Why a tunnel request was refused or failed (S11).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum TunnelReason {
+    /// The local port is used by another tunnel or another program.
+    PortInUse,
+    Limit,
+    /// The tunnel is running (for example: cannot edit it now).
+    Running,
+    Failed,
+}
 /// A scanned SSH host key of a Git host, shown so the user can compare its
 /// fingerprint with the host's published one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
@@ -296,6 +307,13 @@ pub enum IpcError {
     #[error("files: {message}")]
     Files {
         reason: FilesReason,
+        message: String,
+    },
+    /// A tunnel request was refused or failed (S11). Never contains
+    /// forwarded data.
+    #[error("tunnel: {message}")]
+    Tunnel {
+        reason: TunnelReason,
         message: String,
     },
     #[error("internal error")]

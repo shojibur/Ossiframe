@@ -67,6 +67,12 @@ Source: `.kiro/specs/10-ssh-filesystem/`. Implemented, but nothing has been run 
 - New folder, rename, move and delete, and the refusals for a non-empty folder, `~/.ssh` and a root-owned path.
 - Read-only mode refusals and the reset to read-only after reconnecting.
 - Behaviour with OpenSSH's `sftp-server` on Ubuntu 24.04, including `posix-rename` support.
+### SSH tunnels (S11)
+Source: `.kiro/specs/11-ssh-tunnel/`. Implemented, but nothing has been run against a real server and no result is recorded in `docs/verification/`. Not checked:
+- A MySQL client and an HTTP request through a tunnel, with live counters.
+- A port conflict with another local program, and stop with open connections.
+- Disconnect cleanup, and a refused forward (`AllowTcpForwarding no`).
+- That the listener is not reachable from another machine.
 ### Application deployment (S05)
 
 Source: `docs/verification/s05-application-deployment.md`. One static app was created and deployed on a real server with both health checks passing. Not verified yet:
@@ -106,6 +112,13 @@ Source: `docs/verification/s05-application-deployment.md`. One static app was cr
 - Entries whose names are not UTF-8 or contain control characters are shown escaped and cannot be acted on.
 - An interrupted upload can leave a hidden `.<name>.ossiframe-part-<random>` file on the server. The transfer result shows its path.
 - The operation exclusion covers one app instance. Another Ossiframe installation is stopped by the remote operation lock only when it starts a managed operation.
+### SSH tunnels (S11)
+- Local TCP forwarding only: no reverse forwarding, SOCKS, UDP or Unix sockets.
+- Listeners use IPv4 loopback (`127.0.0.1`) only; remote IPv6 destinations work.
+- No automatic start or reconnection, and no idle timeout. A tunnel stops when its server disconnects or the app exits.
+- "Suggest free port" is advisory; another program can take the port before the tunnel starts.
+- Any program on this computer can use a running tunnel's port. Forwarding is not read-only.
+- A stopped tunnel shows the destination result of its last run until it starts again.
 ### Application deployment (S05)
 
 Source: S05 `tasks.md` notes and `design.md`.

@@ -23,6 +23,7 @@ ossiframe-mod-linux-inventory = { version = "0.1.0", path = "../../../modules/li
 ossiframe-mod-linux-logs = { version = "0.1.0", path = "../../../modules/linux-logs", features = ["tauri"] }
 ossiframe-mod-linux-monitoring = { version = "0.1.0", path = "../../../modules/linux-monitoring" }
 ossiframe-mod-ssh-filesystem = { version = "0.1.0", path = "../../../modules/ssh-filesystem", features = ["write"] }
+ossiframe-mod-ssh-tunnel = { version = "0.1.0", path = "../../../modules/ssh-tunnel", features = ["tauri"] }
 ossiframe-mod-ssh-terminal = { version = "0.1.0", path = "../../../modules/ssh-terminal", features = ["tauri"] }
 ossiframe-mod-ubuntu-provisioning = { version = "0.1.0", path = "../../../modules/ubuntu-provisioning" }
 serde = { version = "1.0.229", features = ["derive"] }

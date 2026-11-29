@@ -97,6 +97,19 @@ jobs:
             echo "error: Doctor enables a file access feature" >&2
             exit 1
           fi
+      - name: Doctor has no tunnels
+        run: |
+          # Doctor alone: no tunnel module or forwarding feature (ADR-0010).
+          tree="$(cargo tree -p ossiframe-doctor -e normal)"
+          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-ssh-tunnel'; then
+            echo "error: Doctor depends on the tunnel module" >&2
+            exit 1
+          fi
+          features="$(cargo tree -p ossiframe-doctor -e features)"
+          if printf '%s\n' "$features" | grep -E 'feature "(forward|tunnels)"'; then
+            echo "error: Doctor enables a forwarding feature" >&2
+            exit 1
+          fi
 
       - name: pnpm typecheck
         run: pnpm typecheck

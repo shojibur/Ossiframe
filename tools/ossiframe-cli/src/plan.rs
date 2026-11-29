@@ -36,6 +36,8 @@ pub struct CatalogEntry {
     pub terminal: bool,
     /// Opt-in SFTP Files page (ADR-0009). Only generated with `--enable-files`.
     pub files: bool,
+    /// Opt-in local port forwarding (ADR-0010). Only generated with `--enable-tunnels`.
+    pub tunnels: bool,
 }
 
 pub fn catalog() -> Vec<CatalogEntry> {
@@ -51,6 +53,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: false,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_audit::LinuxAudit.manifest(),
@@ -63,6 +66,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: false,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ports_example::Ports.manifest(),
@@ -75,6 +79,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: false,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning.manifest(),
@@ -87,6 +92,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: false,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ai_assistant::AiAssistant.manifest(),
@@ -100,6 +106,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: true,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_monitoring::LinuxMonitoring.manifest(),
@@ -112,6 +119,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: false,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_linux_logs::LinuxLogs.manifest(),
@@ -125,6 +133,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: true,
             terminal: false,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ssh_terminal::SshTerminal.manifest(),
@@ -137,6 +146,7 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: true,
             terminal: true,
             files: false,
+            tunnels: false,
         },
         CatalogEntry {
             manifest: ossiframe_mod_ssh_filesystem::SshFilesystem.manifest(),
@@ -149,6 +159,20 @@ pub fn catalog() -> Vec<CatalogEntry> {
             tauri_feature: true,
             terminal: false,
             files: true,
+            tunnels: false,
+        },
+        CatalogEntry {
+            manifest: ossiframe_mod_ssh_tunnel::SshTunnel.manifest(),
+            crate_name: "ossiframe-mod-ssh-tunnel",
+            type_path: "ossiframe_mod_ssh_tunnel::SshTunnel",
+            crate_dir: "modules/ssh-tunnel",
+            ui_dir: Some("modules/ssh-tunnel/ui"),
+            is_example: false,
+            privileged: false,
+            tauri_feature: true,
+            terminal: false,
+            files: false,
+            tunnels: true,
         },
     ]
 }
@@ -279,6 +303,23 @@ pub fn check_files(
     }
     Ok(())
 }
+/// The generated app may forward local TCP ports only when the user opted in
+/// (ADR-0010). `--enable-tunnels` and the module need each other.
+pub fn check_tunnels(modules: &[ResolvedModule], enable_tunnels: bool) -> Result<(), PlanError> {
+    let has = modules.iter().any(|m| m.entry.tunnels);
+    if has && !enable_tunnels {
+        return Err(PlanError::Modules(
+            "'ssh-tunnel' forwards local TCP ports over SSH and is off by default; pass --enable-tunnels to generate an app that includes it"
+                .to_owned(),
+        ));
+    }
+    if !has && enable_tunnels {
+        return Err(PlanError::Modules(
+            "--enable-tunnels needs --modules ssh-tunnel".to_owned(),
+        ));
+    }
+    Ok(())
+}
 /// Where the generated app gets Ossiframe crates from.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum OssiframeSource {
@@ -397,6 +438,7 @@ mod tests {
             tauri_feature: false,
             terminal: false,
             files: false,
+            tunnels: false,
         }
     }
     fn ids(v: &[ResolvedModule]) -> Vec<&str> {
@@ -462,6 +504,19 @@ mod tests {
         assert!(m[1].entry.tauri_feature && !m[1].entry.terminal);
         assert_eq!(m[1].entry.ui_dir, Some("modules/linux-logs/ui"));
         assert!(check_privileged(&m, false).is_ok() && check_terminal(&m, false).is_ok());
+    }
+    #[test]
+    fn tunnel_module_and_flag_need_each_other() {
+        let m = resolve_modules(&catalog(), &[id("ssh-tunnel")], false).unwrap();
+        assert_eq!(ids(&m), ["ssh-tunnel"]);
+        assert_eq!(m[0].ui_alias, "ui_ssh_tunnel");
+        let e = check_tunnels(&m, false).unwrap_err().to_string();
+        assert!(e.contains("--enable-tunnels"), "{e}");
+        assert!(check_tunnels(&m, true).is_ok());
+        let plain = resolve_modules(&catalog(), &[id("linux-inventory")], false).unwrap();
+        assert!(check_tunnels(&plain, false).is_ok());
+        let e = check_tunnels(&plain, true).unwrap_err().to_string();
+        assert!(e.contains("--modules ssh-tunnel"), "{e}");
     }
     #[test]
     fn files_module_needs_its_flag_and_write_needs_files() {

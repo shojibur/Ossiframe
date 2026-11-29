@@ -3097,6 +3097,7 @@ dependencies = [
  "ossiframe-mod-ports-example",
  "ossiframe-mod-ssh-filesystem",
  "ossiframe-mod-ssh-terminal",
+ "ossiframe-mod-ssh-tunnel",
  "ossiframe-mod-ubuntu-provisioning",
  "thiserror 2.0.21",
 ]
@@ -3128,6 +3129,7 @@ dependencies = [
  "ossiframe-mod-linux-monitoring",
  "ossiframe-mod-ssh-filesystem",
  "ossiframe-mod-ssh-terminal",
+ "ossiframe-mod-ssh-tunnel",
  "ossiframe-mod-ubuntu-provisioning",
  "serde",
  "serde_json",
@@ -3288,6 +3290,20 @@ dependencies = [
  "serde",
  "serde_json",
  "tauri",
+]
+
+[[package]]
+name = "ossiframe-mod-ssh-tunnel"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "ossiframe-core",
+ "ossiframe-desktop",
+ "ossiframe-mod-ai-assistant",
+ "serde",
+ "serde_json",
+ "tauri",
+ "uuid",
 ]
 
 [[package]]

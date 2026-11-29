@@ -131,6 +131,8 @@ export function errorMessage(e: IpcError): string {
       return planMessage(e.reason, e.message);
     case "ai":
       return aiMessage(e.reason, e.message);
+    case "tunnel":
+      return `${e.message.charAt(0).toUpperCase()}${e.message.slice(1)}.`;
     case "files":
       return e.reason === "resultUnknown"
         ? "Result unknown: the connection dropped before the server replied. Reconnect and refresh to check."

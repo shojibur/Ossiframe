@@ -23,3 +23,6 @@ terminal = []
 # SFTP file access (ADR-0009). Only apps that opt in enable it; Doctor never
 # does. Without it, no SFTP code is compiled.
 sftp = ["dep:russh-sftp"]
+# Local port forwarding channels (ADR-0010). Only apps that opt in enable it;
+# Doctor never does.
+forward = []

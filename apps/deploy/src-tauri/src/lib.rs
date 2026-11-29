@@ -11,7 +11,9 @@
 //! `linux-logs` (the typed `logs_save` command) are read-only. The opt-in
 //! `ssh-terminal` module adds six typed `terminal_*` commands (ADR-0008), and
 //! the opt-in `ssh-filesystem` module thirteen typed `files_*` commands for
-//! SFTP browsing and transfers as the SSH user (ADR-0009).
+//! SFTP browsing and transfers as the SSH user (ADR-0009). The opt-in
+//! `ssh-tunnel` module adds six typed `tunnel_*` commands for local port
+//! forwarding with 127.0.0.1 listeners (ADR-0010).
 pub mod apps;
 
 use ossiframe_core::Registry;
@@ -23,6 +25,7 @@ use ossiframe_mod_linux_logs::{LinuxLogs, commands as logs};
 use ossiframe_mod_linux_monitoring::LinuxMonitoring;
 use ossiframe_mod_ssh_filesystem::{SshFilesystem, commands as files};
 use ossiframe_mod_ssh_terminal::{SshTerminal, commands as terminal};
+use ossiframe_mod_ssh_tunnel::{SshTunnel, commands as tunnel};
 use ossiframe_mod_ubuntu_provisioning::UbuntuProvisioning;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -33,6 +36,7 @@ pub fn run() {
         .register(LinuxLogs)
         .register(SshTerminal)
         .register(SshFilesystem)
+        .register(SshTunnel)
         .register(UbuntuProvisioning)
         .register(AiAssistant)
         .build()
@@ -110,6 +114,12 @@ pub fn run() {
             files::files_mkdir,
             files::files_rename,
             files::files_delete,
+            tunnel::tunnel_list,
+            tunnel::tunnel_save,
+            tunnel::tunnel_delete,
+            tunnel::tunnel_start,
+            tunnel::tunnel_stop,
+            tunnel::tunnel_suggest_port,
             ai::ai_get_settings,
             ai::ai_set_provider,
             ai::ai_set_key,
@@ -137,6 +147,7 @@ mod tests {
         WRITE_COMMAND_NAMES as FILES_WRITE_COMMAND_NAMES,
     };
     use ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES as TERMINAL_COMMAND_NAMES;
+    use ossiframe_mod_ssh_tunnel::commands::COMMAND_NAMES as TUNNEL_COMMAND_NAMES;
     use std::collections::BTreeSet;
 
     fn kebab(name: &str) -> String {
@@ -153,6 +164,7 @@ mod tests {
             .chain(&TERMINAL_COMMAND_NAMES)
             .chain(&FILES_READ_COMMAND_NAMES)
             .chain(&FILES_WRITE_COMMAND_NAMES)
+            .chain(&TUNNEL_COMMAND_NAMES)
             .map(|n| kebab(n))
             .collect()
     }
@@ -195,6 +207,7 @@ mod tests {
             .chain(&TERMINAL_COMMAND_NAMES)
             .chain(&FILES_READ_COMMAND_NAMES)
             .chain(&FILES_WRITE_COMMAND_NAMES)
+            .chain(&TUNNEL_COMMAND_NAMES)
         {
             assert!(
                 text.contains(&format!("\"{name}\"")),
@@ -211,6 +224,7 @@ mod tests {
                 + TERMINAL_COMMAND_NAMES.len()
                 + FILES_READ_COMMAND_NAMES.len()
                 + FILES_WRITE_COMMAND_NAMES.len()
+                + TUNNEL_COMMAND_NAMES.len()
         );
     }
 
@@ -230,6 +244,21 @@ mod tests {
         assert_eq!(
             prod.matches("files::files_").count(),
             FILES_READ_COMMAND_NAMES.len() + FILES_WRITE_COMMAND_NAMES.len()
+        );
+    }
+    #[test]
+    fn handler_registers_exactly_the_tunnel_commands() {
+        let src = include_str!("lib.rs");
+        let prod = &src[..src.find("#[cfg(test)]").expect("test module marker")];
+        for name in TUNNEL_COMMAND_NAMES {
+            assert!(
+                prod.contains(&format!("tunnel::{name},")),
+                "handler lacks {name}"
+            );
+        }
+        assert_eq!(
+            prod.matches("tunnel::tunnel_").count(),
+            TUNNEL_COMMAND_NAMES.len()
         );
     }
     #[test]

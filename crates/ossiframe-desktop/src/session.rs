@@ -27,6 +27,19 @@ pub trait Connection: Executor {
     }
     /// Opens an SFTP session on this connection (ADR-0009). Only the SSH
     /// connection supports it.
+    /// Opens a `direct-tcpip` channel to `host:port` as seen from the
+    /// server (ADR-0010). Only the SSH connection supports it.
+    #[cfg(feature = "tunnels")]
+    async fn open_forward(
+        &self,
+        _host: &str,
+        _port: u16,
+        _originator_port: u16,
+    ) -> Result<Box<dyn crate::tunnels::ForwardIo>, ossiframe_core::ExecError> {
+        Err(ossiframe_core::ExecError::Channel(
+            "port forwarding is not supported by this connection".into(),
+        ))
+    }
     #[cfg(feature = "files")]
     async fn open_sftp(
         &self,
@@ -56,6 +69,17 @@ impl Connection for ossiframe_ssh::SshExecutor {
             ossiframe_core::ExecError::Channel("shell output is unavailable".into())
         })?;
         Ok((std::sync::Arc::new(shell), output))
+    }
+    #[cfg(feature = "tunnels")]
+    async fn open_forward(
+        &self,
+        host: &str,
+        port: u16,
+        originator_port: u16,
+    ) -> Result<Box<dyn crate::tunnels::ForwardIo>, ossiframe_core::ExecError> {
+        let stream =
+            ossiframe_ssh::SshExecutor::open_forward(self, host, port, originator_port).await?;
+        Ok(Box::new(stream))
     }
     #[cfg(feature = "files")]
     async fn open_sftp(

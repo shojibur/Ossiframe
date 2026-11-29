@@ -170,10 +170,19 @@ const FILES_WRITE_COMMANDS: [&str; 5] = [
     "files_rename",
     "files_delete",
 ];
-/// The end of the capability description. Without logs, the terminal or files
-/// it is the starter's original sentence, so those apps are unchanged.
-fn capability_note(logs: bool, term: bool, files: bool) -> String {
-    if !logs && !term && !files {
+/// Command names of `ssh-tunnel` (kept equal to its `COMMAND_NAMES` by a test).
+const TUNNEL_COMMANDS: [&str; 6] = [
+    "tunnel_list",
+    "tunnel_save",
+    "tunnel_delete",
+    "tunnel_start",
+    "tunnel_stop",
+    "tunnel_suggest_port",
+];
+/// The end of the capability description. Without logs, the terminal, files or
+/// tunnels it is the starter's original sentence, so those apps are unchanged.
+fn capability_note(logs: bool, term: bool, files: bool, tunnels: bool) -> String {
+    if !logs && !term && !files && !tunnels {
         return "No fs, shell, http, opener or dialog plugins.".to_owned();
     }
     let mut s = "No fs, shell, http, opener or dialog plugin permissions.".to_owned();
@@ -186,6 +195,9 @@ fn capability_note(logs: bool, term: bool, files: bool) -> String {
     if files {
         s.push_str(" The file transfer dialogs are opened from Rust only. The files_* commands run SFTP as the SSH user, driven by the user only (ADR-0009).");
     }
+    if tunnels {
+        s.push_str(" The tunnel_* commands forward local TCP ports over SSH, listening on 127.0.0.1 only (ADR-0010).");
+    }
     s
 }
 
@@ -196,6 +208,8 @@ const LOGS_PATH: &str = "ossiframe_mod_linux_logs";
 const TERMINAL_PATH: &str = "ossiframe_mod_ssh_terminal";
 const FILES_MODULE: &str = "ssh-filesystem";
 const FILES_PATH: &str = "ossiframe_mod_ssh_filesystem";
+const TUNNEL_MODULE: &str = "ssh-tunnel";
+const TUNNEL_PATH: &str = "ossiframe_mod_ssh_tunnel";
 fn perm(name: &str) -> String {
     format!("\"allow-{}\"", name.replace('_', "-"))
 }
@@ -238,11 +252,13 @@ pub fn starter_tokens(
     let logs = modules.iter().any(|m| m.id().as_str() == LOGS_MODULE);
     let term = modules.iter().any(|m| m.id().as_str() == TERMINAL_MODULE);
     let files = modules.iter().any(|m| m.id().as_str() == FILES_MODULE);
-    let any_extra = on || ai || logs || term || files;
+    let tunnels = modules.iter().any(|m| m.id().as_str() == TUNNEL_MODULE);
+    let any_extra = on || ai || logs || term || files || tunnels;
     let when_ai = |lines: Vec<String>| if ai { lines } else { Vec::new() };
     let when_logs = |lines: Vec<String>| if logs { lines } else { Vec::new() };
     let when_term = |lines: Vec<String>| if term { lines } else { Vec::new() };
     let when_files = |lines: Vec<String>| if files { lines } else { Vec::new() };
+    let when_tunnels = |lines: Vec<String>| if tunnels { lines } else { Vec::new() };
     // `?;` after a setup step that is followed by another one.
     let semi_ai = if term { "?;" } else { "" };
     // Extra `.chain(..)` calls for the test lists, in a fixed order.
@@ -271,6 +287,10 @@ pub fn starter_tokens(
             chain.push_str(".chain(&FILES_WRITE_COMMAND_NAMES)");
             extra_len.push_str(" + FILES_WRITE_COMMAND_NAMES.len()");
         }
+    }
+    if tunnels {
+        chain.push_str(".chain(&TUNNEL_COMMAND_NAMES)");
+        extra_len.push_str(" + TUNNEL_COMMAND_NAMES.len()");
     }
     let loop_expr = if any_extra {
         chain.clone()
@@ -337,19 +357,31 @@ pub fn starter_tokens(
     if files && file_write {
         files_names.extend(FILES_WRITE_COMMANDS);
     }
-    let mut later =
-        permission_groups(&[ai_names, logs_names, term_names, files_names.clone()]).into_iter();
+    let tunnel_names: Vec<&str> = if tunnels {
+        TUNNEL_COMMANDS.to_vec()
+    } else {
+        Vec::new()
+    };
+    let mut later = permission_groups(&[
+        ai_names,
+        logs_names,
+        term_names,
+        files_names.clone(),
+        tunnel_names,
+    ])
+    .into_iter();
     let ai_perms = later.next().unwrap_or_default();
     let logs_perms = later.next().unwrap_or_default();
     let term_perms = later.next().unwrap_or_default();
     let files_perms = later.next().unwrap_or_default();
+    let tunnel_perms = later.next().unwrap_or_default();
     Tokens::default()
         .inline("product_name", product_name)
         .inline("identifier", identifier)
         .inline("package_name", package_name)
         .inline("lib_name", lib_name)
         .inline("setup_try", if on || ai || term { "?;" } else { "" })
-        .inline("capability_note", capability_note(logs, term, files))
+        .inline("capability_note", capability_note(logs, term, files, tunnels))
         .inline("command_names_iter", chain)
         .inline("command_names_loop", loop_expr)
         .inline("command_names_len", extra_len)
@@ -383,7 +415,7 @@ pub fn starter_tokens(
                 names()
                     .enumerate()
                     .map(|(i, n)| {
-                        let sep = if i == last && !(ai || logs || term || files) { "" } else { "," };
+                        let sep = if i == last && !(ai || logs || term || files || tunnels) { "" } else { "," };
                         format!("\"allow-{}\"{sep}", n.replace('_', "-"))
                     })
                     .collect(),
@@ -513,6 +545,26 @@ pub fn starter_tokens(
                 }
                 v
             }),
+        )
+        .lines(
+            "tunnel_handlers",
+            when_tunnels(
+                TUNNEL_COMMANDS
+                    .iter()
+                    .map(|n| format!("{TUNNEL_PATH}::commands::{n},"))
+                    .collect(),
+            ),
+        )
+        .lines(
+            "tunnel_build_names",
+            when_tunnels(TUNNEL_COMMANDS.iter().map(|n| format!("\"{n}\",")).collect()),
+        )
+        .lines("tunnel_permissions", tunnel_perms)
+        .lines(
+            "tunnel_test_uses",
+            when_tunnels(vec![format!(
+                "use {TUNNEL_PATH}::commands::COMMAND_NAMES as TUNNEL_COMMAND_NAMES;"
+            )]),
         )
         .lines(
             "terminal_npm_deps",
@@ -790,16 +842,16 @@ mod tests {
     fn capability_description_matches_logs_and_terminal() {
         // Apps without logs or the terminal keep the starter's sentence.
         assert_eq!(
-            capability_note(false, false, false),
+            capability_note(false, false, false, false),
             "No fs, shell, http, opener or dialog plugins."
         );
-        let logs = capability_note(true, false, false);
+        let logs = capability_note(true, false, false, false);
         assert!(logs.contains("save dialog is opened from Rust only"));
         assert!(!logs.contains("dialog plugins.") && !logs.contains("terminal"));
-        let term = capability_note(false, true, false);
+        let term = capability_note(false, true, false, false);
         assert!(term.contains("interactive shell") && term.contains("ADR-0008"));
         assert!(!term.contains("save dialog"));
-        let both = capability_note(true, true, false);
+        let both = capability_note(true, true, false, false);
         assert!(both.contains("save dialog") && both.contains("ADR-0008"));
         // No JSON-breaking characters in the description.
         assert!(!both.contains('"') && !both.contains('\\'));
@@ -897,6 +949,31 @@ mod tests {
         assert!(rw.contains("ADR-0009"));
     }
     #[test]
+    fn tunnel_tokens_fill_with_the_module_and_stay_empty_without() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let probe = "{{module_deps}}\n{{tunnel_handlers}}\n{{tunnel_build_names}}\n{{tunnel_permissions}}\n{{tunnel_test_uses}}\n[{{command_names_iter}}]\n{{capability_note}}\n";
+        let on = render(probe, &tokens_for(&src, &["ssh-tunnel"], false)).unwrap();
+        assert!(on.contains("features = [\"tauri\"] }"), "{on}");
+        for n in TUNNEL_COMMANDS {
+            assert!(on.contains(&format!("ossiframe_mod_ssh_tunnel::commands::{n},")));
+            assert!(on.contains(&format!("\"{n}\",")));
+            assert!(on.contains(&format!("\"allow-{}\"", n.replace('_', "-"))));
+        }
+        assert!(
+            on.contains("\"allow-tunnel-suggest-port\"\n"),
+            "last has no comma"
+        );
+        assert!(
+            on.contains("TUNNEL_COMMAND_NAMES.len()")
+                || on.contains(".chain(&TUNNEL_COMMAND_NAMES)")
+        );
+        assert!(on.contains("The tunnel_* commands forward local TCP ports over SSH, listening on 127.0.0.1 only (ADR-0010)."));
+        let off = render(probe, &tokens_for(&src, &["linux-monitoring"], false)).unwrap();
+        assert!(!off.contains("tunnel") && !off.contains("TUNNEL"), "{off}");
+    }
+    #[test]
     fn files_command_lists_equal_the_module_source() {
         let src = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -930,6 +1007,7 @@ mod tests {
         for (file, count, expected) in [
             ("linux-logs", 1, LOGS_COMMANDS.to_vec()),
             ("ssh-terminal", 6, TERMINAL_COMMANDS.to_vec()),
+            ("ssh-tunnel", 6, TUNNEL_COMMANDS.to_vec()),
         ] {
             let src = std::fs::read_to_string(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR"))

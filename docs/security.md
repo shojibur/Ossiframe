@@ -70,6 +70,21 @@ Not verified live yet. The `ssh-filesystem` module is the one exception to "no g
 - **Not logged or stored.** File contents, previews and transfer data are never written to logs, SQLite or IPC errors. Previews render as plain text.
 - **Not in Doctor.** Doctor does not depend on the module or enable the `files` or `sftp` features. Doctor's drift tests and the CI dependency and feature guards check this.
 - Changes made on the Files page apply directly as the SSH user. Ossiframe does not track or undo them, and the page says so.
+## SSH tunnels (S11, ADR-0010, opt-in)
+Not verified live yet.
+- **Not read-only.** Forwarding gives local programs a network path to a service as seen from the server. A database client, admin tool or HTTP client used through a tunnel can change that service, and Ossiframe does not see, review or track the traffic. Tunnels are not tied to the operation lock.
+- **Local forwarding only.** Each connection is a `direct-tcpip` channel inside `ossiframe-ssh` on the existing connection. There is no reverse forwarding, no SOCKS or dynamic forwarding, and no remote command.
+- **Loopback listeners only.** Listeners bind to `127.0.0.1`, a constant; no command or Rust API accepts a bind address. Any program on this computer can connect to a running tunnel's port, so loopback is not authentication. The page says so.
+- **User-started.** Tunnels start and stop only on the user's action or an explicit call by the app's own code. Nothing starts on connect, nothing reconnects, and nothing runs after the app exits.
+- **Bounded.**
+  - Running tunnels: 8 per server and 16 in total.
+  - Connections: 16 per tunnel and 64 in total, pending channel opens included.
+  - Saved tunnels: 32 per server.
+  - Stop cancels pending opens and connections and releases the port before it returns.
+- **Cleanup.** Disconnect, connection loss, server removal and host key change stop every tunnel of that server.
+- **Not logged or stored.** Forwarded data is never logged, stored or inspected; only byte counts are kept. Saved tunnels hold no secrets.
+- **AI isolation.** The module registers no operations, the copilot's tool allowlist rejects it, and the page has no AI action.
+- **Not in Doctor.** Doctor does not depend on the module or enable the `forward` or `tunnels` features; drift tests and a CI guard check this. Generated apps get tunnels only with `--enable-tunnels`.
 ## Polling priority (S08)
 Monitoring and log polls are read-only, unprivileged and low priority. A poll tick is skipped while other work runs on the same server, and polling stops when the page is hidden, unmounted or the server disconnects. History and log text are kept in memory only.
 

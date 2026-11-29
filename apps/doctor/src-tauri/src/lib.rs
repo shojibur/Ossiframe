@@ -373,6 +373,34 @@ mod tests {
             assert!(!line.contains("\"write\""), "feature write enabled: {line}");
         }
     }
+    // Tunnel boundary (S11, ADR-0010): Doctor has no port forwarding.
+    #[test]
+    fn no_tunnels_in_capability_manifest_or_handler() {
+        for (what, text) in [
+            ("capability", include_str!("../capabilities/main.json")),
+            ("build.rs", include_str!("../build.rs")),
+            ("invoke handler source", production_source()),
+        ] {
+            assert!(!text.contains("tunnel_"), "{what} contains tunnel_");
+            assert!(!text.contains("allow-tunnel-"), "{what} grants tunnel-");
+            assert!(!text.contains("ssh_tunnel"), "{what} names ssh_tunnel");
+        }
+    }
+    #[test]
+    fn manifest_has_no_tunnel_module_or_feature() {
+        let toml = include_str!("../Cargo.toml");
+        assert!(!toml.contains("ssh-tunnel"));
+        for line in toml.lines().filter(|l| l.starts_with("ossiframe-")) {
+            assert!(
+                !line.contains("\"tunnels\""),
+                "feature tunnels enabled: {line}"
+            );
+            assert!(
+                !line.contains("\"forward\""),
+                "feature forward enabled: {line}"
+            );
+        }
+    }
     #[test]
     fn manifest_has_no_terminal_module_or_feature() {
         let toml = include_str!("../Cargo.toml");

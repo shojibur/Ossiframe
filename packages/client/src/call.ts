@@ -8,7 +8,7 @@ const KINDS = new Set([
   "validation", "notFound", "unreachable", "connectTimeout", "authTimeout", "hostKeyMismatch", "authFailed",
   "credentialRequired", "keyFileUnreadable", "notConnected", "commandTimeout", "cancelled",
   "connectionLost", "keychain", "storage", "hostKeyApproval", "alreadyPinned",
-  "confirmationMismatch", "protocol", "operationFailed", "plan", "ai", "files", "internal",
+  "confirmationMismatch", "protocol", "operationFailed", "plan", "ai", "files", "tunnel", "internal",
 ]);
 
 export function isIpcError(e: unknown): e is IpcError {

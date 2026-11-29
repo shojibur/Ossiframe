@@ -159,6 +159,8 @@ pub struct ServerService {
     terminals: crate::terminal::Terminals,
     #[cfg(feature = "files")]
     files: crate::files::Files,
+    #[cfg(feature = "tunnels")]
+    tunnels: crate::tunnels::Tunnels,
 }
 
 impl ServerService {
@@ -182,6 +184,8 @@ impl ServerService {
             activity,
             #[cfg(feature = "terminal")]
             terminals: Default::default(),
+            #[cfg(feature = "tunnels")]
+            tunnels: Default::default(),
         }
     }
 
@@ -194,6 +198,8 @@ impl ServerService {
             .await;
         #[cfg(feature = "files")]
         self.files.close_server(id);
+        #[cfg(feature = "tunnels")]
+        self.tunnels.close_server(id).await;
         let _ = id;
     }
     /// Closes terminal sessions opened under a host key other than the
@@ -208,6 +214,8 @@ impl ServerService {
         }
         #[cfg(feature = "files")]
         self.files.close_server(id);
+        #[cfg(feature = "tunnels")]
+        self.tunnels.close_server(id).await;
         let _ = id;
     }
     /// The terminal sessions of this app (ADR-0008).
@@ -231,6 +239,28 @@ impl ServerService {
             pin_sha256: pin.sha256,
             user: rec.username.as_str().to_owned(),
             operation_active: self.store.has_unresolved_operation(id)?,
+        })
+    }
+    /// The tunnels of this app (ADR-0010). A public API: trusted app code
+    /// can start and stop tunnels directly.
+    #[cfg(feature = "tunnels")]
+    pub fn tunnels(&self) -> crate::tunnels::Tunnels {
+        self.tunnels.clone()
+    }
+    /// What a tunnel needs: the server's live connection. Fails unless the
+    /// server is connected with a pinned key. Does not take the per-server
+    /// guard.
+    #[cfg(feature = "tunnels")]
+    pub fn tunnel_target(&self, id: &str) -> Result<crate::tunnels::TunnelTarget, ServiceError> {
+        self.store.get(id)?;
+        self.store.get_pin(id)?.ok_or(ServiceError::NotConnected)?;
+        let conn = self
+            .sessions
+            .get(id, &*self.events)
+            .ok_or(ServiceError::NotConnected)?;
+        Ok(crate::tunnels::TunnelTarget {
+            server_id: id.to_owned(),
+            conn,
         })
     }
     /// The file sessions and transfers of this app (ADR-0009).

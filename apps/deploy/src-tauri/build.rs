@@ -4,7 +4,7 @@ fn main() {
     // `ossiframe_desktop::provisioning::PROVISION_COMMAND_NAMES` and
     // `apps::APP_COMMAND_NAMES`, `ossiframe_mod_linux_logs::commands::COMMAND_NAMES` and
     // `ossiframe_mod_ssh_terminal::commands::COMMAND_NAMES` and the `ssh-filesystem` read and write
-    // command lists (a unit test in src/lib.rs checks this list
+    // command lists and `ossiframe_mod_ssh_tunnel::commands::COMMAND_NAMES` (a unit test in src/lib.rs checks this list
     // and the capability file).
     let commands = &[
         "list_servers",
@@ -68,6 +68,13 @@ fn main() {
         "files_mkdir",
         "files_rename",
         "files_delete",
+        // SSH tunnels (S11, ADR-0010). Local forwarding, 127.0.0.1 listeners only.
+        "tunnel_list",
+        "tunnel_save",
+        "tunnel_delete",
+        "tunnel_start",
+        "tunnel_stop",
+        "tunnel_suggest_port",
         // AI copilot (S07). Optional; read-only tools only.
         "ai_get_settings",
         "ai_set_provider",

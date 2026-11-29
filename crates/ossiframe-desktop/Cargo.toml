@@ -34,3 +34,5 @@ provisioning = ["tauri", "dep:sha2"]
 terminal = ["ossiframe-ssh/terminal"]
 # SFTP file sessions (ADR-0009). Doctor never enables it.
 files = ["ossiframe-ssh/sftp", "tokio/fs", "tokio/io-util"]
+# Local port forwarding (ADR-0010). Doctor never enables it.
+tunnels = ["ossiframe-ssh/forward", "tokio/net", "tokio/io-util"]

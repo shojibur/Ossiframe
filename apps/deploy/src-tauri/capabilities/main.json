@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "main",
-  "description": "Ossiframe Deploy main window. Core events plus the app's typed commands only. No fs, shell, http, opener or dialog plugin permissions. The log export save dialog is opened from Rust only. The terminal_* commands open an interactive shell on the server, typed by the user only (ADR-0008). The files_* commands browse and transfer files over SFTP as the SSH user, on the user's actions only; their file dialogs are opened from Rust (ADR-0009).",
+  "description": "Ossiframe Deploy main window. Core events plus the app's typed commands only. No fs, shell, http, opener or dialog plugin permissions. The log export save dialog is opened from Rust only. The terminal_* commands open an interactive shell on the server, typed by the user only (ADR-0008). The files_* commands browse and transfer files over SFTP as the SSH user, on the user's actions only; their file dialogs are opened from Rust (ADR-0009). The tunnel_* commands forward local TCP ports over SSH, listening on 127.0.0.1 only (ADR-0010).",
   "windows": [
     "main"
   ],
@@ -63,6 +63,12 @@
     "allow-files-mkdir",
     "allow-files-rename",
     "allow-files-delete",
+    "allow-tunnel-list",
+    "allow-tunnel-save",
+    "allow-tunnel-delete",
+    "allow-tunnel-start",
+    "allow-tunnel-stop",
+    "allow-tunnel-suggest-port",
     "allow-ai-get-settings",
     "allow-ai-set-provider",
     "allow-ai-set-key",

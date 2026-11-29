@@ -4,7 +4,7 @@ One optional module, `ssh-tunnel`, adds local TCP port forwarding on a server's 
 
 | App | Tunnels |
 |---|---|
-| Deploy | Yes |
+| Deploy | Yes (included) |
 | Generated apps | Only with `--enable-tunnels` |
 | Doctor | No |
 
@@ -36,15 +36,15 @@ Tunnels exist only while the app runs and the server is connected.
 | Transport | `ossiframe-ssh` feature `forward`: `SshExecutor::open_forward(host, port, originator_port)` returns a `ForwardStream` wrapper (`AsyncRead + AsyncWrite`) around `channel_open_direct_tcpip(..).into_stream()`. Opening times out after 15 s. Server refusals (for example `AllowTcpForwarding no`) map to a typed error | Reuses the connection; no russh type in public APIs; no new dependency | A local `ssh -L` process; a second connection |
 | Manager | `ossiframe-desktop` feature `tunnels` (needs tokio `net` and `io-util`). A `Tunnels` manager owned by `ServerService` provides start, stop, status, and close on `close_channels`. It is a public Rust API, so a trusted app can start a tunnel from its own code without the module's UI or commands. It does not depend on the terminal, files, provisioning or AI features | Reusable building block | Logic inside the module's commands only |
 | Module | `ossiframe-mod-ssh-tunnel`: zero operations; Tauri commands behind feature `tauri`; UI in `ui/` | Same shape as other opt-in modules | — |
-| Listener | `tokio::net::TcpListener` bound to `127.0.0.1` only. The address is a constant, not a parameter: no IPC or Rust API accepts a bind address | Loopback only, by construction | `0.0.0.0`, `::`, a configurable bind |
+| Listener | `tokio::net::TcpListener` bound to `127.0.0.1` only. The address is a constant, not a parameter: no IPC or Rust API accepts a bind address. IPv6 loopback is not offered | Loopback only, by construction | `0.0.0.0`, `::`, a configurable bind |
 | Local port | 1024 to 65535 (no privileged ports). "Suggest a free port" binds `127.0.0.1:0`, reads the port and releases it; this is advisory and can race | Simple; no root | Ports below 1024 |
 | Port conflicts | On save: refuse a second saved tunnel with the same local port on any server of this app. On start: if bind fails with `AddrInUse`, report "Port N is already in use on this computer". A tunnel already listening on the port in this app is reported by name | Clear, early feedback | Scanning ports |
-| Remote destination | Host: an IPv4 or IPv6 literal, or a hostname validated like server hosts (at most 253 bytes, no spaces or control characters). Default `127.0.0.1`. Port 1 to 65535. The destination is resolved by the server's sshd, not locally | Typed values | Free text |
-| Saved configurations | A table `tunnel_configs` (id, server_id with cascade delete, name, local_port, remote_host, remote_port, preset, created_at). The `tunnels` feature creates it (`CREATE TABLE IF NOT EXISTS`) when the store opens, outside the shared migration list, so Doctor's database is unchanged. Holds no secrets. At most 32 per server | Persisted, minimal, Doctor untouched | A shared migration; JSON in `meta` |
-| Start and stop | Only on the user's action, or a trusted app's explicit API call. Nothing starts on connect or app start. Stop closes the listener and every connection of the tunnel | No daemon, no surprises | Auto-start |
-| Connections | Each accepted socket opens one forward channel, copied in both directions with 16 KiB buffers through a counting wrapper. When one side reaches EOF the other is shut down. Channel open failure closes that socket and records the last error. There is no idle timeout (database clients keep idle connections) | Bounded memory per connection; SSH flow control applies | `copy_bidirectional` without live counters |
-| Limits | Running tunnels: 8 per server, 16 total. Open connections: 16 per tunnel, 64 total; extra sockets are accepted and closed immediately, which the status shows | Bounded resources | Unlimited |
-| Status and counters | Per tunnel: state (stopped, listening, failed), open connections, total connections, bytes sent and received, and the last error with time. `tunnel_status(serverId)` returns a snapshot; the page polls it every second while visible. Counters reset on start | Simple; no streaming channel needed | Event channel per tunnel |
+| Remote destination | Host: validated with the existing `Hostname::parse` (IPv4 and IPv6 literals, or a hostname of at most 253 bytes). Remote IPv6 destinations are supported. Default `127.0.0.1`. Port 1 to 65535. The destination is resolved by the server's sshd, not locally | Typed values | Free text |
+| Saved configurations | A table `tunnel_configs` (id, server_id with cascade delete, name, local_port UNIQUE, remote_host, remote_port, preset, created_at). The `tunnels` feature creates it through its own ordered migration list with its own version table (`tunnel_schema_version`), applied when the store opens and outside the shared migration list, so Doctor's database is unchanged. A later change appends a migration to that list. Holds no secrets. At most 32 per server | Persisted, minimal, Doctor untouched | A shared migration; JSON in `meta` |
+| Start and stop | Only on the user's action, or a trusted app's explicit API call. Nothing starts on connect or app start. Stop signals the listener task, which stops accepting, aborts every pending open and active connection, waits for them, and drops the listener. `stop` returns only after that, so the port is released and no listener or connection outlives it | No daemon, no surprises | Auto-start |
+| Connections | Each accepted socket reserves a connection slot first, then opens one forward channel. A pending open counts toward the limits. The two directions are copied separately with 16 KiB buffers and counted. When one side reaches EOF only the write side of the other is shut down (SSH EOF or TCP `shutdown(Write)`), so half-close is preserved; the connection ends when both directions have ended. Channel open failure closes that socket and records the error. There is no idle timeout (database clients keep idle connections) | Bounded memory per connection; SSH flow control applies | `copy_bidirectional` without live counters |
+| Limits | Running tunnels: 8 per server, 16 total. Connections, pending opens included: 16 per tunnel, 64 total. Slots are reserved under one mutex. Extra sockets are accepted and closed at once, and counted as rejected | Bounded resources | Unlimited |
+| Status and counters | Two separate states. Listener: stopped, listening or failed, which says only that the local port is open. Destination: untested until the first channel open, then reachable or refused (with the reason and time), updated by every open. The page never shows a tunnel as working only because it is listening. Also: open, pending, total and rejected connections, bytes sent and received, and a stop reason (user, disconnected, error). `tunnel_list(serverId)` returns saved tunnels with a status snapshot; the page polls it every second while visible. Counters reset on start | Simple; no streaming channel needed | Event channel per tunnel |
 | Disconnect cleanup | `close_channels` (disconnect, connection lost, server removal, host key change) stops every tunnel of that server, with reason "disconnected". No restart. App exit ends listeners with the process | Steering: no automatic reconnection | Reconnect loops |
 | Presets | MySQL 3306, PostgreSQL 5432, Redis 6379, HTTP 80, HTTPS 443, and Custom. Each preset fills the remote port and suggests a local port (13306, 15432, 16379, 18080, 18443). Presets are UI data only | Convenience; no backend logic | Service detection on the server |
 | Endpoint copy | Copies `127.0.0.1:<port>` to the clipboard on the user's click | User action only | — |
@@ -55,13 +55,13 @@ Tunnels exist only while the app runs and the server is connected.
 | Doctor | Does not depend on the module or the `forward`/`tunnels` features and registers no `tunnel_*` command. Drift tests and a CI guard check this | Doctor unchanged | — |
 | Dependencies | None new. Rust: tokio features `net` and `io-util` on `ossiframe-desktop` (tokio is already a dependency). npm: none | — | — |
 ## Steering
-Local forwarding opens SSH channels inside `ossiframe-ssh`. It runs no remote command and gives no shell or file access, so it does not conflict with the Core-executor rule or the IPC rule. A short ADR-0010 "SSH tunneling" records the boundaries: loopback only, local forwarding only, user-started, no reconnection, never Doctor. No steering text changes (open question 1).
+Local forwarding opens SSH channels inside `ossiframe-ssh`. It runs no remote command and gives no shell or file access, so it does not conflict with the Core-executor rule or the IPC rule. ADR-0010 "SSH tunneling" (approved) records the boundaries: IPv4 loopback only, local forwarding only, user-started, no reconnection, never Doctor. It also records that forwarding is not a read-only capability: a database or admin client used through a tunnel can change the remote service. No steering text changes.
 ## Components
 - `crates/ossiframe-ssh/src/forward.rs` (feature `forward`): `open_forward` and `ForwardStream`.
 - `crates/ossiframe-desktop/src/tunnels.rs` (feature `tunnels`): `Connection::open_forward`, which refuses by default; the `Tunnels` manager; validation types; and the `tunnel_configs` store functions.
 - `modules/ssh-tunnel`:
   - the module (zero operations);
-  - commands (feature `tauri`): `tunnel_list_configs`, `tunnel_save_config`, `tunnel_delete_config`, `tunnel_start`, `tunnel_stop`, `tunnel_status` and `tunnel_suggest_port`;
+  - commands (feature `tauri`): `tunnel_list` (saved tunnels with their status), `tunnel_save`, `tunnel_delete`, `tunnel_start`, `tunnel_stop` and `tunnel_suggest_port`;
   - `COMMAND_NAMES`;
   - UI in `ui/`.
 - **Deploy:** registration, commands, `build.rs`, capability, a "Tunnels" sidebar entry, and drift tests.
@@ -104,8 +104,15 @@ Local forwarding opens SSH channels inside `ossiframe-ssh`. It runs no remote co
   - checking that the listener is not reachable from another machine.
   - Results are recorded in `docs/verification/s11-ssh-tunnel.md`.
 - **Generated app:** with `--enable-tunnels` it builds; without it, it has no `tunnel_*` command.
-## Open questions for review
-1. Is ADR-0010, with no steering text change, enough? Or should the steering name tunneling explicitly as a third opt-in channel?
-2. Should Deploy include tunnels by default, as it does the terminal and files?
-3. Are the limits right: 8 tunnels per server and 16 total, 16 connections per tunnel and 64 total, 32 saved per server?
-4. Is loopback IPv4 only (`127.0.0.1`) enough, or should IPv6 `::1` be offered as a second fixed choice?
+## Review decisions
+- S11 and ADR-0010 are approved.
+- Deploy includes tunnels; Doctor never does.
+- All proposed limits stay.
+- Local listeners use IPv4 loopback only; remote IPv6 destinations are supported.
+- Safety details added at review:
+  - the listener state is kept separate from destination reachability;
+  - pending opens count toward the limits;
+  - stop cancels pending opens and connections and leaves no listener;
+  - TCP half-close is preserved;
+  - the feature schema has its own version list;
+  - forwarding is documented as not read-only.

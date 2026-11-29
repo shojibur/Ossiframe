@@ -27,7 +27,7 @@ impl SshExecutor {
         self.handle.is_closed()
     }
 
-    #[cfg(any(feature = "terminal", feature = "sftp"))]
+    #[cfg(any(feature = "terminal", feature = "sftp", feature = "forward"))]
     pub(crate) fn handle(&self) -> &Handle<HostKeyHandler> {
         &self.handle
     }

@@ -413,6 +413,7 @@ mod tests {
         crate::plan::check_terminal(&modules, mods.contains(&"ssh-terminal")).unwrap();
         let files = mods.contains(&"ssh-filesystem");
         crate::plan::check_files(&modules, files, file_write).unwrap();
+        crate::plan::check_tunnels(&modules, mods.contains(&"ssh-tunnel")).unwrap();
         let tokens = render::starter_tokens(
             "Acme Ops",
             "dev.example.acme",
@@ -770,6 +771,64 @@ mod tests {
         }
         assert!(lib.contains("WRITE_COMMAND_NAMES as FILES_WRITE_COMMAND_NAMES"));
         serde_check(&cap);
+        fs::remove_dir_all(&base).unwrap();
+    }
+    const TUNNEL_NAMES: [&str; 6] = [
+        "tunnel_list",
+        "tunnel_save",
+        "tunnel_delete",
+        "tunnel_start",
+        "tunnel_stop",
+        "tunnel_suggest_port",
+    ];
+    #[test]
+    fn tunnel_output_has_all_six_commands_in_handler_build_and_capability() {
+        let base = generate_with("tun", &["ssh-tunnel"]);
+        let cargo = read(&base, "src-tauri/Cargo.toml");
+        assert!(
+            cargo.contains("ossiframe-mod-ssh-tunnel = { git = "),
+            "{cargo}"
+        );
+        assert!(cargo.contains("features = [\"tauri\"] }"), "{cargo}");
+        assert!(!cargo.contains("tauri-plugin-dialog"), "{cargo}");
+        let lib = read(&base, "src-tauri/src/lib.rs");
+        assert!(lib.contains(".register(ossiframe_mod_ssh_tunnel::SshTunnel)"));
+        assert!(lib.contains("COMMAND_NAMES as TUNNEL_COMMAND_NAMES"));
+        let build = read(&base, "src-tauri/build.rs");
+        let cap = read(&base, "src-tauri/capabilities/main.json");
+        for n in TUNNEL_NAMES {
+            assert!(
+                lib.contains(&format!("ossiframe_mod_ssh_tunnel::commands::{n},")),
+                "{n}"
+            );
+            assert!(build.contains(&format!("\"{n}\",")), "{n}");
+            assert!(
+                cap.contains(&format!("\"allow-{}\"", n.replace('_', "-"))),
+                "{n}"
+            );
+        }
+        assert!(cap.contains("(ADR-0010)"), "{cap}");
+        serde_check(&cap);
+        assert!(read(&base, "src/modules.ts").contains("ui_ssh_tunnel"));
+        assert!(read(&base, "OSSIFRAME-LICENSE").contains("- src/modules/ssh-tunnel\n"));
+        fs::remove_dir_all(&base).unwrap();
+    }
+    #[test]
+    fn outputs_without_tunnels_have_no_tunnel_text() {
+        let base = generate_with("notun", &["linux-inventory", "ai-assistant"]);
+        for rel in [
+            "src-tauri/Cargo.toml",
+            "src-tauri/src/lib.rs",
+            "src-tauri/build.rs",
+            "src-tauri/capabilities/main.json",
+        ] {
+            let text = read(&base, rel);
+            assert!(
+                !text.contains("tunnel_") && !text.contains("allow-tunnel-"),
+                "{rel} has tunnel text"
+            );
+        }
+        assert!(!base.join("app/src/modules/ssh-tunnel").exists());
         fs::remove_dir_all(&base).unwrap();
     }
     #[test]

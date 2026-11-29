@@ -59,6 +59,9 @@ struct NewArgs {
     /// Allow modules that browse and transfer files over SFTP (`ssh-filesystem`).
     #[arg(long)]
     enable_files: bool,
+    /// Allow modules that forward local TCP ports over SSH (`ssh-tunnel`).
+    #[arg(long)]
+    enable_tunnels: bool,
     /// Also generate the file write commands (upload, new folder, rename, delete). Needs --enable-files.
     #[arg(long)]
     enable_file_write: bool,
@@ -81,6 +84,7 @@ struct NewRequest {
     enable_provisioning: bool,
     enable_terminal: bool,
     enable_files: bool,
+    enable_tunnels: bool,
     enable_file_write: bool,
     rev: Option<String>,
     ossiframe_local: Option<PathBuf>,
@@ -105,6 +109,7 @@ fn validate_new(a: NewArgs) -> Result<NewRequest, InputError> {
         enable_provisioning: a.enable_provisioning,
         enable_terminal: a.enable_terminal,
         enable_files: a.enable_files,
+        enable_tunnels: a.enable_tunnels,
         enable_file_write: a.enable_file_write,
         rev,
         ossiframe_local: a.ossiframe_local,
@@ -157,6 +162,7 @@ fn prepare(req: &NewRequest) -> Result<Prepared, plan::PlanError> {
     plan::check_privileged(&modules, req.enable_provisioning)?;
     plan::check_terminal(&modules, req.enable_terminal)?;
     plan::check_files(&modules, req.enable_files, req.enable_file_write)?;
+    plan::check_tunnels(&modules, req.enable_tunnels)?;
     let repo = repo_root();
     let source = plan::pick_source(
         req.rev.as_deref(),
@@ -286,6 +292,7 @@ mod tests {
             enable_provisioning: false,
             enable_terminal: false,
             enable_files: false,
+            enable_tunnels: false,
             enable_file_write: false,
             rev: None,
             ossiframe_local: None,
