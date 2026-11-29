@@ -15,6 +15,7 @@ Six specifications, implemented one at a time. Each ends with something that wor
 | S09 Design System and Product Experience | Shared tokens and light/dark themes, compact primitives and states, grouped sidebar shell with server selector and quick switcher, shared operation and approval views, refreshed monitoring, logs, terminal and assistant views; Doctor, Deploy and the starter recomposed. Frontend only | S08 | Implemented; user visual review done |
 | S10 SSH Filesystem and SFTP | Optional `ssh-filesystem` module: SFTP browsing, metadata, hidden files, current-directory search, bounded text preview, upload and download with progress and cancellation, new folder, rename, move, confirmed delete, explicit read-only and read/write modes. Deploy and opt-in generated apps; never Doctor | S09 | Implemented; live verification pending |
 | S11 SSH Tunneling | Optional `ssh-tunnel` module: local TCP forwarding on the existing connection, loopback-only listeners, saved tunnels with presets, start and stop, status and traffic counters, port conflict detection, disconnect cleanup. Deploy and opt-in generated apps; never Doctor. No reverse, SOCKS, public listeners or reconnection | S10 | Implemented; live verification pending |
+| S12 Developer Experience and Module Management | Generator `list` and `--dry-run`, presets (module lists only, opt-ins still explicit), `new --interactive`, a project record (`ossiframe.json`), `add`/`remove` modules without overwriting developer changes, `new-module` scaffolding. Standalone CLI distribution deferred | S11 | Spec written, pending review |
 
 Doctor comes before provisioning because it is read-only: it exercises the module system and executor without needing mutation, locking or recovery.
 
@@ -23,7 +24,7 @@ Module contracts from S02 are treated as stable while S03 and S04 are built. Cha
 Capabilities beyond the first release are listed in [product/requirements.md](product/requirements.md).
 
 ## Future (not yet specified)
-- **Developer CLI improvements.** Candidates for `ossiframe-cli`: list the module catalog and flags, add a module to an existing generated project, check a generated project against the pinned Ossiframe revision, and update that pin. Scope is decided in its own spec.
+- **Standalone CLI distribution.** A generator binary with embedded templates, pinned to a published release. After the `v0.1.0` release (S06).
 
 ## Known risks
 

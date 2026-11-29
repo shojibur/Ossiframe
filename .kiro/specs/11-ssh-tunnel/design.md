@@ -99,6 +99,7 @@ Local forwarding opens SSH channels inside `ossiframe-ssh`. It runs no remote co
   - an HTTP request through a tunnel to port 80;
   - a port conflict with a local listener;
   - stop with open connections;
+  - concurrent start and stop of the same and of different tunnels;
   - disconnect cleanup;
   - a refused forward with `AllowTcpForwarding no`, if the user wants to test it;
   - checking that the listener is not reachable from another machine.

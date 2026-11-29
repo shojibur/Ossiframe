@@ -176,6 +176,20 @@ function Tunnels({ serverId, connected }: { serverId: string; connected: boolean
       cell: (v) => {
         const s = v.status;
         if (!s || s.destination === "untested") return <Status tone="neutral">Not tested yet</Status>;
+        // A stopped tunnel's result is history, not current reachability.
+        if (s.listener === "stopped") {
+          return (
+            <span className="flex flex-col">
+              <Status tone="neutral">{s.destination === "reachable" ? "Last run: reached" : "Last run: refused"}</Status>
+              {s.destination === "refused" && s.destinationMessage && (
+                <span className="text-label break-words text-fg-muted">{s.destinationMessage}</span>
+              )}
+              {s.destinationCheckedAt && (
+                <span className="text-label text-fg-muted">Checked {localTime(s.destinationCheckedAt)}, not now</span>
+              )}
+            </span>
+          );
+        }
         if (s.destination === "reachable") {
           return (
             <span className="flex flex-col">

@@ -71,7 +71,7 @@ Source: `.kiro/specs/10-ssh-filesystem/`. Implemented, but nothing has been run 
 Source: `.kiro/specs/11-ssh-tunnel/`. Implemented, but nothing has been run against a real server and no result is recorded in `docs/verification/`. Not checked:
 - A MySQL client and an HTTP request through a tunnel, with live counters.
 - A port conflict with another local program, and stop with open connections.
-- Disconnect cleanup, and a refused forward (`AllowTcpForwarding no`).
+- Concurrent start and stop, disconnect cleanup, and a refused forward (`AllowTcpForwarding no`).
 - That the listener is not reachable from another machine.
 ### Application deployment (S05)
 
@@ -118,7 +118,7 @@ Source: `docs/verification/s05-application-deployment.md`. One static app was cr
 - No automatic start or reconnection, and no idle timeout. A tunnel stops when its server disconnects or the app exits.
 - "Suggest free port" is advisory; another program can take the port before the tunnel starts.
 - Any program on this computer can use a running tunnel's port. Forwarding is not read-only.
-- A stopped tunnel shows the destination result of its last run until it starts again.
+- A stopped tunnel shows its last destination result labelled "Last run"; it says nothing about current reachability.
 ### Application deployment (S05)
 
 Source: S05 `tasks.md` notes and `design.md`.
