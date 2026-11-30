@@ -176,10 +176,27 @@ pub struct Store {
     conn: Mutex<Connection>,
 }
 
+/// The current UTC time as RFC 3339 text with a fixed width (six fractional digits).
+///
+/// Timestamps are sorted as text in SQL (`ORDER BY created_at`). The `time` crate's own RFC 3339
+/// output drops trailing zeros, so `...:00.1Z` would sort after `...:00.12Z` and a whole second
+/// (`...:00Z`) after every fraction of it. A fixed width keeps text order equal to time order.
 pub(crate) fn now() -> String {
-    time::OffsetDateTime::now_utc()
-        .format(&time::format_description::well_known::Rfc3339)
-        .unwrap_or_default()
+    format_utc(time::OffsetDateTime::now_utc())
+}
+
+fn format_utc(t: time::OffsetDateTime) -> String {
+    let t = t.to_offset(time::UtcOffset::UTC);
+    format!(
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:06}Z",
+        t.year(),
+        u8::from(t.month()),
+        t.day(),
+        t.hour(),
+        t.minute(),
+        t.second(),
+        t.microsecond()
+    )
 }
 
 impl Store {
@@ -515,6 +532,31 @@ fn auth_cols(a: &AuthConfig) -> (&'static str, Option<&str>) {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+
+    #[test]
+    fn timestamps_have_a_fixed_width_so_text_order_is_time_order() {
+        let at = |secs: i64, micros: i128| {
+            time::OffsetDateTime::from_unix_timestamp_nanos(
+                i128::from(secs) * 1_000_000_000 + micros * 1_000,
+            )
+            .unwrap()
+        };
+        let base = 1_795_000_000;
+        let times = [
+            at(base, 0),
+            at(base, 1),
+            at(base, 100_000),
+            at(base, 120_000),
+            at(base, 123_456),
+            at(base + 1, 0),
+            at(base + 86_400, 0),
+        ];
+        let text: Vec<String> = times.iter().map(|t| format_utc(*t)).collect();
+        assert!(text.iter().all(|t| t.len() == 27), "{text:?}");
+        assert!(text.windows(2).all(|w| w[0] < w[1]), "{text:?}");
+        assert!(text[3].ends_with(".120000Z"), "{text:?}");
+        assert_eq!(now().len(), 27);
+    }
     /// Inserts a running operation for `server_id`, for tests outside this
     /// module that need an unresolved operation without the engine.
     #[cfg(feature = "files")]

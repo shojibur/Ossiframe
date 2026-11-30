@@ -13,6 +13,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620).
 - Generated `Cargo.toml` files use forward-slash local paths on Windows.
 - Docs: start Doctor with `pnpm run doctor` (plain `pnpm doctor` is a built-in pnpm command); tables followed by a paragraph rendered the paragraph as a table row; a Contributing page and prerequisite hints were added to the site.
+- Stored timestamps have a fixed width, so operation history and app releases sort in true time order. Before, `ORDER BY created_at` could misorder rows created within the same second, which made `list_is_limited_to_50_newest_first` fail intermittently in CI.
 - CI: pushes that change only docs, root Markdown, `.kiro/` or `LICENSE` skip `ci.yml` and the Windows check (templates still trigger them); dependency audits moved to their own parallel Linux job; every CI job has a timeout.
 
 ## [0.1.0] - Unreleased
