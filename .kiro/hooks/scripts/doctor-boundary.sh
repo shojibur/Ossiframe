@@ -9,10 +9,9 @@
 hook_init doctor-boundary
 
 # Every capability and permission file must be valid JSON.
-# shellcheck disable=SC2329 # called through step
-valid_json() { python3 -m json.tool "$1" > /dev/null; }
 for f in apps/*/src-tauri/capabilities/*.json; do
-  step "valid JSON: $f" valid_json "$f"
+  python3 -m json.tool "$f" > /dev/null 2>> "$HOOK_LOG"
+  step_result "valid JSON: $f" $?
 done
 step "Doctor dependency boundary" tools/check-doctor-boundary.sh
 step "Doctor drift tests" cargo test -q -p ossiframe-doctor

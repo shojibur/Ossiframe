@@ -97,8 +97,10 @@ HOOK_SAMPLES = {
     "Doctor security boundary and IPC capabilities": (
         ["apps/doctor/src-tauri/capabilities/main.json", "apps/deploy/src-tauri/build.rs",
          "apps/doctor/src-tauri/src/lib.rs", "crates/ossiframe-desktop/src/dispatch.rs",
-         "crates/ossiframe-core/src/executor.rs"],
-        ["crates/ossiframe-core/src/command.rs", "apps/doctor/src/main.tsx", "docs/security.md"]),
+         "crates/ossiframe-core/src/executor.rs", "crates/ossiframe-desktop/src/tauri_support.rs",
+         "crates/ossiframe-desktop/src/provisioning/commands.rs", "modules/ssh-terminal/src/commands.rs",
+         "modules/linux-logs/Cargo.toml", "crates/ossiframe-ssh/Cargo.toml", "Cargo.toml"],
+        ["crates/ossiframe-core/src/command.rs", "apps/doctor/src/main.tsx", "docs/security.md", "packages/ui/package.json"]),
     "Module composition and generator": (
         ["modules/linux-audit/Cargo.toml", "modules/linux-audit/ui/index.ts", "apps/deploy/src/modules.ts",
          "templates/starter/src-tauri/src/lib.rs", "tools/ossiframe-cli/src/plan.rs",
@@ -221,6 +223,9 @@ for f in sorted(glob.glob(".kiro/agents/*.md")):
     deny = [m for r in rules if r.get("effect") == "deny" for m in r.get("match", [])]
     for must in ("git commit*", "git push*", "rm *", "ssh*", "curl *", "sudo *"):
         if must not in deny: bad(f"{f}: deny rule {must!r} is missing")
+    for m in deny:
+        if re.fullmatch(r"\*[^ *]+\*", m):
+            bad(f"{f}: deny rule {m!r} matches any command that merely contains that word (it once blocked every read of src-tauri); anchor it, for example 'tauri *'")
     for m in allow:
         if re.match(r"^(git (commit|push|reset|checkout|restore|tag)|rm|mv|ssh|scp|curl|wget|sudo|pnpm|npm|cargo (run|build|install))\b", m):
             bad(f"{f}: allow rule {m!r} is not read-only")

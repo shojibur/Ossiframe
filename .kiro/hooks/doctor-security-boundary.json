@@ -3,9 +3,9 @@
   "hooks": [
     {
       "name": "Doctor security boundary and IPC capabilities",
-      "description": "When an app's capabilities, permissions, command registration or manifests change, or the read-only dispatch path changes: validate the capability JSON, run the Doctor dependency guard from CI and the Doctor and Deploy drift tests. Local checks only.",
+      "description": "When an app's capabilities, permissions, command registration or manifests change, when a command list the drift tests compare changes (shared, provisioning or module commands), when any Cargo.toml changes (it can change Doctor's dependency tree), or when the read-only dispatch path changes: validate the capability JSON, run the Doctor dependency guard from CI and the Doctor and Deploy drift tests. Local checks only.",
       "trigger": "PostFileSave",
-      "matcher": "(^|/)(apps/[^/]+/src-tauri/(capabilities/[^/]+\\.json|permissions/.*|build\\.rs|src/lib\\.rs|Cargo\\.toml|tauri\\.conf\\.json)|crates/ossiframe-desktop/src/(dispatch|activity)\\.rs|crates/ossiframe-core/src/executor\\.rs)$",
+      "matcher": "(^|/)(apps/[^/]+/src-tauri/(capabilities/[^/]+\\.json|permissions/.*|build\\.rs|src/lib\\.rs|tauri\\.conf\\.json)|crates/ossiframe-desktop/src/(dispatch|activity|ipc|tauri_support)\\.rs|crates/ossiframe-desktop/src/provisioning/commands\\.rs|crates/ossiframe-core/src/executor\\.rs|modules/[^/]+/src/commands\\.rs|Cargo\\.toml)$",
       "action": { "type": "command", "command": ".kiro/hooks/scripts/doctor-boundary.sh" },
       "timeout": 900
     }

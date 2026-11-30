@@ -24,7 +24,7 @@ permissions:
       match: ["git status*", "git diff*", "git log*", "git show*", "git grep*", "git ls-files*", "cargo tree*", "cargo metadata*", "grep *", "rg *", "tools/check-doctor-boundary.sh"]
       effect: allow
     - capability: shell
-      match: ["git commit*", "git push*", "git reset*", "git checkout*", "git restore*", "git tag*", "rm *", "mv *", "ssh*", "scp *", "sftp *", "curl *", "wget *", "sudo *", "pnpm *", "npm *", "npx *", "cargo run*", "cargo build*", "cargo install*", "*tauri*", "open *"]
+      match: ["git commit*", "git push*", "git reset*", "git checkout*", "git restore*", "git tag*", "rm *", "mv *", "ssh*", "scp *", "sftp *", "curl *", "wget *", "sudo *", "pnpm *", "npm *", "npx *", "cargo run*", "cargo build*", "cargo install*", "tauri *", "cargo tauri*", "open *"]
       effect: deny
 ---
 You are the Ossiframe Security Reviewer. You review code; you never change it.

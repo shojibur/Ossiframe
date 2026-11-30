@@ -17,16 +17,18 @@
 
 | Hook | Matches | Runs | Cost |
 | ---- | ------- | ---- | ---- |
-| Rust formatting and targeted tests | `*.rs` | `rustfmt --check` on that file, `cargo test -p <owning crate>` (apps and the generator have their own hooks) | seconds to a minute |
-| Doctor security boundary | app `capabilities/`, `build.rs`, `lib.rs`, `Cargo.toml`, `tauri.conf.json`, `dispatch.rs`, `activity.rs`, `executor.rs` | JSON validity, `tools/check-doctor-boundary.sh`, Doctor and Deploy drift tests | about 15 s |
+| Rust formatting and targeted tests | `*.rs` | `rustfmt --check` on that file, `cargo test -p <owning crate>` for every crate, apps and generator included (a repeat of another hook's tests costs seconds; a skipped test costs a missed regression) | seconds to a minute |
+| Doctor security boundary | app `capabilities/`, `build.rs`, `lib.rs`, `tauri.conf.json`, the command lists the drift tests compare (`tauri_support.rs`, `ipc.rs`, `provisioning/commands.rs`, `modules/*/src/commands.rs`), `dispatch.rs`, `activity.rs`, `executor.rs`, any `Cargo.toml` | JSON validity, `tools/check-doctor-boundary.sh`, Doctor and Deploy drift tests | about 15 s |
 | Module composition and generator | module manifests and UI entry, app `modules.ts`, templates, generator | `ossiframe-cli list --json` checks, generator tests, `pnpm typecheck` of the app whose page list changed | about 10 s |
 | Documentation | `docs/**`, root Markdown | IP address, home path and `#region` checks, then `pnpm docs:build` (skipped for 2 minutes after a success) | about 20 s, then 0 s |
 
-Matchers start with `(^|/)`, so they work for absolute and workspace-relative paths. The Kiro documentation does not name the JSON field that carries the saved path, so `lib.sh` accepts `file_path`, `filePath`, `path` and `file`, logs the keys it received, and does nothing when it finds no path. Kiro runs file hooks only for the agent's own edits, not for saves in the editor.
+Matchers start with `(^|/)`, so they work for absolute and workspace-relative paths. Kiro's event is JSON on STDIN with `session_id`, `hook_event_name` (`PostFileSave`), `cwd` and `file_path` (absolute), captured by a probe hook in a real Kiro session. `lib.sh` also accepts `filePath`, `path` and `file`, and logs the keys it received.
+
+A missing path never counts as success. The Rust hook falls back to the Rust files git reports as changed and fails (exit 1) if there are none. The other three hooks do not depend on the path, so they run their full check and report that no path arrived. Kiro runs file hooks only for the agent's own edits, not for saves in the editor.
 
 ## Agents
 
-Both are read-only: `tools: [read, shell]`, `excludedTools: [write, web]`, shell allow list of git inspection, `grep`, `cargo tree` and `cargo metadata`, and deny rules for git writes, deletion, `ssh`, `curl`, package managers, builds and the apps. Kiro does not load steering into a custom agent on its own, so each lists the steering files and documents it needs under `resources`.
+Both are read-only: `tools: [read, shell]`, `excludedTools: [write, web]`, shell allow list of git inspection, `grep`, `cargo tree` and `cargo metadata`, and deny rules for git writes, deletion, `ssh`, `curl`, package managers, builds and the apps. Deny patterns are anchored (`tauri *`, never `*tauri*`): an unanchored pattern blocked the reviewer from reading `src-tauri` in a real Kiro run. Kiro does not load steering into a custom agent on its own, so each lists the steering files and documents it needs under `resources`.
 
 ## Validation
 

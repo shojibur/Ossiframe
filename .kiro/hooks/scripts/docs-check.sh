@@ -12,7 +12,6 @@ case "$CHANGED" in
   docs/.vitepress/cache/* | docs/.vitepress/dist/* | */node_modules/*) hook_done ;;
 esac
 
-# shellcheck disable=SC2329 # called through step
 consistency() {
   python3 - <<'PY'
 import ipaddress, pathlib, re, sys
@@ -57,7 +56,8 @@ if problems:
 PY
 }
 
-step "docs consistency" consistency
+consistency >> "$HOOK_LOG" 2>&1
+step_result "docs consistency" $?
 
 # The stamp exists only after a successful build. After a failed build the next edit always rebuilds,
 # so a fix is confirmed at once; after a success, builds run at most every 2 minutes.

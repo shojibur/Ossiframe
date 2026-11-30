@@ -50,13 +50,15 @@ print(os.path.relpath(p, root) if p.startswith(root) else p)
 print(",".join(sorted(e)) if isinstance(e, dict) else "<event is not an object>")
 ')"
   CHANGED="$(printf '%s\n' "$parsed" | sed -n 1p)"
-  local keys
-  keys="$(printf '%s\n' "$parsed" | sed -n 2p)"
+  EVENT_KEYS="$(printf '%s\n' "$parsed" | sed -n 2p)"
+  NO_PATH=0
+  [ -n "$CHANGED" ] || NO_PATH=1
+  local keys="$EVENT_KEYS"
   {
     echo "hook: $HOOK_NAME"
     echo "time: $(date '+%Y-%m-%d %H:%M:%S %z')"
     echo "event keys: ${keys:-<empty>}"
-    echo "file: ${CHANGED:-<none: no path in the event, nothing to check>}"
+    echo "file: ${CHANGED:-<none: the event carried no file path>}"
   } > "$HOOK_LOG"
   HOOK_FAILED=0
 }
@@ -75,6 +77,28 @@ step() {
   fi
 }
 
+# step_result <label> <exit status>: records a check that was run directly (not through step), so the
+# linter can see that the function is called. Use: check >> "$HOOK_LOG" 2>&1; step_result "label" $?
+step_result() {
+  if [ "$2" -eq 0 ]; then
+    echo "ok: $1" >> "$HOOK_LOG"
+  else
+    echo "FAILED: $1" >> "$HOOK_LOG"
+    echo "$HOOK_NAME: $1 failed (details: $HOOK_LOG)" >&2
+    HOOK_FAILED=1
+  fi
+}
+
+# need_path: for a hook that cannot decide what to check without the saved file. Fails loudly instead
+# of reporting success for a check that did not run.
+need_path() {
+  if [ "$NO_PATH" -eq 1 ]; then
+    echo "result: FAILED (no file path in the event)" >> "$HOOK_LOG"
+    echo "$HOOK_NAME: the event carried no file path (keys: ${EVENT_KEYS:-none}), so nothing was validated. See $HOOK_LOG" >&2
+    exit 1
+  fi
+}
+
 # hook_done: prints the result and exits 1 if any step failed.
 hook_done() {
   if [ "$HOOK_FAILED" -ne 0 ]; then
@@ -83,7 +107,11 @@ hook_done() {
     exit 1
   fi
   echo "result: ok" >> "$HOOK_LOG"
-  echo "$HOOK_NAME: ok (${CHANGED:-no file})"
+  if [ "$NO_PATH" -eq 1 ]; then
+    echo "$HOOK_NAME: ok (no file path in the event; see $HOOK_LOG for what was checked)"
+  else
+    echo "$HOOK_NAME: ok ($CHANGED)"
+  fi
   exit 0
 }
 

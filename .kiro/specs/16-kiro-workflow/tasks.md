@@ -10,6 +10,10 @@
 - [x] 8. Verify the `ossiframe-module` skill in a generated standalone app; fix the template defect it found and the two skill inaccuracies.
 - [x] 9. Prototype the property-based testing proposal outside the repository and record the results.
 - [x] 10. Update contributor documentation, the changelog and the roadmap.
-- [ ] 11. Maintainer: in Kiro, confirm that a hook fires on an agent edit, that steering is included, and that both agents load (procedure in the verification record).
-- [ ] 12. Maintainer: decide on the property-based testing proposal (Option A, Option B or neither). Implement only after approval.
-- [ ] 13. Maintainer: decide on the Deploy registry finding (see the verification record).
+- [x] 11. Read Kiro's own session log: all four hooks triggered, real event format captured, steering inclusion confirmed for `rust.md` and `frontend.md`, one agent run with permission rules enforced (it found the over-broad `*tauri*` rule).
+- [x] 12. Fix what the Kiro evidence and review found: missing paths fail loudly, the Rust hook no longer skips app and generator crates, the Doctor hook matcher, the `*tauri*` deny rule, steering about tunnels and the CLI, and shellcheck-version-proof hook scripts.
+- [x] 13. Verify the module template fix from the published revision `5f96a77`.
+- [ ] 14. Maintainer, in Kiro: see a failing hook's feedback, include `modules.md` and `documentation.md`, run `#release-readiness`, and let both agents finish a review (procedure in the verification record).
+- [ ] 15. Push the shellcheck-proof scripts and confirm the Ubuntu `shellcheck` job passes.
+- [ ] 16. Maintainer: decide on the property-based testing proposal (Option A, Option B or neither). Implement only after approval.
+- [ ] 17. Maintainer: decide on the Deploy registry finding (see the verification record).

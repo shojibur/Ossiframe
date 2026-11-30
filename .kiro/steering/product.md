@@ -3,7 +3,7 @@ inclusion: always
 ---
 # Product
 
-Ossiframe is an open-source (MIT), local-first framework for building desktop and CLI applications that manage remote Linux servers over SSH. It is a framework first. Its first two applications are:
+Ossiframe is an open-source (MIT), local-first framework for building desktop applications that manage remote Linux servers over SSH. The command line tool `ossiframe-cli` is the project generator for those applications, not an application type of its own. It is a framework first. Its first two applications are:
 
 - **Ossiframe Deploy**: provisions servers and deploys applications (Laravel first).
 - **Ossiframe Doctor**: read-only discovery, auditing and diagnostics, usable on servers Deploy never touched.

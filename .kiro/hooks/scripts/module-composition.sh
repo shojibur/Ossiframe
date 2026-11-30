@@ -7,7 +7,6 @@
 . "$(dirname "$0")/lib.sh"
 hook_init module-composition
 
-# shellcheck disable=SC2329 # called through step
 catalog() {
   cargo run -q -p ossiframe-cli -- list --json > target/kiro-hooks/catalog.json || return 1
   python3 - target/kiro-hooks/catalog.json <<'PY'
@@ -36,12 +35,18 @@ if problems:
 PY
 }
 
-step "module catalog (ossiframe-cli list --json)" catalog
+catalog >> "$HOOK_LOG" 2>&1
+step_result "module catalog (ossiframe-cli list --json)" $?
 step "generator tests" cargo test -q -p ossiframe-cli
 
+# The page list of an app changed: type-check that app. Without a path, type-check both.
 case "$CHANGED" in
-  apps/*/src/modules.ts)
-    app="$(echo "$CHANGED" | cut -d/ -f2)"
-    step "typecheck @ossiframe/$app" pnpm --filter "@ossiframe/$app" typecheck ;;
+  apps/*/src/modules.ts) apps=("$(echo "$CHANGED" | cut -d/ -f2)") ;;
+  "") apps=(doctor deploy) ;;
+  *) apps=() ;;
 esac
+for app in "${apps[@]:-}"; do
+  [ -n "$app" ] || continue
+  step "typecheck @ossiframe/$app" pnpm --filter "@ossiframe/$app" typecheck
+done
 hook_done

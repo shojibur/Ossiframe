@@ -1,6 +1,48 @@
 # S16 Kiro development workflow: verification
 
-Status: **Implemented; partly verified.** Everything that can be checked without Kiro was run on macOS Apple Silicon on 2026-11-30. Nothing here was run inside Kiro itself, so whether Kiro triggers the hooks, includes the steering and loads the agents is **Not verified** (procedure at the end).
+Status: **Implemented; partly verified in Kiro.** There are two kinds of evidence here, kept apart on purpose:
+
+- **Kiro execution evidence**: records written by Kiro itself, read from its session log on the maintainer's machine (`~/.kiro/sessions`). The log comes from the Kiro session that built this workflow on 2026-11-30. It was not produced by the tests below.
+- **Synthetic tests**: scripts run by hand (or by a Claude Code session) outside Kiro, on macOS Apple Silicon, on 2026-11-30. They show the scripts and rules are correct; they do not show that Kiro uses them.
+
+## Kiro execution evidence
+
+| Item | What Kiro recorded | Verdict |
+| ---- | ------------------ | ------- |
+| All four hooks trigger from agent edits | 14 `ContextualHookInvoked` records, all with status `completed`: documentation 3, Rust 4, Doctor boundary 2, module composition 2, and 3 for a temporary probe hook Kiro created and deleted | **Verified** |
+| Real event format | A probe hook captured the STDIN JSON (206 bytes): `session_id`, `hook_event_name` = `PostFileSave`, `cwd`, `file_path` (an absolute path) | **Verified.** The trigger name and the field name `file_path` match the scripts. Matchers see absolute paths |
+| Hook failure feedback | The probe was changed to print to STDERR and exit 1. The record for that run is still `completed`, and the log does not show what the agent was told | **Not verified** whether Kiro shows a failing hook to the agent |
+| Conditional steering | Two `steering_inclusion` records: `frontend.md` and `rust.md` | **Partly verified.** No record exists for `modules.md` or `documentation.md` |
+| `#release-readiness` | no invocation recorded (only the request text that mentions it) | **Not verified** |
+| Specialist agents | `ossiframe-security-reviewer` ran once as a Kiro sub-agent, with its shell rules enforced: 3 commands were blocked as `Blocked by a permission rule (deny shell …)`, others ran. The run was cancelled before it produced a report. `ossiframe-module-architect` has no record | **Partly verified:** loading and permission enforcement for one agent. Its usefulness in Kiro is **not verified**, and the Module Architect was never run in Kiro |
+
+What the real run found, and what changed because of it:
+
+1. **The deny rule `*tauri*` blocked the reviewer from reading `src-tauri`.** All three blocked commands were reads of `apps/doctor/src-tauri/...`; the agent even tried `src-t[a]uri` to get around it. The rule matched any command containing the word. It is now `tauri *` and `cargo tauri*` in both agents, and `tools/check-kiro-config.sh` rejects any deny rule shaped like `*word*`.
+2. The captured event confirmed the open questions in the first version of this record (trigger name, path field).
+
+## Fixes from this review (synthetic tests, re-run after the changes)
+
+| Finding | Change | Result |
+| ------- | ------ | ------ |
+| A hook with no path in the event reported success (`ok (no file)`) | `lib.sh` records `NO_PATH`. The Rust hook falls back to the Rust files git reports as changed and **fails with exit 1** if there are none. The other hooks do not depend on the path, so they run their full check, and the summary says no path was received | Fallback found and tested a changed file (rustfmt and the owning crate's tests ran). No path and no changed file: exit 1 |
+| The Rust hook skipped the tests of `ossiframe-doctor`, `ossiframe-deploy` and `ossiframe-cli`, assuming other hooks cover them. Those hooks match only some files, so edits to other files in those crates ran nothing | The Rust hook now runs the owning crate's tests for every crate, and for a deleted file | `apps/doctor/src-tauri/src/lib.rs` and `tools/ossiframe-cli/src/plan.rs` both ran their crate's tests |
+| The Doctor boundary hook missed files the drift tests depend on | Matcher extended: `tauri_support.rs`, `ipc.rs`, `provisioning/commands.rs`, every `modules/*/src/commands.rs`, any `Cargo.toml` | Validator samples in both path forms |
+| Functions called through the `step` helper are reported as unreachable by older shellcheck versions (CI runs an older one than the local 0.11) | The three functions are now called directly (`step_result`), with no `disable=SC2329` comments | Clean on shellcheck 0.11. **Not verified** on the CI version: see CI below |
+| Steering said the SSH exceptions were two (terminal, filesystem) and that Ossiframe builds "desktop and CLI applications" | `engineering.md` lists three (adds `ssh-tunnel`, ADR-0010); `product.md` says desktop applications and describes `ossiframe-cli` as the generator | Checked against ADR-0010 and the product docs |
+
+## CI (GitHub Actions, commit `5f96a77`)
+
+| Workflow / job | Result |
+| -------------- | ------ |
+| CI, Checks (macOS), including the new "Kiro configuration" and "Doctor dependency boundary" steps | success |
+| CI, Generated projects (standalone) | success |
+| CI, Dependency audit | success |
+| CI, **shellcheck** (Ubuntu) | **failure.** The annotation shows only the exit code and the logs need a login. The likely cause is the unreachable-function reports described above; this is **not confirmed**. The change above removes that pattern but has not run in CI |
+| Windows build check | success |
+| Docs | success |
+
+The commit before it (`96be7ec`) failed CI on the timestamp ordering test, fixed in `0404954`.
 
 ## Configuration against the Kiro documentation
 
@@ -9,8 +51,8 @@ Read from kiro.dev/docs (hooks, steering, custom agents, skills, specs/correctne
 | Item | Documented | Used here |
 | ---- | ---------- | --------- |
 | Hook files | `.kiro/hooks/<name>.json`, `version: "v1"`, `hooks[]` with `name`, `trigger`, `matcher` (regex on the file path), `action.type` `command`, `timeout` in seconds | same |
-| Hook trigger | PascalCase; the docs example is `PostFileSave` | `PostFileSave`. The documentation table says "File Save" and gives no identifier, so the exact name is **Not verified** |
-| Hook input | JSON on STDIN; the docs do not name the field that holds the saved path | `lib.sh` accepts `file_path`, `filePath`, `path`, `file`, logs the keys received, and does nothing if there is no path |
+| Hook trigger | PascalCase; the docs example is `PostFileSave` | `PostFileSave`. Confirmed by Kiro's own event (`hook_event_name`) |
+| Hook input | JSON on STDIN; the docs do not name the field that holds the saved path | Kiro sends `file_path` (absolute). `lib.sh` also accepts `filePath`, `path` and `file`, and logs the keys it received |
 | File hooks | run only for the agent's own edits, not for saves in the editor | documented in the design |
 | Agents | `.kiro/agents/<name>.md` (Markdown with YAML front matter) or `.json`; `tools`, `excludedTools`, `includeMcpJson`, `includePowers`, `resources` (`file://`, 32 files, 100000 characters), `permissions.rules` | same. Resources: 12 files / 45229 characters and 9 files / 74914 characters |
 | Steering | `inclusion: always \| fileMatch \| manual \| auto`, `fileMatchPattern` string or array, `#[[file:path]]`, manual files run as `#name` | same. Custom agents do not load steering on their own, so the agents list it as resources |
@@ -29,14 +71,15 @@ Read from kiro.dev/docs (hooks, steering, custom agents, skills, specs/correctne
 | Module composition hook, `apps/deploy/src/modules.ts` | exit 0, 6 s (catalog, generator tests, Deploy typecheck) |
 | Documentation hook, `docs/index.md` | exit 0, 18 s (consistency checks, site build) |
 | Documentation hook again within 2 minutes | exit 0, 0 s, build skipped |
-| Rust hook on a documentation file, with no path in the event, with malformed JSON | exit 0, no action |
+| Rust hook on a documentation file | exit 0, no action (not a Rust file) |
+| Rust hook with no path in the event or malformed JSON | **changed after the Kiro review:** it no longer reports success; see the fixes table above |
 | Rust hook on an unformatted file | exit 1, summary on STDERR |
 
 No hook changed a tracked file, and `shellcheck` is clean on every hook script. A scan of the hook scripts found no `ssh`, `curl`, `git commit`, `git push`, publish or deploy command; the validator keeps checking this. Hooks run cargo with `CARGO_NET_OFFLINE=true`.
 
 ## Steering
 
-The validator checks the front matter, the manual workflow, every `#[[file:...]]` reference, and that each glob selects the files it is meant for and not others (patterns are translated by the validator, not by Kiro). Facts in the new files were checked against the repository: edition 2024, `safari16`, the 13 px base size, record schema 2. The four always-included files keep the architecture and security rules. **Not verified:** inclusion inside Kiro.
+The validator checks the front matter, the manual workflow, every `#[[file:...]]` reference, and that each glob selects the files it is meant for and not others (patterns are translated by the validator, not by Kiro). Facts in the new files were checked against the repository: edition 2024, `safari16`, the 13 px base size, record schema 2. The four always-included files keep the architecture and security rules. Kiro's own log confirms inclusion for `frontend.md` and `rust.md` only (see above).
 
 ## Specialist agents
 
@@ -47,6 +90,7 @@ Kiro was not available here, so each definition was run by a Claude Code subagen
   1. `apps/deploy/src-tauri/src/lib.rs` never registers `AppDeploy`, although the crate is a dependency and generated apps register it. **Verified by reading.** It is not known whether this is intended.
   2. `apps/deploy/src/modules.ts` `onConnected` calls the hooks of some modules only. Not confirmed whether the others need it.
   3. `examples/custom-module` is named `ossiframe-mod-ports-example`, exports no `hooks` and shows no `tauri` commands.
+- In Kiro itself the Security Reviewer ran once and was cancelled before a report, and its `*tauri*` deny rule blocked it from `src-tauri` (fixed, see above). The Module Architect never ran in Kiro.
 - Both reviewers said the definitions were unclear in places (the Architect may not run the CLI, "Doctor-safe" was undefined, the Security Reviewer had no checklist for CI and hook scripts). The definitions now say so.
 
 ## Starter skill `ossiframe-module`
@@ -62,7 +106,7 @@ Generated a standalone app pinned to the published revision `96be7ec0` and follo
 | After the fix (`templates/module/src/lib.rs`: private type renamed `OperationOutput`), a new app from the fixed templates in local mode | `cargo check`, `cargo test -p uptime` (1 passed), `cargo clippy -- -D warnings`, `pnpm typecheck`, `pnpm lint`, `pnpm build` all pass |
 | Regression test `a_module_named_like_the_example_operation_still_compiles` | `ossiframe-cli`: 101 passed |
 
-Also corrected in the skill: manual step 4 named the crate `ossiframe-mod-<id>`, but the generator names local crates after the id. **Not verified:** the fix in a standalone app, which needs the change published and a new revision. The skill's step 3 (a fake `Executor` test) and a run against a real server were not performed.
+Also corrected in the skill: manual step 4 named the crate `ossiframe-mod-<id>`, but the generator names local crates after the id. Verified against the published revision `5f96a77` (the first revision containing the fix): a standalone app pinned to that commit, `new-module --id uptime --name Uptime` from a clean checkout of it, then `cargo check`, `cargo test -p uptime` (1 passed), `cargo clippy -- -D warnings`, `pnpm typecheck`, `pnpm lint` and `pnpm build` all pass; the generated module defines `OperationOutput` and no second `Uptime`. The skill's step 3 (a fake `Executor` test) and a run against a real server were not performed.
 
 ## Property-based testing proposal
 
@@ -83,9 +127,10 @@ Limits: the shell was macOS `/bin/sh`, not every login shell a server may use. T
 
 ## Not verified
 
-- A hook firing in Kiro, and the exact trigger name and path field Kiro uses.
-- Steering inclusion, the manual `#release-readiness` workflow, and both agents loading in Kiro.
-- The new CI step and the Doctor boundary script in GitHub Actions.
-- The template fix in a standalone app from a published revision.
+- How Kiro shows a failing hook (exit 1, STDERR) to the agent.
+- Steering inclusion for `modules.md` and `documentation.md`, and the manual `#release-readiness` workflow.
+- Both agents completing a review in Kiro (the Security Reviewer's only Kiro run was cancelled; the Module Architect never ran there). The reviews described above were run by Claude Code sessions following the definitions.
+- Whether the hook and agent changes made in this review behave as intended inside Kiro; they were tested only as scripts and with the validator.
+- The shellcheck job on CI with the new scripts.
 
-To verify in Kiro: open the project, ask the agent to edit a Rust file and then a documentation file, and read `target/kiro-hooks/*.log` (the first lines list the event keys Kiro sent); open a Rust file and a documentation file and check the steering list; type `#release-readiness` in chat; start each agent and ask it for a review. Record what happens here.
+To verify in Kiro: save a Rust file through the agent, a documentation file and a capability file, and read `target/kiro-hooks/*.log`; make a hook exit 1 on purpose and note what the agent is shown; open `modules/` and `docs/` files and check the steering list; type `#release-readiness`; run each agent on a real review and let it finish. Record what happens here.
