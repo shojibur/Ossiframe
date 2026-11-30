@@ -95,3 +95,223 @@
 .ossi-home {
   padding: 24px 0 48px;
 }
+
+/* Application recipes (RecipeGallery.vue, ConceptList.vue). Theme variables only, so dark mode follows. */
+.vp-doc .ossi-recipe-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 16px 0;
+  padding: 0;
+  list-style: none;
+}
+@media (min-width: 640px) {
+  .vp-doc .ossi-recipe-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.vp-doc .ossi-recipe-grid > li {
+  margin: 0;
+  padding: 0;
+}
+.ossi-recipe {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  padding: 14px 16px;
+  text-align: left;
+  font: inherit;
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+button.ossi-recipe {
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+button.ossi-recipe:hover {
+  border-color: var(--vp-c-brand-1);
+}
+button.ossi-recipe.active {
+  border-color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+  box-shadow: 0 0 0 1px var(--vp-c-brand-1);
+}
+.ossi-recipe:focus-visible,
+.ossi-copy:focus-visible {
+  outline: 2px solid var(--vp-c-brand-1);
+  outline-offset: 2px;
+}
+.ossi-recipe-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 8px;
+}
+.ossi-recipe-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.4;
+}
+.ossi-recipe-summary {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--vp-c-text-2);
+}
+.ossi-recipe-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+}
+.ossi-chips {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  min-width: 0;
+}
+.ossi-label {
+  flex: none;
+  min-width: 96px;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+}
+.ossi-chip {
+  padding: 1px 7px;
+  font-family: var(--vp-font-family-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--vp-c-text-1);
+  background: var(--vp-c-default-soft);
+  border-radius: 4px;
+}
+.ossi-none {
+  color: var(--vp-c-text-2);
+}
+.ossi-badge {
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+  white-space: nowrap;
+  color: var(--vp-c-text-2);
+  background: var(--vp-c-default-soft);
+  border-radius: 10px;
+}
+.ossi-badge[data-status="verified-live"] {
+  color: var(--vp-c-success-1);
+  background: var(--vp-c-success-soft);
+}
+.ossi-badge[data-status="partly-verified"] {
+  color: var(--vp-c-warning-1);
+  background: var(--vp-c-warning-soft);
+}
+.ossi-badge[data-status="concept"] {
+  color: var(--vp-c-brand-1);
+  background: var(--vp-c-brand-soft);
+}
+.ossi-concept {
+  border-style: dashed;
+}
+.ossi-command {
+  margin: 16px 0;
+  padding: 14px 16px;
+  background: var(--vp-c-bg-soft);
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}
+.ossi-command-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.ossi-copy {
+  padding: 4px 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+  cursor: pointer;
+  background: var(--vp-c-bg);
+  border: 1px solid var(--vp-c-brand-1);
+  border-radius: 6px;
+}
+.ossi-copy:hover {
+  background: var(--vp-c-brand-soft);
+}
+.ossi-command pre {
+  margin: 8px 0;
+  padding: 12px 14px;
+  overflow-x: auto;
+  font-size: 13px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--vp-code-block-bg);
+  border-radius: 6px;
+}
+.ossi-command pre code {
+  font-size: inherit;
+  color: var(--vp-c-text-1);
+  background: none;
+}
+.vp-doc .ossi-command-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--vp-c-text-2);
+}
+.ossi-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* "What Ossiframe already does for you": the three-column table becomes stacked cards on a phone. */
+@media (max-width: 639px) {
+  .vp-doc .ossi-provides table {
+    display: block;
+    overflow: visible;
+    margin: 16px 0;
+  }
+  .vp-doc .ossi-provides thead {
+    display: none;
+  }
+  .vp-doc .ossi-provides tbody,
+  .vp-doc .ossi-provides td {
+    display: block;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .vp-doc .ossi-provides tr {
+    display: block;
+    margin: 0 0 10px;
+    padding: 12px 14px;
+    background: var(--vp-c-bg-soft);
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 8px;
+  }
+  .vp-doc .ossi-provides td:first-child {
+    margin-bottom: 4px;
+    font-weight: 600;
+  }
+  .vp-doc .ossi-provides td:nth-child(2) {
+    margin-bottom: 6px;
+    font-size: 14px;
+    color: var(--vp-c-text-2);
+  }
+}

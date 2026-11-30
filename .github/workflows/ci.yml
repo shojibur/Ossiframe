@@ -74,6 +74,10 @@ jobs:
       - name: cargo test
         run: cargo test --workspace --all-features
 
+      - name: Application recipes
+        # The recipes on the Modules page: modules, flags and the exact commands, with --dry-run.
+        run: tools/check-recipes.sh
+
       - name: Check Doctor and Deploy separately
         run: |
           cargo check -p ossiframe-doctor

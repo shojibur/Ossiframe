@@ -107,7 +107,7 @@ HOOK_SAMPLES = {
          "examples/custom-module/src/lib.rs"],
         ["modules/linux-audit/src/commands.rs", "docs/modules.md", "apps/deploy/src/main.tsx"]),
     "Documentation consistency and site build": (
-        ["docs/index.md", "docs/.vitepress/config.mts", "README.md", "CONTRIBUTING.md", "CHANGELOG.md"],
+        ["docs/index.md", "docs/.vitepress/config.mts", "docs/.vitepress/theme/recipes.json", "README.md", "CONTRIBUTING.md", "CHANGELOG.md"],
         ["crates/ossiframe-core/src/lib.rs", "docs/public/brand/doctor.png", "apps/doctor/src/main.tsx"]),
 }
 FORBIDDEN = re.compile(

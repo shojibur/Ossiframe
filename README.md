@@ -114,9 +114,14 @@ cargo run -p ossiframe-cli -- new ~/acme-ops \
   --preset audit --ossiframe-local "$PWD"
 
 cd ~/acme-ops && pnpm install && pnpm tauri dev
+
+# add a module of your own to the generated app
+cargo run -p ossiframe-cli -- new-module ~/acme-ops --id uptime --name "Uptime"
 ```
 
 `--ossiframe-local` points the new project at your checkout, for local testing. Use `--rev <commit>` to build against a published revision instead. Before you open a pull request, run the required checks listed in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+To use the apps you need an Ubuntu 24.04 LTS server that you can reach over SSH with a key. Doctor needs no sudo, so start with it. See [Install](docs/install.md) and the [user guide](docs/user-guide.md) for the server prerequisites.
 
 Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan, so use it only on servers you can rebuild.
 

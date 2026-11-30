@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Docs: "What can you build with Ossiframe?" on the Modules page: eight application recipes built from existing modules, each with its verification status and a generator command you can copy, validated by `tools/check-recipes.sh` against `ossiframe-cli` with `--dry-run`, "What Ossiframe already does for you" (the hard parts a developer does not have to build, each linked to its document), and "Extend with custom modules" with seven concepts and six smaller first-module ideas that need development. See [S17](docs/verification/s17-application-recipes.md).
 - Kiro workflow: conditional steering, a manual release-readiness workflow, four local hooks, two read-only specialist agents, and `tools/check-kiro-config.sh` (also run in CI). The Doctor boundary checks moved from `ci.yml` into `tools/check-doctor-boundary.sh`. See [S16](docs/verification/s16-kiro-workflow.md).
 - Server form key picker: one read-only shared command, `list_ssh_keys`, lists private key files in `~/.ssh` (names only). Overview tiles and usage bars, a plain-language health summary in Monitoring, token-drawn checkboxes and a framed terminal. See [S15](docs/verification/s15-ui-ux-refinement.md).
 

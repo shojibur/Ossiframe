@@ -1,0 +1,246 @@
+{
+  "recipes": [
+    {
+      "id": "server-monitor",
+      "title": "Server Monitor",
+      "summary": "Live CPU, memory, disk, network and process metrics with a plain-language health summary, next to the server's inventory.",
+      "modules": [
+        "linux-inventory",
+        "linux-monitoring"
+      ],
+      "flags": [],
+      "status": "Partly verified",
+      "statusNote": "Inventory ran on a real server. Live monitoring has not run on one.",
+      "command": "cargo run -p ossiframe-cli -- new ~/server-monitor --name \"Server Monitor\" --identifier dev.example.servermonitor --modules linux-inventory,linux-monitoring --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "ssh-workspace",
+      "title": "SSH Workspace",
+      "summary": "An interactive terminal and an SFTP file browser on the same saved connection, with the server inventory for context.",
+      "modules": [
+        "linux-inventory",
+        "ssh-terminal",
+        "ssh-filesystem"
+      ],
+      "flags": [
+        "--enable-terminal",
+        "--enable-files"
+      ],
+      "status": "Not verified",
+      "statusNote": "The terminal and the file browser have not run on a real server. The terminal runs your keystrokes as the SSH user.",
+      "command": "cargo run -p ossiframe-cli -- new ~/ssh-workspace --name \"SSH Workspace\" --identifier dev.example.sshworkspace --modules linux-inventory,ssh-terminal,ssh-filesystem --enable-terminal --enable-files --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "security-auditor",
+      "title": "Security Auditor",
+      "summary": "Read-only audit checks and a report for a server, built on its inventory. It needs no sudo and changes nothing.",
+      "modules": [
+        "linux-inventory",
+        "linux-audit"
+      ],
+      "flags": [],
+      "status": "Verified live",
+      "statusNote": "Doctor's discovery and audit ran on a real Ubuntu 24.04 server.",
+      "command": "cargo run -p ossiframe-cli -- new ~/security-auditor --name \"Security Auditor\" --identifier dev.example.securityauditor --modules linux-inventory,linux-audit --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "remote-file-manager",
+      "title": "Remote File Manager",
+      "summary": "Browse a server's files and transfer them over SFTP as the SSH user. Uploads and changes need a second flag and stay off otherwise.",
+      "modules": [
+        "ssh-filesystem"
+      ],
+      "flags": [
+        "--enable-files"
+      ],
+      "optionalFlags": [
+        "--enable-file-write"
+      ],
+      "optionalNote": "Add --enable-file-write to also generate upload, new folder, rename and delete. Leave it off to browse and download only.",
+      "status": "Not verified",
+      "statusNote": "File browsing and transfers have not run on a real server.",
+      "command": "cargo run -p ossiframe-cli -- new ~/remote-file-manager --name \"Remote File Manager\" --identifier dev.example.remotefilemanager --modules ssh-filesystem --enable-files --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "database-gateway",
+      "title": "Database Gateway",
+      "summary": "Forward a port on this computer to a port reached from the server, such as a database, and connect with your own client. It does not browse or change data itself.",
+      "modules": [
+        "ssh-tunnel"
+      ],
+      "flags": [
+        "--enable-tunnels"
+      ],
+      "status": "Not verified",
+      "statusNote": "Tunnels have not run on a real server. Forwarding is not read-only: the service behind it can change data.",
+      "command": "cargo run -p ossiframe-cli -- new ~/database-gateway --name \"Database Gateway\" --identifier dev.example.databasegateway --modules ssh-tunnel --enable-tunnels --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "ai-server-assistant",
+      "title": "AI Server Assistant",
+      "summary": "An optional assistant that explains findings and diagnoses problems from minimized, read-only server data. You bring your own provider key.",
+      "modules": [
+        "linux-inventory",
+        "linux-audit",
+        "ai-assistant"
+      ],
+      "flags": [],
+      "status": "Not verified",
+      "statusNote": "No request to a provider with a real key has run. Selected server data is sent to the provider you configure.",
+      "command": "cargo run -p ossiframe-cli -- new ~/ai-server-assistant --name \"AI Server Assistant\" --identifier dev.example.aiserverassistant --modules linux-inventory,linux-audit,ai-assistant --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "php-hosting-manager",
+      "title": "PHP Hosting Manager",
+      "summary": "Provision an Ubuntu server and deploy Laravel, generic PHP or static sites from Git after you approve a plan. This is the core of Ossiframe Deploy.",
+      "modules": [
+        "ubuntu-provisioning",
+        "app-deploy"
+      ],
+      "flags": [
+        "--enable-provisioning",
+        "--enable-app-deploy"
+      ],
+      "status": "Partly verified",
+      "statusNote": "One provisioning run and one static-site deployment ran. Laravel, rollback and removal have not. It changes the server as root: use a server you can rebuild.",
+      "command": "cargo run -p ossiframe-cli -- new ~/php-hosting-manager --name \"PHP Hosting Manager\" --identifier dev.example.phphostingmanager --modules ubuntu-provisioning,app-deploy --enable-provisioning --enable-app-deploy --ossiframe-local \"$PWD\""
+    },
+    {
+      "id": "server-log-explorer",
+      "title": "Server Log Explorer",
+      "summary": "Read the journal and log files and follow them live, and export what you see through a save dialog.",
+      "modules": [
+        "linux-inventory",
+        "linux-logs"
+      ],
+      "flags": [],
+      "status": "Not verified",
+      "statusNote": "Log reads have not run on a real server.",
+      "command": "cargo run -p ossiframe-cli -- new ~/server-log-explorer --name \"Server Log Explorer\" --identifier dev.example.serverlogexplorer --modules linux-inventory,linux-logs --ossiframe-local \"$PWD\""
+    }
+  ],
+  "concepts": [
+    {
+      "id": "docker-manager",
+      "title": "Docker Manager",
+      "idea": "Inspect containers, images and container logs on a server.",
+      "startsFrom": [
+        "server-monitor",
+        "server-log-explorer"
+      ],
+      "custom": "A module that runs fixed, read-only Docker commands and parses their output. Starting, stopping or removing containers would be a separate module behind its own opt-in flag."
+    },
+    {
+      "id": "kubernetes-desktop",
+      "title": "Kubernetes Desktop",
+      "idea": "Browse clusters, workloads and events.",
+      "startsFrom": [
+        "ssh-workspace"
+      ],
+      "custom": "A module that reads cluster state, for example through a server that already has cluster access. How to authenticate to clusters is an open design question."
+    },
+    {
+      "id": "wordpress-manager",
+      "title": "WordPress Manager",
+      "idea": "Check and update WordPress sites on an Ubuntu server.",
+      "startsFrom": [
+        "php-hosting-manager"
+      ],
+      "custom": "WordPress-specific checks and steps. Application deployment supports Laravel, generic PHP and static sites only, not WordPress."
+    },
+    {
+      "id": "backup-manager",
+      "title": "Backup Manager",
+      "idea": "Show backup status and verify that restore points exist.",
+      "startsFrom": [
+        "security-auditor"
+      ],
+      "custom": "A module for your backup tool, read-only first. Anything that writes or restores needs its own opt-in flag and review."
+    },
+    {
+      "id": "database-manager",
+      "title": "Database Manager",
+      "idea": "Inspect and administer databases.",
+      "startsFrom": [
+        "database-gateway",
+        "php-hosting-manager"
+      ],
+      "custom": "A database module with typed operations and careful secret handling. Database Gateway only forwards a port. It does not browse or change data."
+    },
+    {
+      "id": "gpu-server-manager",
+      "title": "GPU Server Manager",
+      "idea": "Show GPU load, memory use and running jobs.",
+      "startsFrom": [
+        "server-monitor"
+      ],
+      "custom": "A read-only module that parses the GPU vendor's tool output. Linux monitoring does not cover GPUs."
+    },
+    {
+      "id": "nodejs-python-hosting-manager",
+      "title": "Node.js/Python Hosting Manager",
+      "idea": "Deploy and run Node.js or Python applications.",
+      "startsFrom": [
+        "php-hosting-manager"
+      ],
+      "custom": "New modules for runtimes, process management and web server configuration. Application deployment supports Laravel, generic PHP and static sites only."
+    }
+  ],
+  "ideas": [
+    {
+      "id": "package-update-checker",
+      "title": "Package Update Checker",
+      "idea": "List the packages that have updates waiting.",
+      "startsFrom": [
+        "security-auditor"
+      ],
+      "custom": "One read-only operation that reads the pending package list as the SSH user, and a table page. Check what your servers let the SSH user read."
+    },
+    {
+      "id": "scheduled-jobs-viewer",
+      "title": "Scheduled Jobs Viewer",
+      "idea": "Show cron entries and systemd timers with their next run.",
+      "startsFrom": [
+        "server-monitor"
+      ],
+      "custom": "Read-only operations for the cron files and timers the SSH user can read, parsed into one list."
+    },
+    {
+      "id": "disk-usage-explorer",
+      "title": "Disk Usage Explorer",
+      "idea": "Find which directories use the most disk space.",
+      "startsFrom": [
+        "server-monitor"
+      ],
+      "custom": "A bounded read-only operation with a timeout, because scanning a large disk is slow, and a page that sorts the result."
+    },
+    {
+      "id": "reboot-required-checker",
+      "title": "Reboot Required Checker",
+      "idea": "Show whether a server needs a reboot and which kernel it runs.",
+      "startsFrom": [
+        "security-auditor"
+      ],
+      "custom": "A small operation that checks the reboot flag and the kernel version, and a status card."
+    },
+    {
+      "id": "clock-checker",
+      "title": "Clock Checker",
+      "idea": "Check the time and time synchronization status of each server.",
+      "startsFrom": [
+        "server-monitor"
+      ],
+      "custom": "One read-only operation and a status card."
+    },
+    {
+      "id": "recent-logins-viewer",
+      "title": "Recent Logins Viewer",
+      "idea": "Show recent logins to a server.",
+      "startsFrom": [
+        "security-auditor",
+        "server-log-explorer"
+      ],
+      "custom": "A read-only operation over the login records the SSH user can read. Show only what you parsed."
+    }
+  ]
+}

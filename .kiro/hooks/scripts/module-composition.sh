@@ -38,6 +38,7 @@ PY
 catalog >> "$HOOK_LOG" 2>&1
 step_result "module catalog (ossiframe-cli list --json)" $?
 step "generator tests" cargo test -q -p ossiframe-cli
+step "application recipes (dry runs)" tools/check-recipes.sh
 
 # The page list of an app changed: type-check that app. Without a path, type-check both.
 case "$CHANGED" in

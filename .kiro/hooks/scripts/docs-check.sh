@@ -59,6 +59,12 @@ PY
 consistency >> "$HOOK_LOG" 2>&1
 step_result "docs consistency" $?
 
+# The recipes on the Modules page must still work with the generator.
+case "$CHANGED" in
+  docs/modules.md | docs/.vitepress/theme/recipes.json | docs/.vitepress/theme/RecipeGallery.vue | "")
+    step "application recipes (dry runs)" tools/check-recipes.sh ;;
+esac
+
 # The stamp exists only after a successful build. After a failed build the next edit always rebuilds,
 # so a fix is confirmed at once; after a success, builds run at most every 2 minutes.
 stamp=target/kiro-hooks/docs-build.ok
