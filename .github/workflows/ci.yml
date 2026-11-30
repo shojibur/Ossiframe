@@ -4,12 +4,13 @@ on:
   push:
     branches: [main]
     # Skipped only when every changed file matches. Docs have their own workflow (docs.yml).
+    # .kiro/steering, hooks and agents are not skipped: tools/check-kiro-config.sh validates them.
     # Root *.md only: templates/starter/**/*.md is embedded by the generator and tested here.
     # workflow_call (release) and pull_request always run the full set.
     paths-ignore:
       - "docs/**"
       - "*.md"
-      - ".kiro/**"
+      - ".kiro/specs/**"
       - "LICENSE"
   pull_request:
   workflow_call:
@@ -57,6 +58,10 @@ jobs:
       - name: Version consistency
         run: tools/check-version.sh
 
+      - name: Kiro configuration
+        # Hooks, steering, agents and skills: schema, matchers, read-only agent permissions.
+        run: tools/check-kiro-config.sh
+
       - name: cargo fmt
         run: cargo fmt --check
 
@@ -74,52 +79,9 @@ jobs:
           cargo check -p ossiframe-doctor
           cargo check -p ossiframe-deploy
 
-      - name: Doctor has no mutating modules
-        run: |
-          tree="$(cargo tree -p ossiframe-doctor -e normal)"
-          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-(app-deploy|ubuntu-provisioning)'; then
-            echo "error: Doctor depends on a mutating module" >&2
-            exit 1
-          fi
-          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-ssh-terminal'; then
-            echo "error: Doctor depends on the terminal module" >&2
-            exit 1
-          fi
-      - name: Doctor has no terminal feature
-        run: |
-          # Doctor alone: the terminal transport features must not be enabled (ADR-0008).
-          features="$(cargo tree -p ossiframe-doctor -e features)"
-          if printf '%s\n' "$features" | grep -E 'feature "terminal"'; then
-            echo "error: Doctor enables a terminal feature" >&2
-            exit 1
-          fi
-      - name: Doctor has no file access
-        run: |
-          # Doctor alone: no SFTP module, crate or feature (ADR-0009).
-          tree="$(cargo tree -p ossiframe-doctor -e normal)"
-          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-ssh-filesystem|russh-sftp'; then
-            echo "error: Doctor depends on SFTP file access" >&2
-            exit 1
-          fi
-          features="$(cargo tree -p ossiframe-doctor -e features)"
-          if printf '%s\n' "$features" | grep -E 'feature "(sftp|files)"'; then
-            echo "error: Doctor enables a file access feature" >&2
-            exit 1
-          fi
-      - name: Doctor has no tunnels
-        run: |
-          # Doctor alone: no tunnel module or forwarding feature (ADR-0010).
-          tree="$(cargo tree -p ossiframe-doctor -e normal)"
-          if printf '%s\n' "$tree" | grep -E 'ossiframe-mod-ssh-tunnel'; then
-            echo "error: Doctor depends on the tunnel module" >&2
-            exit 1
-          fi
-          features="$(cargo tree -p ossiframe-doctor -e features)"
-          if printf '%s\n' "$features" | grep -E 'feature "(forward|tunnels)"'; then
-            echo "error: Doctor enables a forwarding feature" >&2
-            exit 1
-          fi
-
+      - name: Doctor dependency boundary
+        # No mutating, terminal, file-access or tunnel module or feature (ADR-0008 to ADR-0010).
+        run: tools/check-doctor-boundary.sh
       - name: pnpm typecheck
         run: pnpm typecheck
 

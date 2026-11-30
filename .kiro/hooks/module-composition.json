@@ -1,0 +1,13 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Module composition and generator",
+      "description": "When a module manifest or UI entry, an app page list, the starter or module template, or the generator changes: validate the module catalog, run the generator tests and type-check an app whose page list changed. Generates no project.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(modules/[^/]+/(Cargo\\.toml|src/lib\\.rs|ui/index\\.ts)|apps/[^/]+/src/modules\\.ts|templates/.*|tools/ossiframe-cli/.*|examples/custom-module/(Cargo\\.toml|src/lib\\.rs))$",
+      "action": { "type": "command", "command": ".kiro/hooks/scripts/module-composition.sh" },
+      "timeout": 900
+    }
+  ]
+}

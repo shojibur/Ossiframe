@@ -5,8 +5,8 @@ inclusion: always
 
 Approved starting stack (see `docs/decisions/`):
 
-- Desktop: Tauri 2. Backend: Rust (Tokio). Frontend: React + TypeScript, Tailwind CSS, shadcn/ui.
-- SSH: russh, used only inside `ossiframe-ssh`. Its behavior is being validated in S01; it is not verified yet.
+- Desktop: Tauri 2. Backend: Rust (Tokio). Frontend: React + TypeScript, Tailwind CSS, the shared components in `@ossiframe/ui` (no shadcn/ui; see ADR-0001 revision).
+- SSH: russh, used only inside `ossiframe-ssh`. Live evidence is in `docs/verification/`; claim only what is recorded there.
 - Credentials: OS keychain via a maintained crate (keyring), used only inside `ossiframe-desktop`.
 - Persistence: SQLite, inside `ossiframe-desktop`.
 - Workspaces: Cargo (Rust), pnpm (frontend). Monorepo.

@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Rust formatting and targeted tests",
+      "description": "When a Rust file changes: rustfmt --check on that file and the tests of the crate that owns it. App crates and the generator are tested by their own hooks. Never reformats files.",
+      "trigger": "PostFileSave",
+      "matcher": "\\.rs$",
+      "action": {
+        "type": "command",
+        "command": ".kiro/hooks/scripts/rust-check.sh"
+      },
+      "timeout": 900
+    }
+  ]
+}

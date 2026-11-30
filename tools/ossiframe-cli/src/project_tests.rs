@@ -693,3 +693,23 @@ fn schema_1_projects_stay_schema_1_and_keep_their_pin() {
     assert!(!read(&p, RECORD_FILE).contains("appDeploy"));
     let _ = fs::remove_dir_all(&b);
 }
+
+#[test]
+fn a_module_named_like_the_example_operation_still_compiles() {
+    // The template once defined a private `struct Uptime`, so a module named "Uptime" (the example in
+    // the ossiframe-module skill) generated two items with the same name.
+    let source = plan::OssiframeSource::Git {
+        rev: "0".repeat(40),
+    };
+    let files = scaffold("uptime", "Uptime", "uptime", "Uptime", &source).unwrap();
+    let (_, lib) = files
+        .iter()
+        .find(|(path, _)| path == "modules/uptime/src/lib.rs")
+        .unwrap();
+    let lib = String::from_utf8(lib.clone()).unwrap();
+    assert_eq!(lib.matches("pub struct Uptime;").count(), 1);
+    assert!(
+        !lib.contains("struct Uptime {"),
+        "the result type must not reuse the module's name"
+    );
+}

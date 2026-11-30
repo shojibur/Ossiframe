@@ -21,7 +21,7 @@ Doctor has no:
 - privileged execution. Its modules get a `ReadOnly` executor that refuses every privilege except `Privilege::User`, so `Root` and `RunAs` fail with `PrivilegeDenied` before anything is sent.
 How this is checked:
 - Doctor's `build.rs` command manifest and capability file list only its own typed commands. Drift tests in the Doctor crate assert that no command above appears.
-- The CI jobs "Doctor has no mutating modules", "no terminal feature", "no file access" and "no tunnels" fail the build if `cargo tree` shows one of these modules, crates or features in Doctor's dependency tree.
+- The CI step "Doctor dependency boundary" (`tools/check-doctor-boundary.sh`) fails the build if `cargo tree` shows one of these modules, crates or features in Doctor's dependency tree.
 - Read-only behaviour comes from exposing only typed operations with predefined commands. A module manifest is not a sandbox.
 What Doctor does include: `linux-inventory`, `linux-audit`, `linux-monitoring`, `linux-logs` and the optional `ai-assistant`. The assistant can run only read-only inventory and audit operations through the `ReadOnly` executor.
 Limits: modules are trusted compiled Rust. Trusted code can build its own executor, so the guarantee holds for the code in this repository and for a Doctor build that adds no other module. A generated app that adds modules gets only what it enables.

@@ -433,9 +433,9 @@ The module catalog above lists the commands each one adds. Verification status o
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every pull request, on every push to `main` and when the release workflow calls it. A push that changes only `docs/`, root `*.md`, `.kiro/` or `LICENSE` skips it; pull requests and releases always run it in full. Template Markdown under `templates/` still triggers it, because the generator embeds it.
+`.github/workflows/ci.yml` runs on every pull request, on every push to `main` and when the release workflow calls it. A push that changes only `docs/`, root `*.md`, `.kiro/specs/` or `LICENSE` skips it; pull requests and releases always run it in full. Template Markdown under `templates/` still triggers it, because the generator embeds it.
 
-The `checks` job runs on a macOS Apple Silicon runner: version consistency (`tools/check-version.sh`), `cargo fmt --check`, clippy with and without all features, `cargo test --workspace --all-features`, `cargo check` of Doctor and Deploy separately, the Doctor guards, `pnpm typecheck` and `pnpm lint`. The Doctor guards fail if Doctor depends on a mutating module (`app-deploy`, `ubuntu-provisioning`), the terminal, SFTP or tunnel modules, or enables the `terminal`, `sftp`, `files`, `forward` or `tunnels` features. The `audit` job runs in parallel on a Linux runner: `cargo audit --deny warnings` (reviewed exceptions in `.cargo/audit.toml`) and `pnpm audit --prod`. The `shellcheck` job checks every tracked `*.sh` file. Every job has a timeout.
+The `checks` job runs on a macOS Apple Silicon runner: version consistency (`tools/check-version.sh`), `cargo fmt --check`, clippy with and without all features, `cargo test --workspace --all-features`, `cargo check` of Doctor and Deploy separately, the Doctor guards, `pnpm typecheck` and `pnpm lint`. `tools/check-kiro-config.sh` validates the `.kiro/` configuration (hooks, steering, agents). The Doctor guards run as `tools/check-doctor-boundary.sh` and fail if Doctor depends on a mutating module (`app-deploy`, `ubuntu-provisioning`), the terminal, SFTP or tunnel modules, or enables the `terminal`, `sftp`, `files`, `forward` or `tunnels` features. The `audit` job runs in parallel on a Linux runner: `cargo audit --deny warnings` (reviewed exceptions in `.cargo/audit.toml`) and `pnpm audit --prod`. The `shellcheck` job checks every tracked `*.sh` file. Every job has a timeout.
 
 On pushes only, the `generated-projects` job generates four apps outside the checkout, in standalone mode pinned to the pushed commit:
 
@@ -454,7 +454,7 @@ It checks that `readonly` exposes no provisioning, AI, terminal or log-export co
 
 ## Documentation site
 
-The Markdown in `docs/` is the only source. The site adds a home page and topic pages that include sections of the guides through region markers (`<!-- #region name -->`), so each section is written once. Links to files outside `docs/`, to folders and to the verification records point to GitHub.
+The Markdown in `docs/` is the only source. The site adds a home page and topic pages that include sections of the guides through `#region` and `#endregion` HTML comments, so each section is written once. Links to files outside `docs/`, to folders and to the verification records point to GitHub.
 
 ```sh
 pnpm docs:dev       # local site with live reload

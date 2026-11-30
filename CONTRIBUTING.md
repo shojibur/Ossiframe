@@ -49,4 +49,4 @@ shellcheck tools/*.sh   # when you change scripts
 
 ## The `.kiro/` directory
 
-The maintainer develops Ossiframe with the Kiro agent. `.kiro/steering/` holds the project rules the agent follows, and `.kiro/specs/` holds the reviewed specification of each feature (requirements, design, tasks). You do not need Kiro to contribute, and the public docs do not depend on these files. If your change affects a rule or a spec, mention it in the pull request.
+The maintainer develops Ossiframe with the Kiro agent. `.kiro/steering/` holds the project rules the agent follows, and `.kiro/specs/` holds the reviewed specification of each feature (requirements, design, tasks). `.kiro/hooks/` runs local checks after the agent edits files, and `.kiro/agents/` defines read-only review agents. `tools/check-kiro-config.sh` validates all of it, and CI runs that script. You do not need Kiro to contribute, and the public docs do not depend on these files. If your change affects a rule or a spec, mention it in the pull request.

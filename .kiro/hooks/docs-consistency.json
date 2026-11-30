@@ -1,0 +1,16 @@
+{
+  "version": "v1",
+  "hooks": [
+    {
+      "name": "Documentation consistency and site build",
+      "description": "When public documentation changes: check for server IP addresses, home paths and broken include regions, then build the VitePress site (dead links fail). After a successful build, edits within 2 minutes skip the build. Never publishes.",
+      "trigger": "PostFileSave",
+      "matcher": "(^|/)(docs/.*\\.(md|mts|ts|vue|css)|README\\.md|CONTRIBUTING\\.md|SECURITY\\.md|CHANGELOG\\.md)$",
+      "action": {
+        "type": "command",
+        "command": ".kiro/hooks/scripts/docs-check.sh"
+      },
+      "timeout": 300
+    }
+  ]
+}

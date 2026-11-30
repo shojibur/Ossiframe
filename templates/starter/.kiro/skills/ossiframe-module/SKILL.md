@@ -19,7 +19,7 @@ A module is trusted, compile-time Rust code. It depends only on `ossiframe-core`
 
 ## Steps
 
-Fastest start: run `ossiframe-cli new-module <this-project> --id <id> --name "<Name>"` from an Ossiframe checkout. It creates the crate, the page and the registration (steps 1, 2, 4, 5, 6 and 7) with one example operation, and records the module in `ossiframe.json`. Edit the operation and the page afterwards. The files are yours and the CLI never rewrites them. `ossiframe-cli remove` only unregisters the module and keeps its source. The manual steps:
+Fastest start: run `ossiframe-cli new-module <this-project> --id <id> --name "<Name>"` from a clean Ossiframe checkout at the revision pinned in `ossiframe.json` (the CLI refuses a checkout with uncommitted changes). It creates the crate, the page and the registration (steps 1, 2, 4, 5, 6 and 7) with one example operation, and records the module in `ossiframe.json`. Edit the operation and the page afterwards. The files are yours and the CLI never rewrites them. `ossiframe-cli remove` only unregisters the module and keeps its source. The manual steps:
 
 1. Create `modules/<id>/` with a `Cargo.toml` that depends on `ossiframe-core`, `serde`, `serde_json` and `async-trait`. Use `tokio` as a dev dependency for tests.
 2. Implement the `Module` trait:
@@ -82,7 +82,7 @@ impl Module for Uptime {
 
    Check the exit status (`out.exit.success()`) when the command can fail. `ExecResult` also has `truncated`.
 3. Test the parser and the module with a fake `Executor` (implement the `Executor` trait and return a canned `ExecResult`). Test malformed and oversized input.
-4. Add the dependency in `src-tauri/Cargo.toml`: `ossiframe-mod-<id> = { path = "../modules/<id>" }`. The module crate depends on `ossiframe-core` with the same source as the app.
+4. Add the dependency in `src-tauri/Cargo.toml`: `<crate> = { path = "../modules/<id>" }`. The generator names the crate after the id (for `uptime`: `uptime = { path = "../modules/uptime" }`). The module crate depends on `ossiframe-core` with the same source as the app.
 5. Register it in `src-tauri/src/lib.rs`, in the `Registry::builder()` chain: `.register(my_crate::Uptime)`. A duplicate id, a missing dependency or a cycle makes the app fail at startup with a readable message.
 6. Optional page. Put `.tsx` files in `src/modules/<id>/`. The entry `index.ts` exports `moduleUi: ModuleUi` (`id` equal to the Rust module id, `title`, `Page`), or `moduleUis: ModuleUi[]` when the module has several pages. `ModuleUi` may also set `group`, `section`, `icon` and `offline`. The module may export `hooks = { onStale, onConnected, onRemoved }` (each takes a server id) and `replaces` (page ids of other modules it replaces). Page ids must be unique; the shell refuses duplicates. The page calls `api.runOperation(serverId, "<id>", "<operation>", args)` from `@ossiframe/client` and renders results as text with components from `@ossiframe/ui`.
 7. Add the page in `src/modules.ts`: import the folder and add it to the `entries` list. A backend-only module needs no UI.

@@ -20,7 +20,7 @@ const OPERATIONS: &[OperationInfo] = &[OperationInfo {
 const TIMEOUT: Duration = Duration::from_secs(10);
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Uptime {
+struct OperationOutput {
     observed_at: String,
     uptime: String,
 }
@@ -59,7 +59,7 @@ impl Module for {{type_name}} {
             return Err(OperationError::Failed("uptime did not succeed".to_owned()));
         }
         let uptime: String = out.stdout.lines().next().unwrap_or("").chars().take(200).collect();
-        serde_json::to_value(Uptime {
+        serde_json::to_value(OperationOutput {
             observed_at: ctx.observed_at.clone(),
             uptime,
         })
