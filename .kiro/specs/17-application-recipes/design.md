@@ -18,7 +18,7 @@ All commands run from an Ossiframe checkout with `--ossiframe-local "$PWD"`, lik
 | Recipe | Modules | Opt-in flags | Status (from `compatibility.md`) |
 | ------ | ------- | ------------ | -------------------------------- |
 | Server Monitor | `linux-inventory`, `linux-monitoring` | none | Partly verified: inventory ran on a real server and Doctor's live metrics and history ran on 2026-11-30; the process list, pause and interval changes did not |
-| SSH Workspace | `linux-inventory`, `ssh-terminal`, `ssh-filesystem` | `--enable-terminal`, `--enable-files` | Partly verified: a terminal session and a read-only file listing ran on 2026-11-30; the release build's terminal has no colours or monospace font (known defect); transfers did not run |
+| SSH Workspace | `linux-inventory`, `ssh-terminal`, `ssh-filesystem` | `--enable-terminal`, `--enable-files` | Partly verified: a terminal session and a read-only file listing ran on 2026-11-30; the first release build's terminal had no colours or monospace font (fixed in code, not yet confirmed in a new build); transfers did not run |
 | Security Auditor | `linux-inventory`, `linux-audit` | none | Verified live (Doctor audit, read-only) |
 | Remote File Manager | `ssh-filesystem` | `--enable-files`, and `--enable-file-write` only if uploads and changes are wanted | Partly verified: read-only browsing ran on 2026-11-30; transfers and write mode did not |
 | Database Gateway | `ssh-tunnel` | `--enable-tunnels` | Partly verified: a tunnel was listening on 2026-11-30; no client connected through it. It forwards a local port to a port reached from the server; it is not a database client |

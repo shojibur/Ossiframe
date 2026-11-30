@@ -10,7 +10,7 @@ These must be verified live, and recorded in `docs/verification/`, before the `v
 - **Monitoring, Logs and Terminal.** Run against a real server. Evidence so far: Doctor's Monitoring and journal Logs ran on 2026-11-30 ([s14](verification/s14-release-readiness.md)); the Terminal has not run.
 - **Files.** Browse, transfer and (in read and write mode) change files on a real server. Evidence so far: read-only browsing of `/var` ran on 2026-11-30 ([s14](verification/s14-release-readiness.md)); transfers and write mode have not run.
 - **Tunnels.** Start a tunnel and use it from a local client on a real server. Evidence so far: a tunnel to a server port was started and was listening on 2026-11-30 ([s14](verification/s14-release-readiness.md)); no client has connected through it.
-- **Terminal rendering in release builds.** Found on 2026-11-30 ([s14](verification/s14-release-readiness.md)): a terminal session works, but in a release build its text is not monospace and ANSI colours are lost, because the content security policy (`style-src 'self'`) blocks the styles xterm adds at run time. Open: needs a decision on the policy for apps that enable the terminal.
+- **Terminal rendering in release builds.** Found on 2026-11-30 ([s14](verification/s14-release-readiness.md)): a terminal session works, but in a release build its text is not monospace and ANSI colours are lost, because the content security policy (`style-src 'self'`) blocks the styles xterm adds at run time. Fixed in code on 2026-11-30: apps that enable the terminal now allow inline `<style>` elements (`style-src-elem 'self' 'unsafe-inline'`) and nothing else is relaxed. **Not yet confirmed in a release build**: it needs a new build and a check of the font, colours, resize, copy and paste, full screen and close.
 ## Known limitations for v0.1.0 unless verified
 Shipped as **Implemented** and **Not verified** if no record is added before the release.
 - **AI copilot.** No request has been made to a provider with a real key from Doctor or Deploy. Not checked: Analyze with AI, Explain finding and chat in Doctor; Diagnose failure and Ask about this app in Deploy; the consent dialog, redaction of what is sent, Cancel, the wrong-key error, and that opening pages sends nothing.
@@ -63,7 +63,7 @@ Record: [s05](verification/s05-application-deployment.md) (**Partly verified**).
 **Implemented.** Doctor's Monitoring and journal Logs are **Partly verified** (2026-11-30, [s14](verification/s14-release-readiness.md)); the Terminal is **Not verified**. Not checked:
 - Monitoring: the process list, rates after a gap, and the interval and pause behaviour.
 - Logs: file log sources, live tail, rotation, filters, copy and export through the save dialog.
-- Terminal (Deploy): opening a session and typing ran on 2026-11-30, but the text is not monospace and has no colours in a release build (see the release blockers). Not checked: resize, full screen, paste confirmation, and closing on disconnect and host key change.
+- Terminal (Deploy): opening a session and typing ran on 2026-11-30, but the text was not monospace and had no colours in the release build; the fix is in code and not yet confirmed in a new build (see the release blockers). Not checked: resize, full screen, paste confirmation, and closing on disconnect and host key change.
 - `journalctl --since` and cursor behaviour, and behaviour across journal rotation.
 - That Doctor shows Monitoring and Logs and has no terminal.
 ### Files

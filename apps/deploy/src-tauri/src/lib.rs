@@ -341,4 +341,29 @@ mod tests {
         assert!(conf.contains("\"freezePrototype\": true"));
         assert!(conf.contains("default-src 'none'"));
     }
+
+    /// Deploy has the terminal. xterm adds <style> elements at run time, and without this the release
+    /// build shows the terminal in the wrong font and without colours. Only style elements are allowed:
+    /// style attributes, scripts and eval stay blocked.
+    #[test]
+    fn release_policy_allows_inline_style_elements_for_the_terminal_and_nothing_else() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().unwrap();
+        let directive = |name: &str| {
+            csp.split(';')
+                .map(str::trim)
+                .find(|d| d.split(' ').next() == Some(name))
+                .unwrap_or_default()
+                .to_owned()
+        };
+        assert_eq!(directive("default-src"), "default-src 'none'");
+        assert_eq!(directive("script-src"), "script-src 'self'");
+        assert_eq!(directive("style-src"), "style-src 'self'");
+        assert_eq!(
+            directive("style-src-elem"),
+            "style-src-elem 'self' 'unsafe-inline'"
+        );
+        assert!(!csp.contains("unsafe-eval"), "{csp}");
+    }
 }

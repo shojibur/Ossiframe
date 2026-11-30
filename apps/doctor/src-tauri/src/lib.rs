@@ -346,6 +346,19 @@ mod tests {
             assert!(!text.contains("ssh_terminal"), "{what} names ssh_terminal");
         }
     }
+    // Doctor has no terminal, so its release policy stays fully strict: no inline styles anywhere.
+    #[test]
+    fn release_policy_is_strict() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let csp = conf["app"]["security"]["csp"].as_str().unwrap();
+        assert!(csp.contains("style-src 'self';"), "{csp}");
+        assert!(
+            !csp.contains("unsafe-inline") && !csp.contains("unsafe-eval"),
+            "{csp}"
+        );
+        assert!(!csp.contains("style-src-elem"), "{csp}");
+    }
     // File access boundary (S10, ADR-0009): Doctor has no SFTP file access.
     #[test]
     fn no_file_access_in_capability_manifest_or_handler() {

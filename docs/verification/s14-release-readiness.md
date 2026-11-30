@@ -202,7 +202,9 @@ Cause, reproduced in a browser with the real xterm 6.0.0 and the release content
 
 xterm's DOM renderer adds `<style>` elements at run time for the font, the cell size and the colours, and the policy blocks them. Doctor is not affected (it has no terminal). Generated apps with `--enable-terminal` get the same policy and the same defect.
 
-Not fixed here, because it is a security decision. Options: allow `'unsafe-inline'` for styles only in apps that enable the terminal (the generator could set it), which keeps `script-src 'self'`, or replace the renderer (a new dependency). Any change needs an update to ADR-0008, the drift tests that assert the policy, and a new release build to confirm.
+**Fix (2026-11-30, approved by the maintainer).** The release policy of Deploy, and of generated apps with `--enable-terminal`, adds one directive: `style-src-elem 'self' 'unsafe-inline'`. `style-src 'self'` and `script-src 'self'` stay, so inline style attributes and inline scripts remain blocked, and there is no `unsafe-eval`. Apps without the terminal and Doctor keep the strict policy. The generator adds the directive through the `terminal_csp` token. Tests: policy assertions in Deploy and Doctor, generator tests with and without the terminal, and valid JSON for the generated configuration. The narrower policy was reproduced working in a browser with the real xterm 6.0.0.
+
+**Not yet verified in a release build.** Needs a new release dry run, installing the new Deploy build, and a check of the monospace font, ANSI colours, copy and paste, resize, full screen and close. The Terminal screenshot is added to the docs only after that check.
 
 ## Decisions (maintainer, 2026-11-30)
 

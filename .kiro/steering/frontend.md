@@ -10,7 +10,7 @@ Applies on top of `engineering.md`.
 - Call the backend only through the typed wrappers in `@ossiframe/client`. No generic shell, file or HTTP access from the UI.
 - Render remote output as text. No `dangerouslySetInnerHTML` on server data.
 - Secrets are write-only from the UI: the backend never returns them, so never display a saved secret.
-- `tauri.conf.json` keeps the strict CSP and `freezePrototype: true`. A library that assigns to built-in prototypes breaks the app with a white screen; patch it at build time as `apps/deploy/vite.config.ts` does for xterm, never by turning the freeze off.
+- `tauri.conf.json` keeps the strict CSP and `freezePrototype: true`. The only relaxation is `style-src-elem 'self' 'unsafe-inline'` for apps that enable the terminal (xterm adds `<style>` elements at run time); never add `unsafe-inline` to `script-src` or `style-src`. A library that assigns to built-in prototypes breaks the app with a white screen; patch it at build time as `apps/deploy/vite.config.ts` does for xterm, never by turning the freeze off.
 
 ## Design system
 - Use the components and tokens in `@ossiframe/ui` (`docs/design-system.md`). No new UI library, no inline colours, no gradients or decorative effects.

@@ -581,6 +581,17 @@ pub fn starter_tokens(
             "terminal_setup",
             when_term(vec![format!("{TERMINAL_PATH}::commands::setup(app)")]),
         )
+        // xterm adds <style> elements at run time; the release policy blocks them (no monospace font, no
+        // colours). Only apps with the terminal allow inline style elements, and nothing else: style
+        // attributes, scripts and eval stay blocked.
+        .inline(
+            "terminal_csp",
+            if term {
+                "; style-src-elem 'self' 'unsafe-inline'"
+            } else {
+                ""
+            },
+        )
         .lines(
             "dialog_plugin",
             if logs || files || audit {
@@ -975,6 +986,35 @@ mod tests {
         assert!(out.contains("\"@xterm/xterm\": \"^6.0.0\",") && out.contains("@xterm/addon-fit"));
         assert!(!out.contains("dialog") && !out.contains("logs"), "{out}");
         assert!(out.contains("TERMINAL_COMMAND_NAMES.len()]"), "{out}");
+        // The terminal needs inline style elements; nothing else is relaxed.
+        let csp = render(
+            "style-src 'self'{{terminal_csp}}; img-src",
+            &tokens_for(&src, &["ssh-terminal"], false),
+        )
+        .unwrap();
+        assert_eq!(
+            csp,
+            "style-src 'self'; style-src-elem 'self' 'unsafe-inline'; img-src"
+        );
+    }
+    #[test]
+    fn the_style_policy_is_only_relaxed_for_apps_with_the_terminal() {
+        let src = OssiframeSource::Git {
+            rev: "f".repeat(40),
+        };
+        for mods in [
+            &["linux-inventory"][..],
+            &["linux-logs"],
+            &["ssh-filesystem"],
+            &["ssh-tunnel"],
+        ] {
+            let csp = render(
+                "style-src 'self'{{terminal_csp}}; img-src",
+                &tokens_for(&src, mods, false),
+            )
+            .unwrap();
+            assert_eq!(csp, "style-src 'self'; img-src", "{mods:?}");
+        }
     }
     #[test]
     fn capability_description_matches_logs_and_terminal() {

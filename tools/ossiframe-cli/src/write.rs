@@ -723,6 +723,17 @@ mod tests {
             );
         }
         serde_check(&cap);
+        // xterm adds style elements at run time: this app (and only apps like it) allows them.
+        let conf = read(&base, "src-tauri/tauri.conf.json");
+        serde_json::from_str::<serde_json::Value>(&conf).expect("tauri.conf.json is valid JSON");
+        assert!(
+            conf.contains("style-src 'self'; style-src-elem 'self' 'unsafe-inline'; img-src"),
+            "{conf}"
+        );
+        assert!(
+            conf.contains("script-src 'self';") && !conf.contains("unsafe-eval"),
+            "{conf}"
+        );
         let pkg = read(&base, "package.json");
         assert!(
             pkg.contains("\"@xterm/xterm\"") && pkg.contains("\"@xterm/addon-fit\""),
@@ -907,6 +918,10 @@ mod tests {
             }
         }
         assert!(!base.join("app/src/modules/ssh-terminal").exists());
+        // Without the terminal the release policy stays strict.
+        let conf = read(&base, "src-tauri/tauri.conf.json");
+        assert!(!conf.contains("style-src-elem"), "{conf}");
+        assert!(conf.contains("style-src 'self'; img-src"), "{conf}");
         fs::remove_dir_all(&base).unwrap();
     }
     fn ai_command_names() -> Vec<String> {

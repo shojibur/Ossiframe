@@ -12,6 +12,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Terminal in release builds: the content security policy blocked the styles xterm adds at run time, so the text was not monospace and had no colours. Deploy and generated apps with `--enable-terminal` now allow inline `<style>` elements only (`style-src-elem`); Doctor and other apps are unchanged. Not yet confirmed in a new release build.
 - `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620).
 - Generated `Cargo.toml` files use forward-slash local paths on Windows.
 - Docs: Windows and credential statements updated (the Windows generator tests now pass in CI; `keyring-core` with the macOS store only).
