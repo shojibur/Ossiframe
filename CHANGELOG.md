@@ -15,6 +15,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Generator: an app generated with provisioning and application deployment no longer has two unused imports (`provisioning::self` and `Arc`) in its `lib.rs`. Both variants build with no warnings.
 - Text inputs no longer capitalize the first letter or auto-correct, so confirming a removal by typing the short name works.
 - Terminal in release builds: the content security policy blocked the styles xterm adds at run time, so the text was not monospace and had no colours. Deploy and generated apps with `--enable-terminal` now allow inline `<style>` elements only (`style-src-elem`); Doctor and other apps are unchanged. Not yet confirmed in a new release build.
 - `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620).

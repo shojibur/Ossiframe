@@ -498,10 +498,18 @@ pub fn starter_tokens(
         .inline("permissions_comma", if any_extra { "," } else { "" })
         .lines(
             "provision_uses",
-            when(vec![
-                "use ossiframe_desktop::provisioning::{self, commands as provision};".to_owned(),
-                "use std::sync::Arc;".to_owned(),
-            ]),
+            // Only the plain provisioning setup names `provisioning` and `Arc`.
+            // With application deployment the app crate's setup does both, so
+            // importing them would be unused.
+            when(if app {
+                vec!["use ossiframe_desktop::provisioning::commands as provision;".to_owned()]
+            } else {
+                vec![
+                    "use ossiframe_desktop::provisioning::{self, commands as provision};"
+                        .to_owned(),
+                    "use std::sync::Arc;".to_owned(),
+                ]
+            }),
         )
         .lines(
             "provision_setup",
@@ -879,6 +887,30 @@ mod tests {
         )
         .unwrap();
         assert!(both.contains("tools.extend(ossiframe_mod_ai_assistant::tools::audit::all());"));
+    }
+
+    #[test]
+    fn provisioning_imports_are_only_the_ones_the_setup_uses() {
+        let src = OssiframeSource::Git {
+            rev: "e".repeat(40),
+        };
+        let probe = "{{provision_uses}}\n{{provision_setup}}\n";
+        let plain = render(probe, &tokens_for(&src, &["ubuntu-provisioning"], false)).unwrap();
+        assert!(
+            plain.contains("provisioning::{self, commands as provision}"),
+            "{plain}"
+        );
+        assert!(plain.contains("use std::sync::Arc;") && plain.contains("Arc::new("));
+        let with_app = render(
+            probe,
+            &tokens_for(&src, &["ubuntu-provisioning", "app-deploy"], false),
+        )
+        .unwrap();
+        assert!(with_app.contains("use ossiframe_desktop::provisioning::commands as provision;"));
+        assert!(
+            !with_app.contains("Arc") && !with_app.contains("{self,"),
+            "{with_app}"
+        );
     }
 
     #[test]
