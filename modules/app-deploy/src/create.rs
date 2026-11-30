@@ -225,7 +225,26 @@ fn document_root(root: &AppRoot, entry: &EntryFile) -> String {
     }
 }
 
+/// Which NGINX site `render_site_mode` writes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SiteMode {
+    /// The site a create writes: HTTP only.
+    Http,
+    /// HTTP only, plus the location that answers the certificate challenge.
+    Challenge,
+    /// HTTPS with a redirect from HTTP. `hsts` adds `Strict-Transport-Security`.
+    Tls { hsts: bool },
+}
+
+/// Where the certificate challenge files are served from.
+pub const ACME_WEBROOT: &str = "/var/www/ossiframe-acme";
+
 pub fn render_site(input: &CreateInput, root: &AppRoot) -> String {
+    render_site_mode(input, root, SiteMode::Http)
+}
+
+/// The lines of the server block that serve the application itself.
+fn site_body(input: &CreateInput, root: &AppRoot) -> Vec<String> {
     let slug = input.slug.as_str();
     let entry_name = input
         .entry_file
@@ -233,13 +252,7 @@ pub fn render_site(input: &CreateInput, root: &AppRoot) -> String {
         .rsplit('/')
         .next()
         .unwrap_or("index.html");
-    let uses_php = input.app_type.info().uses_php;
     let mut l: Vec<String> = vec![
-        nginx_marker(&input.slug),
-        "server {".to_owned(),
-        "    listen 80;".to_owned(),
-        "    listen [::]:80;".to_owned(),
-        format!("    server_name {};", input.domain.as_str()),
         format!("    root {};", document_root(root, &input.entry_file)),
         format!("    index {entry_name};"),
         // Serve a link only when its owner also owns the target: `current`
@@ -254,7 +267,7 @@ pub fn render_site(input: &CreateInput, root: &AppRoot) -> String {
     } else {
         l.push("    location / { try_files $uri $uri/ =404; }".to_owned());
     }
-    if uses_php {
+    if input.app_type.info().uses_php {
         l.extend([
             "    location ~ \\.php$ {".to_owned(),
             "        try_files $uri =404;".to_owned(),
@@ -263,7 +276,64 @@ pub fn render_site(input: &CreateInput, root: &AppRoot) -> String {
             "    }".to_owned(),
         ]);
     }
-    l.push("}".to_owned());
+    l
+}
+
+fn challenge_location() -> String {
+    format!(
+        "    location ^~ /.well-known/acme-challenge/ {{ root {ACME_WEBROOT}; default_type text/plain; }}"
+    )
+}
+
+pub fn render_site_mode(input: &CreateInput, root: &AppRoot, mode: SiteMode) -> String {
+    let slug = input.slug.as_str();
+    let domain = input.domain.as_str();
+    let mut l: Vec<String> = vec![nginx_marker(&input.slug), "server {".to_owned()];
+    l.extend([
+        "    listen 80;".to_owned(),
+        "    listen [::]:80;".to_owned(),
+        format!("    server_name {domain};"),
+    ]);
+    match mode {
+        SiteMode::Http | SiteMode::Challenge => {
+            if mode == SiteMode::Challenge {
+                l.push(challenge_location());
+            }
+            l.extend(site_body(input, root));
+            l.push("}".to_owned());
+        }
+        SiteMode::Tls { hsts } => {
+            // Answers with the app header so the post-deploy check, which asks
+            // port 80, sees the redirect as this application's.
+            l.push(format!("    add_header X-Ossiframe-App {slug} always;"));
+            l.push(challenge_location());
+            l.push(format!(
+                "    location / {{ return 301 https://{domain}$request_uri; }}"
+            ));
+            l.push("}".to_owned());
+            l.extend([
+                "server {".to_owned(),
+                "    listen 443 ssl;".to_owned(),
+                "    listen [::]:443 ssl;".to_owned(),
+                format!("    server_name {domain};"),
+                format!("    ssl_certificate /etc/letsencrypt/live/{domain}/fullchain.pem;"),
+                format!("    ssl_certificate_key /etc/letsencrypt/live/{domain}/privkey.pem;"),
+                "    ssl_protocols TLSv1.2 TLSv1.3;".to_owned(),
+                "    ssl_session_timeout 1d;".to_owned(),
+                "    ssl_session_cache shared:ossiframe_tls:10m;".to_owned(),
+                "    ssl_session_tickets off;".to_owned(),
+                "    ssl_prefer_server_ciphers off;".to_owned(),
+            ]);
+            if hsts {
+                l.push(
+                    "    add_header Strict-Transport-Security \"max-age=31536000\" always;"
+                        .to_owned(),
+                );
+            }
+            l.extend(site_body(input, root));
+            l.push("}".to_owned());
+        }
+    }
     l.push(String::new());
     l.join("\n")
 }
@@ -700,27 +770,47 @@ pub async fn run_gate(
             apply_managed(exec, &a).await
         }
         STEP_SITE_APPLY | STEP_SITE_APPLY_DISABLE_DEFAULT => {
-            let slug = plan_slug(plan)?;
-            let a = Apply {
-                install: &find(plan, step_id)?.command,
-                marker: nginx_marker(&slug),
-                link: Some(v(ManagedPath::parse(&format!(
-                    "{ENABLED_PREFIX}{}",
-                    slug.as_str()
-                )))?),
-                disable_default: step_id == STEP_SITE_APPLY_DISABLE_DEFAULT,
-                test: v(CommandSpec::privileged(NGINX, &["-t"], STEP_TIMEOUT))?,
-                reload: v(CommandSpec::privileged(
-                    SYSTEMCTL,
-                    &["reload", "nginx"],
-                    STEP_TIMEOUT,
-                ))?,
-                what: "nginx -t",
-            };
-            apply_managed(exec, &a).await
+            apply_site(
+                exec,
+                plan,
+                step_id,
+                step_id == STEP_SITE_APPLY_DISABLE_DEFAULT,
+            )
+            .await
+        }
+        id if crate::https::is_gate(id) => {
+            crate::https::run_gate(exec, cancel, plan, step_id).await
         }
         other => Err(format!("unknown check {other}")),
     }
+}
+
+/// Writes the app's NGINX site from the content of plan step `step_id`, with
+/// the backup, `nginx -t`, reload and restore that a create uses.
+pub(crate) async fn apply_site(
+    exec: &dyn Executor,
+    plan: &Plan,
+    step_id: &str,
+    disable_default: bool,
+) -> Result<String, String> {
+    let slug = plan_slug(plan)?;
+    let a = Apply {
+        install: &find(plan, step_id)?.command,
+        marker: nginx_marker(&slug),
+        link: Some(v(ManagedPath::parse(&format!(
+            "{ENABLED_PREFIX}{}",
+            slug.as_str()
+        )))?),
+        disable_default,
+        test: v(CommandSpec::privileged(NGINX, &["-t"], STEP_TIMEOUT))?,
+        reload: v(CommandSpec::privileged(
+            SYSTEMCTL,
+            &["reload", "nginx"],
+            STEP_TIMEOUT,
+        ))?,
+        what: "nginx -t",
+    };
+    apply_managed(exec, &a).await
 }
 
 async fn verify_user_gate(

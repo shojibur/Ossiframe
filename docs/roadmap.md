@@ -1,6 +1,6 @@
 # Roadmap
 
-Fourteen specifications, implemented one at a time. Status uses the terms in [known-limitations.md](known-limitations.md): a claim of verification links to its record in `docs/verification/`. The open items for v0.1.0 are listed under "Release blockers" there.
+Eighteen specifications, implemented one at a time. Status uses the terms in [known-limitations.md](known-limitations.md): a claim of verification links to its record in `docs/verification/`. The open items for v0.1.0 are listed under "Release blockers" there.
 
 | Spec | Delivers | Depends on | Status |
 | --- | --- | --- | --- |
@@ -21,6 +21,7 @@ Fourteen specifications, implemented one at a time. Status uses the terms in [kn
 | S15 UI and UX Refinement | Key picker in the server form (one new read-only shared command, `list_ssh_keys`), a richer Overview, a Monitoring page that starts with a plain-language health summary, token-drawn checkboxes, and a framed terminal with full light and dark palettes | S14 | Implemented; partly verified ([record](verification/s15-ui-ux-refinement.md)) |
 | S16 Kiro Development Workflow | Conditional and manual steering, four local agent hooks, two read-only specialist agents, a configuration validator, a fix to the local module template found while verifying the module skill, and a property-based testing proposal that awaits approval. No application feature. | Implemented; partly verified ([record](verification/s16-kiro-workflow.md)) |
 | S17 Application Recipes | A recipe gallery on the Modules page (eight combinations of existing modules, each with its status and a generator command, plus a selector that copies the command) a section on what Ossiframe already does for a developer, and a list of ideas that need custom modules. Recipes generate in a standalone or a local mode and are validated in both against the real generator. No application feature. | Implemented; generation validated, no generated app run ([record](verification/s17-application-recipes.md)) |
+| S18 HTTPS and Certificates | An opt-in Enable HTTPS operation for Deploy applications: a Let's Encrypt certificate through Certbot from the Ubuntu archive (HTTP-01), the HTTPS site and a redirect, renewal checks, Disable HTTPS, and certificate removal with the application. An optional Certbot provisioning component, and an install step in the plan when it is missing. | Implemented; not verified on a real server ([record](verification/s18-https-certificates.md)) |
 
 Doctor comes before provisioning because it is read-only: it exercises the module system and executor without needing mutation, locking or recovery.
 

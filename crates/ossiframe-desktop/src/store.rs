@@ -155,6 +155,13 @@ const MIGRATIONS: &[&str] = &[
         created_at TEXT NOT NULL
     );
     CREATE INDEX releases_app ON releases(app_id, created_at);",
+    // 4: whether an application is served over HTTPS (S18). One row per app
+    // that ever had HTTPS enabled. Nothing about the certificate is stored.
+    "CREATE TABLE app_https (
+        app_id TEXT PRIMARY KEY REFERENCES apps(id) ON DELETE CASCADE,
+        enabled INTEGER NOT NULL,
+        updated_at TEXT NOT NULL
+    );",
 ];
 
 /// Statuses in which a server is in use. Must match the camelCase names of
@@ -614,7 +621,7 @@ pub(crate) mod tests {
         let n: i64 = conn
             .query_row("SELECT COUNT(*) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(n, 3);
+        assert_eq!(n, 4);
         for table in [
             "apps",
             "releases",
@@ -676,7 +683,7 @@ pub(crate) mod tests {
             .db()
             .query_row("SELECT MAX(version) FROM schema_version", [], |r| r.get(0))
             .unwrap();
-        assert_eq!(version, 3);
+        assert_eq!(version, 4);
         let id: String = s
             .db()
             .query_row(

@@ -48,7 +48,7 @@ Doctor runs predefined read-only commands as your SSH user. It has no terminal, 
 <!-- #endregion doctor -->
 ## Deploy: provision a server
 <!-- #region deploy-provision-a-server -->
-Provisioning installs the base stack: NGINX, PHP 8.3 with PHP-FPM, Composer, MySQL, Git and optional Redis, from the Ubuntu archive. The pages are tabs under **Provisioning**, in this order.
+Provisioning installs the base stack: NGINX, PHP 8.3 with PHP-FPM, Composer, MySQL, Git, and optional Redis and Certbot, from the Ubuntu archive. The pages are tabs under **Provisioning**, in this order.
 1. **Software.** Choose **Check the server** (a read-only preflight, also on the Preflight tab), then tick the components to add.
 2. **Preflight.** Shows blockers, warnings and package sources. Installing is blocked until blockers are fixed. A common blocker is a sudo that needs a password.
 3. **Plan.** Choose **Review install plan**. The plan lists packages, expected service changes, steps, privileges and limitations. A plan expires, and nothing changes if it does. Create a new one.
@@ -72,7 +72,17 @@ Choose **New application**, then pick what you are deploying (Laravel, generic P
 - **Domain**. For a quick test on a server with a public IPv4 address, a button can fill in a `<slug>.<server-ip>.sslip.io` name. That depends on the free sslip.io DNS service, and anyone who knows the address can open the site.
 - **Repository URL**, **Branch**, and for some types an **Entry file**.
 - Options: **Use a MySQL database** and **Disable the NGINX default site**.
-Review the plan and approve it, as for provisioning. Sites are served over HTTP only.
+Review the plan and approve it, as for provisioning. A new site is served over HTTP. See HTTPS below to change that.
+<!-- #region deploy-https -->
+### HTTPS
+On an application's **Settings** tab, **HTTPS** gets a free Let's Encrypt certificate for the application's domain, serves the site over HTTPS and redirects HTTP to it. **Implemented, not yet verified on a real server.**
+1. Point the domain's DNS record at the server, and open ports 80 and 443 in your hosting provider's console. Ossiframe cannot see that firewall.
+2. Enter a contact email. Let's Encrypt sends expiry notices there. Approving the plan accepts the Let's Encrypt subscriber agreement. Optionally tick **Strict-Transport-Security**, which is hard to undo.
+3. Choose **Review HTTPS plan**. The plan checks that the domain resolves to this server, that NGINX is healthy and that a server firewall (`ufw`) allows ports 80 and 443. If Certbot is missing, the plan installs it from the Ubuntu archive, and nothing else.
+4. Approve. Ossiframe adds the challenge location to the site, asks Let's Encrypt for the certificate, then writes the HTTPS site. If NGINX rejects a new site file, the previous file is restored. A certificate that was already issued stays on the server.
+5. The result checks that `https://` answers with a certificate that verifies for the name, that HTTP redirects to it, and that Certbot's renewal timer and a renewal test work. A failing renewal test is a warning: the certificate is valid but may not renew.
+Certbot renews the certificate by itself. **Disable HTTPS** serves the site over HTTP again and keeps the certificate. Removing the application deletes its certificate. Ossiframe never reads the certificate's private key. Names such as `sslip.io` are shared and may be refused or rate limited by Let's Encrypt: use a domain you own.
+<!-- #endregion deploy-https -->
 ### Private repositories and deploy keys
 Use an SSH URL such as `git@github.com:owner/repo.git`. Private HTTPS repositories are not supported. The **Deploy** tab (or the Repository tab) guides you:
 1. Copy the public key. The app generates the key on the server. The private key never leaves it.

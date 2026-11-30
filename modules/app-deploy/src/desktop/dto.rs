@@ -181,6 +181,19 @@ pub struct AppSummaryDto {
     pub domain: String,
     pub state: String,
     pub current_release_id: Option<String>,
+    /// Served over HTTPS, as the last successful HTTPS operation left it.
+    pub https: bool,
+}
+
+/// Result of `app_https_status`.
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HttpsStatusDto {
+    pub enabled: bool,
+    /// End date of the certificate, `YYYY-MM-DD`, read from the server.
+    pub expires: Option<String>,
+    /// Why the date could not be read.
+    pub note: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -229,6 +242,7 @@ pub struct AppDto {
     /// The repository needs a deploy key (an SSH URL).
     pub needs_deploy_key: bool,
     pub current_release: Option<ReleaseDto>,
+    pub https: bool,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -251,6 +265,7 @@ impl AppDto {
             has_database: a.db_enabled,
             needs_deploy_key: !a.repo_url.starts_with("https://"),
             current_release: current.map(ReleaseDto::from_record),
+            https: false,
             created_at: a.created_at.clone(),
             updated_at: a.updated_at.clone(),
         }
@@ -270,6 +285,7 @@ impl AppSummaryDto {
                 .as_deref()
                 .and_then(|r| release_of_row(&a.id, r))
                 .map(|r| r.as_str().to_owned()),
+            https: false,
         }
     }
 }

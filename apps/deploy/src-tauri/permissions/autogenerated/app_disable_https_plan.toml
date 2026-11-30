@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-disable-https-plan"
+description = "Enables the app_disable_https_plan command without any pre-configured scope."
+commands.allow = ["app_disable_https_plan"]
+
+[[permission]]
+identifier = "deny-app-disable-https-plan"
+description = "Denies the app_disable_https_plan command without any pre-configured scope."
+commands.deny = ["app_disable_https_plan"]

@@ -7,6 +7,7 @@
 use super::dto::{CreateInputs, parse_app_type, release_row_id};
 use crate::create::{CreateInput, DbPassword, STEP_USER_ADD, create_steps};
 use crate::git_access::{AccessResult, HostKeys, git_setup_steps};
+use crate::https::{STEP_DISABLE_APPLY, STEP_ISSUE};
 use crate::identity::{app_slug, app_user};
 use crate::paths::{AppRoot, EntryFile};
 use crate::preflight::MIN_FREE_DISK_MB;
@@ -40,11 +41,19 @@ pub enum Kind {
     Rollback,
     Remove,
     EnvSet,
+    /// Certificate, TLS site and redirect.
+    EnableHttps,
+    /// The HTTP-only site again.
+    DisableHttps,
 }
 
 pub fn plan_kind(plan: &Plan) -> Option<Kind> {
     let has = |id: &str| plan.steps.iter().any(|s| s.id == id);
-    if has(STEP_USER_ADD) {
+    if has(STEP_ISSUE) {
+        Some(Kind::EnableHttps)
+    } else if has(STEP_DISABLE_APPLY) {
+        Some(Kind::DisableHttps)
+    } else if has(STEP_USER_ADD) {
         Some(Kind::Create {
             deploy: has(STEP_CLONE),
         })
@@ -88,6 +97,10 @@ pub enum Intent {
     EnvSet {
         app_id: String,
     },
+    /// Enable or disable HTTPS. The local record follows the outcome.
+    Https {
+        app_id: String,
+    },
 }
 
 impl Intent {
@@ -98,7 +111,8 @@ impl Intent {
             Intent::Deploy { app_id, .. }
             | Intent::Rollback { app_id }
             | Intent::Remove { app_id }
-            | Intent::EnvSet { app_id } => app_id,
+            | Intent::EnvSet { app_id }
+            | Intent::Https { app_id } => app_id,
         }
     }
 }
@@ -141,6 +155,16 @@ impl From<crate::release::ReleaseSteps> for Pieces {
 
 impl From<crate::remove::RemoveSteps> for Pieces {
     fn from(c: crate::remove::RemoveSteps) -> Self {
+        Self {
+            steps: c.steps,
+            files: c.files,
+            services: c.services,
+        }
+    }
+}
+
+impl From<crate::https::HttpsSteps> for Pieces {
+    fn from(c: crate::https::HttpsSteps) -> Self {
         Self {
             steps: c.steps,
             files: c.files,

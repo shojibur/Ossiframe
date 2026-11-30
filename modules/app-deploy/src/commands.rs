@@ -20,8 +20,8 @@
 use crate::app_type::{AppType, AppTypeInfo, app_types as module_app_types};
 use crate::create::{CreateInput, DbPassword};
 use crate::desktop::dto::{
-    AccessCheckDto, AppDto, AppSummaryDto, CreateParams, EnvChangeDto, ReleaseDto, parse_app_type,
-    parse_env_changes, release_of_row,
+    AccessCheckDto, AppDto, AppSummaryDto, CreateParams, EnvChangeDto, HttpsStatusDto, ReleaseDto,
+    parse_app_type, parse_env_changes, release_of_row,
 };
 use crate::desktop::events::{
     RELEASE_DEPLOYED, RELEASE_FAILED, RELEASE_PENDING, RELEASE_ROLLED_BACK_FROM,
@@ -36,8 +36,12 @@ use crate::git_access::{
     DeployKeyStatus, GitAccessError, check_access, check_access_head, deploy_key_status,
     plan_host_keys, same_git_origin,
 };
+use crate::https::{
+    ContactEmail, HttpsInput, SiteInput, cert_delete_step, certbot_probe, disable_steps,
+    enable_steps, expiry_command, parse_not_after,
+};
 use crate::identity::app_user;
-use crate::paths::AppRoot;
+use crate::paths::{AppRoot, EntryFile};
 use crate::preflight::{
     self, AppUserExpectation, PreflightInput, PreflightReport, verify_app_user,
 };
@@ -46,9 +50,10 @@ use crate::release::{
     rollback_plan,
 };
 use crate::remove::{RemoveInput, remove_steps};
+use ossiframe_core::DomainName;
 use ossiframe_core::executor::CancelToken;
 use ossiframe_core::module::OperationError;
-use ossiframe_core::provision::{Conflict, FileChange, Plan, PlanTarget, Severity};
+use ossiframe_core::provision::{Conflict, FileChange, PackageChange, Plan, PlanTarget, Severity};
 use ossiframe_core::{BranchName, LinuxUserName};
 use ossiframe_desktop::ipc::{GitHostFingerprint, IpcError, PlanReason, cap};
 use ossiframe_desktop::provisioning::Provisioning;
@@ -78,6 +83,9 @@ pub const APP_COMMAND_NAMES: &[&str] = &[
     "app_redeploy_plan",
     "app_rollback_plan",
     "app_remove_plan",
+    "app_enable_https_plan",
+    "app_disable_https_plan",
+    "app_https_status",
     "app_approve_plan",
     "app_get_env",
     "app_set_env",
@@ -420,7 +428,11 @@ impl Apps {
             .list_apps(id)
             .map_err(|e| storage(&e))?
             .iter()
-            .map(AppSummaryDto::new)
+            .map(|a| {
+                let mut d = AppSummaryDto::new(a);
+                d.https = self.store.app_https(&a.id).unwrap_or(false);
+                d
+            })
             .collect())
     }
 
@@ -431,7 +443,9 @@ impl Apps {
             .current_release_id
             .as_deref()
             .and_then(|c| releases.iter().find(|r| r.id == c));
-        Ok(AppDto::new(&app, current))
+        let mut dto = AppDto::new(&app, current);
+        dto.https = self.store.app_https(&app.id).map_err(|e| storage(&e))?;
+        Ok(dto)
     }
 
     pub fn list_releases(&self, app_id: &str) -> Result<Vec<ReleaseDto>, IpcError> {
@@ -721,12 +735,23 @@ impl Apps {
         let app = self.app(app_id)?;
         require_state(&app, &IDLE_STATES)?;
         let (profile, _) = self.connected(&app.server_id)?;
-        let steps = remove_steps(&RemoveInput {
+        let mut steps = remove_steps(&RemoveInput {
             app_type: parse_app_type(&app.app_type)?,
             slug: slug_of(&app)?,
             drop_database,
             delete_files,
         })?;
+        // An application served over HTTPS also loses its certificate.
+        if self.store.app_https(&app.id).map_err(|e| storage(&e))? {
+            let (step, file) = cert_delete_step(&DomainName::parse(&app.domain)?)?;
+            let at = steps
+                .steps
+                .iter()
+                .position(|s| s.id == crate::remove::STEP_SITE_REMOVE)
+                .map_or(steps.steps.len(), |i| i + 1);
+            steps.steps.insert(at, step);
+            steps.files.push(file);
+        }
         let plan = assemble(&app.id, steps.into(), BTreeMap::new(), false);
         Ok(self.store_plan(
             &app.server_id,
@@ -736,6 +761,130 @@ impl Apps {
                 app_id: app.id.clone(),
             },
         ))
+    }
+
+    /// Certificate, TLS site and redirect for an application's domain.
+    /// Certbot is installed in the same plan when the server has none.
+    pub async fn enable_https_plan(
+        &self,
+        app_id: &str,
+        email: &str,
+        hsts: bool,
+    ) -> Result<PlanDto, IpcError> {
+        let email = ContactEmail::parse(email)?;
+        let app = self.app(app_id)?;
+        require_state(&app, &IDLE_STATES)?;
+        if self.store.app_https(&app.id).map_err(|e| storage(&e))? {
+            return Err(blocked("HTTPS is already enabled for this application"));
+        }
+        let (profile, link) = self.connected(&app.server_id)?;
+        self.verified_user(&link, &app).await?;
+        let installed = match link.run(&certbot_probe()?, &CancelToken::new()).await {
+            Ok(r) => r.exit.success(),
+            Err(e) => return Err(e.into()),
+        };
+        Self::same_server(&link, &profile)?;
+        let steps = enable_steps(&HttpsInput {
+            app_type: parse_app_type(&app.app_type)?,
+            slug: slug_of(&app)?,
+            domain: DomainName::parse(&app.domain)?,
+            entry_file: EntryFile::parse(&app.entry_file)?,
+            email: email.clone(),
+            hsts,
+            certbot_installed: installed,
+        })?;
+        let packages = steps.packages.clone();
+        let mut plan = assemble(&app.id, steps.into(), BTreeMap::new(), false);
+        plan.packages = packages
+            .into_iter()
+            .map(|name| PackageChange {
+                name,
+                installed_version: None,
+            })
+            .collect();
+        plan.privileges.push(format!(
+            "the server contacts Let's Encrypt to get a certificate for {}, with {} as the contact address, and you accept the Let's Encrypt subscriber agreement by approving this plan",
+            app.domain,
+            email.as_str()
+        ));
+        plan.limitations.push(
+            "Ports 80 and 443 must be open in your hosting provider's console. Ossiframe cannot check that from the server. Shared names such as sslip.io may be refused or rate limited by Let's Encrypt.".to_owned(),
+        );
+        plan.limitations.push(
+            "The site is rewritten by Ossiframe. If NGINX does not accept the new file, the previous file is restored. A certificate that was already issued stays on the server.".to_owned(),
+        );
+        Ok(self.store_plan(
+            &app.server_id,
+            profile,
+            plan,
+            Intent::Https {
+                app_id: app.id.clone(),
+            },
+        ))
+    }
+
+    /// Writes the HTTP-only site back. The certificate stays on the server.
+    pub async fn disable_https_plan(&self, app_id: &str) -> Result<PlanDto, IpcError> {
+        let app = self.app(app_id)?;
+        require_state(&app, &IDLE_STATES)?;
+        if !self.store.app_https(&app.id).map_err(|e| storage(&e))? {
+            return Err(blocked("HTTPS is not enabled for this application"));
+        }
+        let (profile, link) = self.connected(&app.server_id)?;
+        self.verified_user(&link, &app).await?;
+        let steps = disable_steps(&SiteInput {
+            app_type: parse_app_type(&app.app_type)?,
+            slug: slug_of(&app)?,
+            domain: DomainName::parse(&app.domain)?,
+            entry_file: EntryFile::parse(&app.entry_file)?,
+        })?;
+        let mut plan = assemble(&app.id, steps.into(), BTreeMap::new(), false);
+        plan.limitations.push(
+            "The site is served over HTTP again. The certificate and Certbot stay on the server and keep renewing until the application is removed.".to_owned(),
+        );
+        Ok(self.store_plan(
+            &app.server_id,
+            profile,
+            plan,
+            Intent::Https {
+                app_id: app.id.clone(),
+            },
+        ))
+    }
+
+    /// Whether the app is served over HTTPS and when its certificate ends.
+    /// The date is read from the server when connected.
+    pub async fn https_status(&self, app_id: &str) -> Result<HttpsStatusDto, IpcError> {
+        let app = self.app(app_id)?;
+        if !self.store.app_https(&app.id).map_err(|e| storage(&e))? {
+            return Ok(HttpsStatusDto {
+                enabled: false,
+                expires: None,
+                note: None,
+            });
+        }
+        let note = |m: &str| HttpsStatusDto {
+            enabled: true,
+            expires: None,
+            note: Some(m.to_owned()),
+        };
+        let Ok((_, link)) = self.connected(&app.server_id) else {
+            return Ok(note(
+                "Connect to the server to read the certificate's end date.",
+            ));
+        };
+        let cmd = expiry_command(&DomainName::parse(&app.domain)?)?;
+        Ok(match link.run(&cmd, &CancelToken::new()).await {
+            Ok(r) if r.exit.success() => match parse_not_after(&r.stdout) {
+                Some(d) => HttpsStatusDto {
+                    enabled: true,
+                    expires: Some(d),
+                    note: None,
+                },
+                None => note("The certificate's end date could not be read."),
+            },
+            _ => note("The certificate could not be read on the server."),
+        })
     }
 
     /// Changes `.env` values. Only the changed keys are sent; the backend
@@ -945,7 +1094,7 @@ impl Apps {
                     release_row: None,
                 })
             }
-            Intent::Remove { app_id } | Intent::EnvSet { app_id } => {
+            Intent::Remove { app_id } | Intent::EnvSet { app_id } | Intent::Https { app_id } => {
                 require_state(&self.app(app_id)?, &IDLE_STATES)?;
                 Ok(Undo::None)
             }
@@ -1066,6 +1215,32 @@ pub async fn app_remove_plan(
     state
         .remove_plan(&app_id, drop_database, delete_files)
         .await
+}
+
+#[tauri::command]
+pub async fn app_enable_https_plan(
+    state: AppState<'_>,
+    app_id: String,
+    email: String,
+    hsts: bool,
+) -> Result<PlanDto, IpcError> {
+    state.enable_https_plan(&app_id, &email, hsts).await
+}
+
+#[tauri::command]
+pub async fn app_disable_https_plan(
+    state: AppState<'_>,
+    app_id: String,
+) -> Result<PlanDto, IpcError> {
+    state.disable_https_plan(&app_id).await
+}
+
+#[tauri::command]
+pub async fn app_https_status(
+    state: AppState<'_>,
+    app_id: String,
+) -> Result<HttpsStatusDto, IpcError> {
+    state.https_status(&app_id).await
 }
 
 #[tauri::command]

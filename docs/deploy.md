@@ -30,6 +30,8 @@ Choose Laravel, generic PHP or a static site, then give the site its name, domai
 
 ![Deploy New application form: the choice of Laravel, PHP or static, then the site name, short name, domain and repository URL](./assets/screenshots/deploy-new-application-light.png){.ossi-shot}
 
+A new site is served over HTTP. To serve it over HTTPS, open the application's **Settings** tab and choose **Enable HTTPS** (see [HTTPS](./user-guide.md#deploy-https)). Opening port 443 alone does not turn HTTPS on.
+
 An application has tabs for its overview, deploys, repository, releases, environment and settings.
 
 ![Deploy application detail: the static site's current release, commit, branch and last operation](./assets/screenshots/deploy-application-detail-light.png){.ossi-shot}

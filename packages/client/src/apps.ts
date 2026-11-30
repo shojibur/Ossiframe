@@ -30,6 +30,8 @@ export interface AppSummaryDto {
   /** Application state as stored, for example `active` or `awaitingDeploy`. */
   state: string;
   currentReleaseId: string | null;
+  /** Served over HTTPS, as the last successful HTTPS operation left it. */
+  https: boolean;
 }
 
 export interface ReleaseDto {
@@ -57,6 +59,7 @@ export interface AppDto {
   hasDatabase: boolean;
   needsDeployKey: boolean;
   currentRelease: ReleaseDto | null;
+  https: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -120,6 +123,14 @@ export interface DeployKeyStatus {
   accessMessage: string;
 }
 
+/** Result of `httpsStatus`. The end date is read from the server when connected. */
+export interface HttpsStatusDto {
+  enabled: boolean;
+  /** `YYYY-MM-DD`. */
+  expires: string | null;
+  note: string | null;
+}
+
 export const appsApi = {
   types: () => call<AppTypeInfo[]>("app_types"),
   list: (serverId: string) => call<AppSummaryDto[]>("app_list", { serverId }),
@@ -143,6 +154,15 @@ export const appsApi = {
     call<PlanDto>("app_rollback_plan", { appId, releaseId }),
   removePlan: (appId: string, dropDatabase: boolean, deleteFiles: boolean) =>
     call<PlanDto>("app_remove_plan", { appId, dropDatabase, deleteFiles }),
+  /**
+   * A plan for a Let's Encrypt certificate, the HTTPS site and the redirect. Certbot is
+   * installed in the same plan when the server has none. Nothing changes until it is approved.
+   */
+  enableHttpsPlan: (appId: string, email: string, hsts: boolean) =>
+    call<PlanDto>("app_enable_https_plan", { appId, email, hsts }),
+  /** A plan that serves the site over HTTP only again. The certificate is kept. */
+  disableHttpsPlan: (appId: string) => call<PlanDto>("app_disable_https_plan", { appId }),
+  httpsStatus: (appId: string) => call<HttpsStatusDto>("app_https_status", { appId }),
   /** Approves the stored plan. Only ids and the digest are sent, never plan content. */
   approvePlan: (serverId: string, planId: string, digest: string) =>
     call<OperationStartedDto>("app_approve_plan", { serverId, planId, digest }),

@@ -150,11 +150,14 @@ mod tests {
         assert_eq!(
             ids,
             [
-                "git", "nginx", "php", "php-fpm", "composer", "mysql", "redis"
+                "git", "nginx", "php", "php-fpm", "composer", "mysql", "redis", "certbot"
             ]
         );
-        let optional: Vec<_> = infos.iter().filter(|c| c.optional).collect();
-        assert_eq!(optional.len(), 1);
-        assert_eq!(optional[0].id, "redis");
+        let optional: Vec<&str> = infos
+            .iter()
+            .filter(|c| c.optional)
+            .map(|c| c.id.as_str())
+            .collect();
+        assert_eq!(optional, ["redis", "certbot"]);
     }
 }

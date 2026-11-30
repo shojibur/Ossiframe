@@ -83,14 +83,14 @@ Record: [s05](verification/s05-application-deployment.md) (**Partly verified**).
 Records: [s02](verification/s02-modules-and-generator.md) (**Partly verified**). Git-pinned standalone checks of the audit and deployment modules passed; their records are being added under `docs/verification/`.
 ## Not supported yet
 ### Provisioning
-- Base stack only: NGINX, PHP 8.3 with PHP-FPM, Composer, MySQL, Git and optional Redis, from the Ubuntu archive. No PostgreSQL, no other PHP versions, no third-party package sources.
+- Base stack only: NGINX, PHP 8.3 with PHP-FPM, Composer, MySQL, Git, and optional Redis and Certbot, from the Ubuntu archive. No PostgreSQL, no other PHP versions, no third-party package sources.
 - Updates and upgrades of installed packages are shown as information only. There is no upgrade action.
 - No firewall changes.
 - Passwordless sudo is required. There is no sudo password path.
 - The generated provisioning navigation is flat. Deploy groups the five provisioning pages under one Provisioning entry in its own composition, and the generator does not produce that grouping.
 ### Application deployment
 - App types: Laravel, generic PHP and static HTML. WordPress, Node.js, Python and Docker are not supported.
-- No TLS or Let's Encrypt. Sites are served over HTTP only.
+- HTTPS (S18): an application is served over HTTP until you choose **Enable HTTPS** on its Settings tab. It is implemented and has not run on a real server (see [S18](verification/s18-https-certificates.md)). It needs a domain that points to the server, ports 80 and 443 open in the hosting provider's console, and the HTTP-01 challenge. No wildcard certificates, no other certificate authority, and no certificates for sites Ossiframe did not create. Shared names such as sslip.io may be refused or rate limited by Let's Encrypt.
 - The "Use a test address" button fills in `<slug>.<server-ip>.sslip.io`, which depends on the free third-party sslip.io DNS service. It appears only when the server's host is a public IPv4 address. Anyone who knows the address can open the site.
 - No queue workers, no scheduler, no user-defined deploy steps, no database password rotation.
 - PHP-FPM `pm.max_children` is fixed at 5 per app.

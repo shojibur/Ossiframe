@@ -200,7 +200,11 @@ impl Provisioner for AppProvisioner {
                     Err(e) => out.push(drift("preflight", format!("the recheck failed: {e}"))),
                 }
             }
-            Kind::Rollback | Kind::Remove | Kind::EnvSet => match Self::existing_user(&s) {
+            Kind::Rollback
+            | Kind::Remove
+            | Kind::EnvSet
+            | Kind::EnableHttps
+            | Kind::DisableHttps => match Self::existing_user(&s) {
                 Ok(expect) => out.extend(self.verify_user(exec, cancel, &s, expect).await),
                 Err(m) => out.push(drift("application", m)),
             },
@@ -228,7 +232,12 @@ impl Provisioner for AppProvisioner {
                 Err(e) => out.push(drift("git-host-keys", e.to_string())),
             }
         }
-        if out.is_empty() && matches!(s.kind, Kind::Deploy | Kind::Rollback) {
+        if out.is_empty()
+            && matches!(
+                s.kind,
+                Kind::Deploy | Kind::Rollback | Kind::EnableHttps | Kind::DisableHttps
+            )
+        {
             match observe_app_state(exec, cancel, &s.slug, s.app_type).await {
                 Ok(obs) => {
                     if obs.site != FileState::Managed {
@@ -296,6 +305,17 @@ impl Provisioner for AppProvisioner {
             }
             Kind::Remove => verify_removed(exec, cancel, &s.slug, s.app_type).await,
             Kind::EnvSet => vec![env_present(exec, cancel, &s).await],
+            Kind::EnableHttps | Kind::DisableHttps => {
+                let domain = match DomainName::parse(&s.app.domain) {
+                    Ok(d) => d,
+                    Err(e) => return fail(&e.to_string()),
+                };
+                if s.kind == Kind::EnableHttps {
+                    crate::https::verify_enabled(exec, cancel, &s.slug, &domain).await
+                } else {
+                    crate::https::verify_disabled(exec, cancel, &s.slug, &domain).await
+                }
+            }
         }
     }
 

@@ -12,6 +12,7 @@ pub mod create;
 pub mod desktop;
 pub mod env;
 pub mod git_access;
+pub mod https;
 pub mod identity;
 pub mod paths;
 pub mod preflight;

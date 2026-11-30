@@ -194,6 +194,9 @@ fn command_parameters_are_typed_ids_names_and_flags_only() {
         "plan_id",
         "digest",
         "changes",
+        // Validated before use: an email address and a bool.
+        "email",
+        "hsts",
     ];
     let forbidden = [
         "program",
@@ -229,7 +232,7 @@ fn command_parameters_are_typed_ids_names_and_flags_only() {
         }
     }
     assert!(seen > 20);
-    assert_eq!(APP_COMMAND_NAMES.len(), 14);
+    assert_eq!(APP_COMMAND_NAMES.len(), 17);
     // An environment change carries a key, a value and a delete flag only.
     let bad: Result<EnvChangeDto, _> =
         serde_json::from_str(r#"{"key":"A","value":"b","command":"rm -rf /"}"#);
@@ -615,4 +618,126 @@ fn repository_responses_hold_no_private_key_material() {
             "publicKey"
         ]
     );
+}
+
+// ---- HTTPS (S18) ------------------------------------------------------------------
+
+fn certbot_missing(program: &str, line: &str) -> (i32, String) {
+    if program == "/usr/bin/test" && line.contains("certbot") {
+        (1, String::new())
+    } else {
+        (
+            0,
+            "ossi-blog:x:1001:1001::/srv/ossiframe/apps/blog:/usr/sbin/nologin\n".into(),
+        )
+    }
+}
+
+fn certbot_present(program: &str, line: &str) -> (i32, String) {
+    if program == "/usr/bin/test" && line.contains("certbot") {
+        (0, String::new())
+    } else {
+        certbot_missing(program, line)
+    }
+}
+
+#[tokio::test]
+async fn an_https_plan_is_built_from_ids_and_validated_values_only() {
+    let (a, store) = apps(certbot_missing);
+    let id = stored_app(&store, "https://github.com/o/r");
+    let dto = a
+        .enable_https_plan(&id, "owner@example.com", false)
+        .await
+        .unwrap();
+    let ids: Vec<&str> = dto.plan.steps.iter().map(|s| s.id.as_str()).collect();
+    assert!(ids.contains(&"https-certbot-install"), "{ids:?}");
+    assert_eq!(dto.plan.packages.len(), 1);
+    assert_eq!(dto.plan.packages[0].name, "certbot");
+    assert!(
+        dto.plan
+            .privileges
+            .iter()
+            .any(|p| p.contains("Let's Encrypt"))
+    );
+    assert!(dto.plan.limitations.iter().any(|p| p.contains("provider")));
+
+    // Certbot already there: no install.
+    let (a, store) = apps(certbot_present);
+    let id = stored_app(&store, "https://github.com/o/r");
+    let dto = a
+        .enable_https_plan(&id, "owner@example.com", true)
+        .await
+        .unwrap();
+    assert!(dto.plan.steps.iter().all(|s| !s.id.contains("certbot")));
+    assert!(dto.plan.packages.is_empty());
+}
+
+#[tokio::test]
+async fn an_https_plan_refuses_a_bad_email_a_second_enable_and_a_disable_without_https() {
+    let (a, store) = apps(certbot_present);
+    let id = stored_app(&store, "https://github.com/o/r");
+    for bad in ["", "no-at", "-x@example.com", "o@example.com -d evil.com"] {
+        assert!(
+            a.enable_https_plan(&id, bad, false).await.is_err(),
+            "{bad:?}"
+        );
+    }
+    assert!(
+        a.disable_https_plan(&id).await.is_err(),
+        "HTTPS is not on yet"
+    );
+    store.set_app_https(&id, true).unwrap();
+    assert!(
+        a.enable_https_plan(&id, "owner@example.com", false)
+            .await
+            .is_err(),
+        "already enabled"
+    );
+    let dto = a.disable_https_plan(&id).await.unwrap();
+    let ids: Vec<&str> = dto.plan.steps.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(ids, ["app-user-verify", "https-disable-apply"]);
+}
+
+#[tokio::test]
+async fn removing_an_https_application_also_deletes_its_certificate() {
+    let (a, store) = apps(certbot_present);
+    let id = stored_app(&store, "https://github.com/o/r");
+    let plain = a.remove_plan(&id, false, false).await.unwrap();
+    assert!(plain.plan.steps.iter().all(|s| s.id != "https-cert-delete"));
+    store.set_app_https(&id, true).unwrap();
+    let dto = a.remove_plan(&id, false, false).await.unwrap();
+    let ids: Vec<&str> = dto.plan.steps.iter().map(|s| s.id.as_str()).collect();
+    let site = ids.iter().position(|i| *i == "site-remove").unwrap();
+    assert_eq!(
+        ids[site + 1],
+        "https-cert-delete",
+        "right after the site goes"
+    );
+}
+
+#[test]
+fn https_plans_are_classified_by_their_steps() {
+    use crate::https::{HttpsInput, SiteInput, disable_steps, enable_steps};
+    let slug = crate::identity::app_slug("blog").unwrap();
+    let enable = enable_steps(&HttpsInput {
+        app_type: AppType::Static,
+        slug: slug.clone(),
+        domain: DomainName::parse("blog.example.com").unwrap(),
+        entry_file: EntryFile::parse("index.html").unwrap(),
+        email: ContactEmail::parse("owner@example.com").unwrap(),
+        hsts: false,
+        certbot_installed: true,
+    })
+    .unwrap();
+    let plan = assemble("a", enable.into(), BTreeMap::new(), false);
+    assert_eq!(plan_kind(&plan), Some(Kind::EnableHttps));
+    let disable = disable_steps(&SiteInput {
+        app_type: AppType::Static,
+        slug,
+        domain: DomainName::parse("blog.example.com").unwrap(),
+        entry_file: EntryFile::parse("index.html").unwrap(),
+    })
+    .unwrap();
+    let plan = assemble("a", disable.into(), BTreeMap::new(), false);
+    assert_eq!(plan_kind(&plan), Some(Kind::DisableHttps));
 }

@@ -141,6 +141,23 @@ pub const COMPONENTS: &[ComponentDef] = &[
         blocks_on_packages: &[],
         optional: true,
     },
+    // S18. The `certbot` package alone: Deploy issues certificates with the
+    // webroot method and writes the NGINX site itself, so the NGINX plugin is
+    // not needed. The renewal timer (`certbot.timer`) comes with the package.
+    // Package name and archive component: checked against the noble archive
+    // before release (S18 task 1), not yet confirmed.
+    ComponentDef {
+        id: "certbot",
+        title: "Certbot",
+        description: "Let's Encrypt certificate client, for HTTPS on Deploy applications",
+        packages: &["certbot"],
+        requires: &["nginx"],
+        units: &[],
+        est_disk_mb: 60,
+        min_mem_mb: 0,
+        blocks_on_packages: &[],
+        optional: true,
+    },
 ];
 
 /// Selected when the user changes nothing. `redis` is optional and unselected.
@@ -255,13 +272,27 @@ mod tests {
     }
 
     #[test]
-    fn default_selection_excludes_redis_and_resolves_fully() {
+    fn default_selection_excludes_the_optional_components_and_resolves_fully() {
         assert!(!DEFAULT_SELECTION.contains(&"redis"));
+        assert!(!DEFAULT_SELECTION.contains(&"certbot"));
         let resolved = resolve(&sel(DEFAULT_SELECTION)).unwrap();
         assert_eq!(resolved.len(), DEFAULT_SELECTION.len());
-        let optional: Vec<_> = COMPONENTS.iter().filter(|c| c.optional).collect();
-        assert_eq!(optional.len(), 1);
-        assert_eq!(optional[0].id, "redis");
+        let optional: Vec<&str> = COMPONENTS
+            .iter()
+            .filter(|c| c.optional)
+            .map(|c| c.id)
+            .collect();
+        assert_eq!(optional, ["redis", "certbot"]);
+    }
+
+    #[test]
+    fn certbot_needs_nginx_and_is_one_archive_package() {
+        let c = find("certbot").unwrap();
+        assert_eq!(c.packages, ["certbot"]);
+        assert_eq!(c.requires, ["nginx"]);
+        assert!(c.optional);
+        // Selecting it pulls nginx in, in order.
+        assert_eq!(ids(&["certbot"]), ["nginx", "certbot"]);
     }
 
     #[test]

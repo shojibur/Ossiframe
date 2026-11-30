@@ -116,6 +116,20 @@ pub fn settle(store: &Store, operation_id: &str) {
             }
         }
         Kind::EnvSet => {}
+        // The record follows the site file on the server, not the verdict:
+        // the write step either replaced the file or restored the old one.
+        // A run that wrote the file and then failed to verify still serves
+        // the new site, and the record says so.
+        Kind::EnableHttps => {
+            if status_of(&steps, crate::https::STEP_TLS_APPLY) == Some("succeeded") {
+                let _ = store.set_app_https(&app.id, true);
+            }
+        }
+        Kind::DisableHttps => {
+            if status_of(&steps, crate::https::STEP_DISABLE_APPLY) == Some("succeeded") {
+                let _ = store.set_app_https(&app.id, false);
+            }
+        }
     }
 }
 

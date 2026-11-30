@@ -176,6 +176,28 @@ impl Store {
         }
     }
 
+    /// Whether the app is served over HTTPS. Local record of what the last
+    /// successful HTTPS operation did; an app without a row is HTTP only.
+    pub fn app_https(&self, id: &str) -> Result<bool, StoreError> {
+        Ok(self
+            .db()
+            .query_row("SELECT enabled FROM app_https WHERE app_id=?1", [id], |r| {
+                r.get::<_, bool>(0)
+            })
+            .optional()?
+            .unwrap_or(false))
+    }
+
+    pub fn set_app_https(&self, id: &str, enabled: bool) -> Result<(), StoreError> {
+        self.get_app(id)?;
+        self.db().execute(
+            "INSERT INTO app_https (app_id, enabled, updated_at) VALUES (?1, ?2, ?3)
+             ON CONFLICT(app_id) DO UPDATE SET enabled=?2, updated_at=?3",
+            params![id, enabled, now()],
+        )?;
+        Ok(())
+    }
+
     pub fn set_current_release(
         &self,
         id: &str,
@@ -365,6 +387,19 @@ mod tests {
         s.set_current_release("a1", None).unwrap();
         s.set_app_state("a1", APP_STATE_ACTIVE).unwrap();
         assert!(!s.delete_draft_app("a1").unwrap());
+    }
+
+    #[test]
+    fn https_state_defaults_to_off_and_follows_the_last_operation() {
+        let s = Store::open_in_memory().unwrap();
+        s.insert(&record("srv")).unwrap();
+        s.insert_app(&app("a1", "srv", "shop")).unwrap();
+        assert!(!s.app_https("a1").unwrap());
+        s.set_app_https("a1", true).unwrap();
+        assert!(s.app_https("a1").unwrap());
+        s.set_app_https("a1", false).unwrap();
+        assert!(!s.app_https("a1").unwrap());
+        assert_eq!(s.set_app_https("nope", true), Err(StoreError::NotFound));
     }
 
     #[test]

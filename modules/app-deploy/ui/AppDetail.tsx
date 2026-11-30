@@ -239,7 +239,7 @@ function Overview({
       <Section title="Application">
         <KeyValue
           rows={[
-            ["Address", <Mono key="d">http://{app.domain}</Mono>],
+            ["Address", <Mono key="d">{app.https ? "https" : "http"}://{app.domain}</Mono>],
             ["Type", TYPE_LABEL[app.appType] ?? app.appType],
             ["State", <AppStateBadge key="s" state={app.state} />],
             ["Repository", <Mono key="r">{app.repoUrl}</Mono>],

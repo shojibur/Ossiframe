@@ -116,7 +116,7 @@
       "dir": "~/php-hosting-manager",
       "command": "cargo run -p ossiframe-cli -- new ~/php-hosting-manager --name \"PHP Hosting Manager\" --identifier dev.example.phphostingmanager --modules ubuntu-provisioning,app-deploy --enable-provisioning --enable-app-deploy",
       "modulesStatus": "Partly verified",
-      "modulesNote": "One provisioning run and one static-site deployment ran. Laravel, rollback and removal have not. It changes the server as root: use a server you can rebuild.",
+      "modulesNote": "One provisioning run and one static-site deployment ran. Laravel, rollback and removal have not. HTTPS with a Let's Encrypt certificate is implemented and has not run on a server. It changes the server as root: use a server you can rebuild.",
       "recipeStatus": "Not verified"
     },
     {
