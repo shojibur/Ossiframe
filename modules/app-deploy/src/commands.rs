@@ -86,6 +86,8 @@ pub const APP_COMMAND_NAMES: &[&str] = &[
     "app_enable_https_plan",
     "app_disable_https_plan",
     "app_https_status",
+    "app_open_site",
+    "app_forget",
     "app_approve_plan",
     "app_get_env",
     "app_set_env",
@@ -244,6 +246,32 @@ const IDLE_STATES: [&str; 3] = [
     APP_STATE_AWAITING_DEPLOY,
     APP_STATE_FAILED,
 ];
+
+/// Hands an `http(s)://<validated domain>/` address to the system's default
+/// browser. No shell is involved and the address never contains user text
+/// beyond a domain name that passed validation.
+fn open_in_browser(url: &str) -> Result<(), String> {
+    #[cfg(target_os = "macos")]
+    let mut cmd = std::process::Command::new("/usr/bin/open");
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("rundll32");
+        c.arg("url.dll,FileProtocolHandler");
+        c
+    };
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let mut cmd = std::process::Command::new("xdg-open");
+    cmd.arg(url)
+        .status()
+        .map_err(|e| format!("the browser could not be started: {e}"))
+        .and_then(|s| {
+            if s.success() {
+                Ok(())
+            } else {
+                Err("the browser could not open the address".to_owned())
+            }
+        })
+}
 
 // ---- the service ----------------------------------------------------------------------
 
@@ -852,6 +880,39 @@ impl Apps {
         ))
     }
 
+    /// Opens the application's address in the default browser. The address is
+    /// built here from the stored, validated domain; the frontend sends an id.
+    pub fn open_site(&self, app_id: &str) -> Result<(), IpcError> {
+        let app = self.app(app_id)?;
+        require_state(
+            &app,
+            &[
+                APP_STATE_ACTIVE,
+                APP_STATE_AWAITING_DEPLOY,
+                APP_STATE_FAILED,
+            ],
+        )?;
+        let domain = DomainName::parse(&app.domain)?;
+        let https = self.store.app_https(&app.id).map_err(|e| storage(&e))?;
+        let url = format!(
+            "{}://{}/",
+            if https { "https" } else { "http" },
+            domain.as_str()
+        );
+        open_in_browser(&url).map_err(|m| IpcError::OperationFailed { message: cap(&m) })
+    }
+
+    /// Deletes the local record of an application that was removed from its
+    /// server. The server is not contacted.
+    pub fn forget(&self, app_id: &str) -> Result<(), IpcError> {
+        let app = self.app(app_id)?;
+        require_state(&app, &[APP_STATE_REMOVED])?;
+        self.store
+            .delete_removed_app(&app.id)
+            .map_err(|e| storage(&e))?;
+        Ok(())
+    }
+
     /// Whether the app is served over HTTPS and when its certificate ends.
     /// The date is read from the server when connected.
     pub async fn https_status(&self, app_id: &str) -> Result<HttpsStatusDto, IpcError> {
@@ -1241,6 +1302,16 @@ pub async fn app_https_status(
     app_id: String,
 ) -> Result<HttpsStatusDto, IpcError> {
     state.https_status(&app_id).await
+}
+
+#[tauri::command]
+pub async fn app_open_site(state: AppState<'_>, app_id: String) -> Result<(), IpcError> {
+    state.open_site(&app_id)
+}
+
+#[tauri::command]
+pub async fn app_forget(state: AppState<'_>, app_id: String) -> Result<(), IpcError> {
+    state.forget(&app_id)
 }
 
 #[tauri::command]

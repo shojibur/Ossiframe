@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Deploy: a **Visit** button next to an application's address opens it in the default browser (the app builds the address from the stored domain; the page sends only an id), and **Delete this record** removes the local record of an application that was removed from its server. Two new commands, `app_open_site` and `app_forget`.
 - Deploy: HTTPS for applications (S18). **Enable HTTPS** on the Settings tab gets a Let's Encrypt certificate with Certbot (HTTP-01), writes the HTTPS site and a redirect from HTTP, and checks that HTTPS answers with a valid certificate and that renewal works. **Disable HTTPS** serves HTTP again. Removing an application deletes its certificate. Certbot is an optional provisioning component and is installed from the Ubuntu archive in the HTTPS plan when it is missing. Three new commands (`app_enable_https_plan`, `app_disable_https_plan`, `app_https_status`), generated for apps with `--enable-app-deploy`. Implemented, not yet verified on a real server. See [S18](docs/verification/s18-https-certificates.md).
 - Docs: "What can you build with Ossiframe?" on the Modules page: eight application recipes built from existing modules, each with its verification status and a generator command you can copy, validated by `tools/check-recipes.sh` against `ossiframe-cli` with `--dry-run`, "What Ossiframe already does for you" (the hard parts a developer does not have to build, each linked to its document), and "Extend with custom modules" with seven concepts and five smaller first-module ideas that need development. Recipes generate in a standalone (Git-pinned, default) or a local development mode, can be previewed with `--dry-run`, show the verification of their modules and of the recipe separately, and are validated in both modes. The homepage links to them. See [S17](docs/verification/s17-application-recipes.md).
 - Kiro workflow: conditional steering, a manual release-readiness workflow, four local hooks, two read-only specialist agents, and `tools/check-kiro-config.sh` (also run in CI). The Doctor boundary checks moved from `ci.yml` into `tools/check-doctor-boundary.sh`. See [S16](docs/verification/s16-kiro-workflow.md).
@@ -13,6 +14,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Text inputs no longer capitalize the first letter or auto-correct, so confirming a removal by typing the short name works.
 - Terminal in release builds: the content security policy blocked the styles xterm adds at run time, so the text was not monospace and had no colours. Deploy and generated apps with `--enable-terminal` now allow inline `<style>` elements only (`style-src-elem`); Doctor and other apps are unchanged. Not yet confirmed in a new release build.
 - `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620).
 - Generated `Cargo.toml` files use forward-slash local paths on Windows.

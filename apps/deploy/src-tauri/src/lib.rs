@@ -91,6 +91,8 @@ pub fn run() {
             apps::app_enable_https_plan,
             apps::app_disable_https_plan,
             apps::app_https_status,
+            apps::app_open_site,
+            apps::app_forget,
             apps::app_approve_plan,
             apps::app_get_env,
             apps::app_set_env,

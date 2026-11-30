@@ -232,7 +232,7 @@ fn command_parameters_are_typed_ids_names_and_flags_only() {
         }
     }
     assert!(seen > 20);
-    assert_eq!(APP_COMMAND_NAMES.len(), 17);
+    assert_eq!(APP_COMMAND_NAMES.len(), 19);
     // An environment change carries a key, a value and a delete flag only.
     let bad: Result<EnvChangeDto, _> =
         serde_json::from_str(r#"{"key":"A","value":"b","command":"rm -rf /"}"#);
@@ -740,4 +740,20 @@ fn https_plans_are_classified_by_their_steps() {
     .unwrap();
     let plan = assemble("a", disable.into(), BTreeMap::new(), false);
     assert_eq!(plan_kind(&plan), Some(Kind::DisableHttps));
+}
+
+#[test]
+fn only_a_removed_application_can_be_forgotten() {
+    let (a, store) = apps(nothing);
+    let id = stored_app(&store, "https://github.com/o/r");
+    assert!(a.forget(&id).is_err(), "an active application is kept");
+    assert!(store.get_app(&id).is_ok());
+    store.set_app_state(&id, APP_STATE_REMOVED).unwrap();
+    a.forget(&id).unwrap();
+    assert!(store.get_app(&id).is_err());
+    assert!(a.forget(&id).is_err(), "already gone");
+    // A removed application has no address to visit.
+    let id = stored_app(&store, "https://github.com/o/r");
+    store.set_app_state(&id, APP_STATE_REMOVED).unwrap();
+    assert!(a.open_site(&id).is_err());
 }

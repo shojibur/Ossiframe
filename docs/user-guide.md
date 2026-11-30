@@ -72,7 +72,8 @@ Choose **New application**, then pick what you are deploying (Laravel, generic P
 - **Domain**. For a quick test on a server with a public IPv4 address, a button can fill in a `<slug>.<server-ip>.sslip.io` name. That depends on the free sslip.io DNS service, and anyone who knows the address can open the site.
 - **Repository URL**, **Branch**, and for some types an **Entry file**.
 - Options: **Use a MySQL database** and **Disable the NGINX default site**.
-Review the plan and approve it, as for provisioning. A new site is served over HTTP. See HTTPS below to change that.
+Review the plan and approve it, as for provisioning. On an application's Overview tab, **Visit** next to the address opens the site in your default browser. A new site is served over HTTP. See HTTPS below to change that.
+An application you removed stays in the list as **Removed**, with its record and releases. Open it and choose **Delete this record** on the Settings tab to take it off the list. That only deletes the local record: the server is not contacted, and the operation history is kept.
 <!-- #region deploy-https -->
 ### HTTPS
 On an application's **Settings** tab, **HTTPS** gets a free Let's Encrypt certificate for the application's domain, serves the site over HTTPS and redirects HTTP to it. **Implemented, not yet verified on a real server.**

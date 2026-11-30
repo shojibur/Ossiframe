@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-app-forget"
+description = "Enables the app_forget command without any pre-configured scope."
+commands.allow = ["app_forget"]
+
+[[permission]]
+identifier = "deny-app-forget"
+description = "Denies the app_forget command without any pre-configured scope."
+commands.deny = ["app_forget"]

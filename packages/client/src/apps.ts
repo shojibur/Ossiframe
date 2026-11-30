@@ -162,6 +162,10 @@ export const appsApi = {
     call<PlanDto>("app_enable_https_plan", { appId, email, hsts }),
   /** A plan that serves the site over HTTP only again. The certificate is kept. */
   disableHttpsPlan: (appId: string) => call<PlanDto>("app_disable_https_plan", { appId }),
+  /** Opens the application's address in the default browser. Only the id is sent. */
+  openSite: (appId: string) => call<void>("app_open_site", { appId }),
+  /** Deletes the local record of an application already removed from its server. */
+  forget: (appId: string) => call<void>("app_forget", { appId }),
   httpsStatus: (appId: string) => call<HttpsStatusDto>("app_https_status", { appId }),
   /** Approves the stored plan. Only ids and the digest are sent, never plan content. */
   approvePlan: (serverId: string, planId: string, digest: string) =>

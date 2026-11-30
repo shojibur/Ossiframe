@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { appsApi, toIpcError, type AppDto, type HttpsStatusDto } from "@ossiframe/client";
 import { Button, Checkbox, Field, Input, KeyValue, Mono, Notice, errorMessage } from "@ossiframe/ui";
 import type { Review } from "./AppDetail";
+import { setView } from "./store";
 import { Section, TYPE_LABEL } from "./parts";
 /** Read-only summary, then the removal flow in a separate danger zone. */
 export function SettingsTab({ app, connected, onReview }: { app: AppDto; connected: boolean; onReview: Review }) {
@@ -21,9 +22,45 @@ export function SettingsTab({ app, connected, onReview }: { app: AppDto; connect
           Environment tab.
         </p>
       </Section>
-      <HttpsSection app={app} connected={connected} onReview={onReview} />
-      <DangerZone app={app} connected={connected} onReview={onReview} />
+      {app.state === "removed" ? (
+        <ForgetRecord app={app} />
+      ) : (
+        <>
+          <HttpsSection app={app} connected={connected} onReview={onReview} />
+          <DangerZone app={app} connected={connected} onReview={onReview} />
+        </>
+      )}
     </div>
+  );
+}
+/** A removed application is only a local record. Deleting it does not touch the server. */
+function ForgetRecord({ app }: { app: AppDto }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  async function forget() {
+    setBusy(true);
+    setError(null);
+    try {
+      await appsApi.forget(app.id);
+      setView(app.serverId, { kind: "list" });
+    } catch (e) {
+      setError(errorMessage(toIpcError(e)));
+      setBusy(false);
+    }
+  }
+  return (
+    <Section title="Removed application">
+      {error && <Notice tone="error">{error}</Notice>}
+      <p className="text-body text-fg">
+        This application was removed from the server. Ossiframe keeps its record, with its releases, so you can still read what was
+        deployed. Delete the record to take it off the list. The server is not contacted, and the operation history is kept.
+      </p>
+      <div>
+        <Button variant="danger" disabled={busy} onClick={() => void forget()}>
+          {busy ? "Deleting…" : "Delete this record"}
+        </Button>
+      </div>
+    </Section>
   );
 }
 /**

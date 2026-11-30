@@ -6,7 +6,8 @@ import { disabled, focusRing } from "./styles";
 const control = `w-full rounded-md border border-border-strong bg-surface text-body text-fg placeholder:text-fg-faint aria-invalid:border-danger ${focusRing} ${disabled}`;
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...props }, ref) {
-  return <input ref={ref} className={cn(control, "h-7 px-2", className)} {...props} />;
+  // Values here are identifiers, hosts and paths: no automatic capitals or corrections.
+  return <input ref={ref} className={cn(control, "h-7 px-2", className)} autoCapitalize="off" autoCorrect="off" spellCheck={false} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(function Textarea(

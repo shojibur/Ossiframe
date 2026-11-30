@@ -42,6 +42,8 @@ fn main() {
         "app_enable_https_plan",
         "app_disable_https_plan",
         "app_https_status",
+        "app_open_site",
+        "app_forget",
         "app_approve_plan",
         "app_get_env",
         "app_set_env",

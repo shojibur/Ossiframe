@@ -40,6 +40,8 @@
     "allow-app-enable-https-plan",
     "allow-app-disable-https-plan",
     "allow-app-https-status",
+    "allow-app-open-site",
+    "allow-app-forget",
     "allow-app-approve-plan",
     "allow-app-get-env",
     "allow-app-set-env",

@@ -168,7 +168,7 @@ const AI_COMMANDS: [&str; 10] = [
 /// Report commands of `linux-audit` (kept equal to its `COMMAND_NAMES` by a test).
 const AUDIT_COMMANDS: [&str; 2] = ["audit_build_report", "audit_save_report"];
 /// Commands of `app-deploy` (kept equal to its `APP_COMMAND_NAMES` by a test).
-const APP_COMMANDS: [&str; 17] = [
+const APP_COMMANDS: [&str; 19] = [
     "app_types",
     "app_list",
     "app_get",
@@ -179,6 +179,8 @@ const APP_COMMANDS: [&str; 17] = [
     "app_enable_https_plan",
     "app_disable_https_plan",
     "app_https_status",
+    "app_open_site",
+    "app_forget",
     "app_approve_plan",
     "app_get_env",
     "app_set_env",

@@ -63,6 +63,19 @@ async function findLastOperation(serverId: string, appId: string): Promise<Opera
   return null;
 }
 
+/** Opens the site in the default browser. The backend builds the address from the stored domain. */
+function VisitButton({ appId }: { appId: string }) {
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => void appsApi.openSite(appId).then(() => setError(null), (e: unknown) => setError(errorMessage(toIpcError(e))))}>
+        Visit
+      </Button>
+      {error && <span className="text-label text-danger">{error}</span>}
+    </>
+  );
+}
+
 export function AppDetail({ serverId, appId, connected }: { serverId: string; appId: string; connected: boolean }) {
   const [app, setApp] = useState<AppDto | null>(null);
   const [releases, setReleases] = useState<ReleaseDto[]>([]);
@@ -239,7 +252,15 @@ function Overview({
       <Section title="Application">
         <KeyValue
           rows={[
-            ["Address", <Mono key="d">{app.https ? "https" : "http"}://{app.domain}</Mono>],
+            [
+              "Address",
+              <span key="d" className="flex flex-wrap items-center gap-2">
+                <Mono>
+                  {app.https ? "https" : "http"}://{app.domain}
+                </Mono>
+                {app.state !== "removed" && <VisitButton appId={app.id} />}
+              </span>,
+            ],
             ["Type", TYPE_LABEL[app.appType] ?? app.appType],
             ["State", <AppStateBadge key="s" state={app.state} />],
             ["Repository", <Mono key="r">{app.repoUrl}</Mono>],

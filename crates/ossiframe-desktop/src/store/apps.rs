@@ -176,6 +176,18 @@ impl Store {
         }
     }
 
+    /// Deletes the local record of an application that was removed from its
+    /// server, with its releases and HTTPS record. Nothing else qualifies: an
+    /// app that is not `removed` is never deleted here. Returns whether a row
+    /// was deleted.
+    pub fn delete_removed_app(&self, id: &str) -> Result<bool, StoreError> {
+        let n = self.db().execute(
+            "DELETE FROM apps WHERE id=?1 AND state=?2",
+            params![id, APP_STATE_REMOVED],
+        )?;
+        Ok(n > 0)
+    }
+
     /// Whether the app is served over HTTPS. Local record of what the last
     /// successful HTTPS operation did; an app without a row is HTTP only.
     pub fn app_https(&self, id: &str) -> Result<bool, StoreError> {
@@ -400,6 +412,21 @@ mod tests {
         s.set_app_https("a1", false).unwrap();
         assert!(!s.app_https("a1").unwrap());
         assert_eq!(s.set_app_https("nope", true), Err(StoreError::NotFound));
+    }
+
+    #[test]
+    fn only_a_removed_app_record_can_be_deleted() {
+        let s = Store::open_in_memory().unwrap();
+        s.insert(&record("srv")).unwrap();
+        s.insert_app(&app("a1", "srv", "shop")).unwrap();
+        s.set_app_https("a1", true).unwrap();
+        assert!(!s.delete_removed_app("a1").unwrap(), "not removed yet");
+        s.set_app_state("a1", APP_STATE_REMOVED).unwrap();
+        assert!(s.delete_removed_app("a1").unwrap());
+        assert_eq!(s.get_app("a1"), Err(StoreError::NotFound));
+        assert!(!s.delete_removed_app("a1").unwrap());
+        // The server can be deleted now that its only app is gone.
+        s.delete("srv").unwrap();
     }
 
     #[test]
