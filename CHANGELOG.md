@@ -4,8 +4,22 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [0.1.0] - 2026-12-01
+
+First release.
+
 ### Added
 
+- **Framework.** `ossiframe-core` (types, contracts, structured command executor), `ossiframe-ssh` (russh: host key pinning, key authentication, remote execution, terminal, SFTP and local forwarding), `ossiframe-desktop` (SQLite, OS keychain, typed IPC, sessions).
+- **Modules.** `linux-inventory`, `linux-audit`, `linux-monitoring`, `linux-logs`, `ai-assistant`, `ubuntu-provisioning`, `app-deploy`, `ssh-terminal`, `ssh-filesystem`, `ssh-tunnel`, and the example module `ports`.
+- **Ossiframe Doctor.** Read-only discovery and audit with JSON and HTML reports, Monitoring, Logs and an optional bring-your-own-key AI copilot.
+- **Ossiframe Deploy.** Ubuntu 24.04 provisioning with plan and approval, application deployment (Laravel, PHP, static), Monitoring, Logs, Terminal, Files and Tunnels.
+- **Generator.** `ossiframe-cli` (`new`, `list`, `add`, `remove`, `new-module`, `recover`), presets, the project record `ossiframe.json`, and opt-in flags for privileged and interactive modules. It runs from a checkout of this repository.
+- **Design system.** Shared tokens, light and dark themes, and shared UI in `@ossiframe/ui`.
+- **Branding.** App icons for Doctor and Deploy, and a starter icon that generated apps inherit.
+- **Release workflow.** macOS Apple Silicon builds with `SHA256SUMS`, published as a draft GitHub release.
 - AI copilot: Amazon Bedrock as a third provider (S19), with a Bedrock API key and an AWS region, through the Converse API. Consent is per region. Provider settings are now one table, so a new provider is one entry. AI settings also gain **Test connection** (one fixed question, no server data), suggested model ids, and the Bedrock region in the assistant header (command `ai_test_connection`). Implemented, not verified with a real key. See [S19](docs/verification/s19-bedrock.md).
 - Deploy: a **Visit** button next to an application's address opens it in the default browser (the app builds the address from the stored domain; the page sends only an id), and **Delete this record** removes the local record of an application that was removed from its server. Two new commands, `app_open_site` and `app_forget`.
 - Deploy: HTTPS for applications (S18). **Enable HTTPS** on the Settings tab gets a Let's Encrypt certificate with Certbot (HTTP-01), writes the HTTPS site and a redirect from HTTP, and checks that HTTPS answers with a valid certificate and that renewal works. **Disable HTTPS** serves HTTP again. Removing an application deletes its certificate. Certbot is an optional provisioning component and is installed from the Ubuntu archive in the HTTPS plan when it is missing. Three new commands (`app_enable_https_plan`, `app_disable_https_plan`, `app_https_status`), generated for apps with `--enable-app-deploy`. Implemented, not yet verified on a real server. See [S18](docs/verification/s18-https-certificates.md).
@@ -26,21 +40,6 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Local module template: the private result type is named `OperationOutput`, so a module named `Uptime` (the example in the module skill) compiles.
 - Stored timestamps have a fixed width, so operation history and app releases sort in true time order. Before, `ORDER BY created_at` could misorder rows created within the same second, which made `list_is_limited_to_50_newest_first` fail intermittently in CI.
 - CI: pushes that change only docs, root Markdown, `.kiro/specs/` or `LICENSE` skip `ci.yml` and the Windows check (templates still trigger them); dependency audits moved to their own parallel Linux job; every CI job has a timeout.
-
-## [0.1.0] - Unreleased
-
-First release. Not tagged yet; see [docs/release.md](docs/release.md).
-
-### Added
-
-- **Framework.** `ossiframe-core` (types, contracts, structured command executor), `ossiframe-ssh` (russh: host key pinning, key authentication, remote execution, terminal, SFTP and local forwarding), `ossiframe-desktop` (SQLite, OS keychain, typed IPC, sessions).
-- **Modules.** `linux-inventory`, `linux-audit`, `linux-monitoring`, `linux-logs`, `ai-assistant`, `ubuntu-provisioning`, `app-deploy`, `ssh-terminal`, `ssh-filesystem`, `ssh-tunnel`, and the example module `ports`.
-- **Ossiframe Doctor.** Read-only discovery and audit with JSON and HTML reports, Monitoring, Logs and an optional bring-your-own-key AI copilot.
-- **Ossiframe Deploy.** Ubuntu 24.04 provisioning with plan and approval, application deployment (Laravel, PHP, static), Monitoring, Logs, Terminal, Files and Tunnels.
-- **Generator.** `ossiframe-cli` (`new`, `list`, `add`, `remove`, `new-module`, `recover`), presets, the project record `ossiframe.json`, and opt-in flags for privileged and interactive modules. It runs from a checkout of this repository.
-- **Design system.** Shared tokens, light and dark themes, and shared UI in `@ossiframe/ui`.
-- **Branding.** App icons for Doctor and Deploy, and a starter icon that generated apps inherit.
-- **Release workflow.** macOS Apple Silicon builds with `SHA256SUMS`, published as a draft GitHub release.
 
 ### Verification
 
