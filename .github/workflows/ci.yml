@@ -216,7 +216,7 @@ jobs:
           n="$(grep -oE 'allow-provision-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
           [ "$n" -eq 10 ] || { echo "error: capability has $n provisioning permissions, expected 10" >&2; exit 1; }
 
-      - name: Assistant app exposes the ten AI commands and no provisioning command
+      - name: Assistant app exposes the eleven AI commands and no provisioning command
         run: |
           d="$RUNNER_TEMP/generated/assistant/src-tauri"
           if grep -nE 'provision_|allow-provision-' "$d/src/lib.rs" "$d/build.rs" "$d/capabilities/main.json"; then
@@ -224,11 +224,11 @@ jobs:
             exit 1
           fi
           n="$(grep -oE 'commands::ai_[a-z_]+' "$d/src/lib.rs" | sort -u | wc -l | tr -d ' ')"
-          [ "$n" -eq 10 ] || { echo "error: lib.rs has $n ai commands, expected 10" >&2; exit 1; }
+          [ "$n" -eq 11 ] || { echo "error: lib.rs has $n ai commands, expected 11" >&2; exit 1; }
           n="$(grep -oE '"ai_[a-z_]+"' "$d/build.rs" | sort -u | wc -l | tr -d ' ')"
-          [ "$n" -eq 10 ] || { echo "error: build.rs has $n ai commands, expected 10" >&2; exit 1; }
+          [ "$n" -eq 11 ] || { echo "error: build.rs has $n ai commands, expected 11" >&2; exit 1; }
           n="$(grep -oE 'allow-ai-[a-z-]+' "$d/capabilities/main.json" | sort -u | wc -l | tr -d ' ')"
-          [ "$n" -eq 10 ] || { echo "error: capability has $n ai permissions, expected 10" >&2; exit 1; }
+          [ "$n" -eq 11 ] || { echo "error: capability has $n ai permissions, expected 11" >&2; exit 1; }
       - name: Tools app exposes the terminal and log export commands
         run: |
           d="$RUNNER_TEMP/generated/tools/src-tauri"
