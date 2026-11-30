@@ -225,7 +225,7 @@ export function ServerWorkspace({
 
   return (
     <WorkspaceNavContext.Provider value={nav}>
-      <div className="flex h-screen bg-surface text-fg">
+      <div className="flex h-full bg-surface text-fg">
         {!collapsed && (
           <aside
             aria-label="Sidebar"

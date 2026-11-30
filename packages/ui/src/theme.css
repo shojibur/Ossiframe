@@ -88,6 +88,17 @@
 }
 
 @layer base {
+  /* The app shell fills the window and scrolls inside itself. Heights come from this chain of
+     100% (not from vh units, which can lag behind a resized window), and the document never
+     scrolls, so there is only the one scrollbar of the page area. */
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    overflow: hidden;
+  }
   *,
   ::before,
   ::after {

@@ -28,13 +28,13 @@ export function CopilotProvider({ children }: { children: ReactNode }) {
   return (
     <AssistProvider value={value}>
       {/* The panel sits beside the app and narrows it, so it never covers page content. */}
-      <div className="flex h-screen">
-        <div className="min-w-0 flex-1">{children}</div>
+      <div className="flex h-full">
+        <div className="h-full min-w-0 flex-1">{children}</div>
         {opened && (
         <aside
           aria-label="AI assistant"
           style={{ width: `min(${panel.width}px, 60vw)` }}
-          className="relative flex h-screen shrink-0 flex-col border-l border-border bg-raised text-fg"
+          className="relative flex h-full shrink-0 flex-col border-l border-border bg-raised text-fg"
         >
           <ResizeHandle resizable={panel} label="Resize assistant panel" />
           <AssistPanel

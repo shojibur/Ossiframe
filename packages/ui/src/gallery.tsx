@@ -267,7 +267,7 @@ function Showcase() {
 export function ComponentGallery() {
   const theme = useTheme();
   return (
-    <div className="min-h-screen bg-surface text-fg">
+    <div className="h-full overflow-y-auto bg-surface text-fg">
       <header className="flex items-center justify-between border-b border-border px-5 py-3">
         <h1 className="text-title font-semibold">Component gallery (development only)</h1>
         <label className="flex shrink-0 items-center gap-2 whitespace-nowrap text-label text-fg-muted">
