@@ -315,3 +315,149 @@ button.ossi-recipe.active {
     color: var(--vp-c-text-2);
   }
 }
+
+/* Recipe selector: generation mode, preview option, the two command blocks and the tutorial link. */
+.ossi-modes {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 8px;
+  padding: 0;
+  border: 0;
+}
+.ossi-modes legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+}
+.ossi-mode,
+.ossi-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.ossi-mode input,
+.ossi-check input {
+  flex: none;
+  margin-top: 4px;
+  accent-color: var(--vp-c-brand-1);
+}
+.ossi-mode-note {
+  display: block;
+  font-size: 13px;
+  color: var(--vp-c-text-2);
+}
+.ossi-check {
+  margin: 4px 0 12px;
+}
+.ossi-step {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+}
+.ossi-step-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vp-c-text-2);
+}
+.ossi-muted {
+  opacity: 0.55;
+}
+.vp-doc .ossi-next {
+  margin: 12px 0 0;
+  padding-top: 10px;
+  font-size: 13px;
+  line-height: 1.6;
+  border-top: 1px solid var(--vp-c-divider);
+}
+
+/* Build from scratch versus with Ossiframe. */
+.ossi-compare {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin: 16px 0;
+}
+@media (min-width: 640px) {
+  .ossi-compare {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.ossi-compare-col {
+  padding: 14px 16px;
+  border: 1px dashed var(--vp-c-divider);
+  border-radius: 8px;
+}
+.ossi-compare-with {
+  background: var(--vp-c-brand-soft);
+  border: 1px solid var(--vp-c-brand-1);
+}
+.vp-doc .ossi-compare p {
+  margin: 0;
+  line-height: 1.55;
+}
+.ossi-compare-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+.vp-doc .ossi-compare .ossi-compare-lead {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  color: var(--vp-c-text-2);
+}
+.vp-doc .ossi-compare ul,
+.vp-doc .ossi-compare ol {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.vp-doc .ossi-compare ul {
+  color: var(--vp-c-text-2);
+}
+.vp-doc .ossi-compare li + li {
+  margin-top: 4px;
+}
+.vp-doc .ossi-compare .ossi-compare-foot {
+  margin-top: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vp-c-brand-1);
+}
+
+/* Homepage call-out for the application recipes. */
+.ossi-cta-block {
+  margin: 8px 0 24px;
+  padding: 16px 20px;
+  background: var(--vp-c-brand-soft);
+  border: 1px solid var(--vp-c-brand-1);
+  border-radius: 8px;
+}
+.vp-doc .ossi-cta-block p {
+  margin: 0 0 12px;
+  line-height: 1.6;
+}
+.vp-doc .ossi-cta-block p:last-child {
+  margin-bottom: 0;
+}
+.vp-doc a.ossi-cta {
+  display: inline-block;
+  padding: 7px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--vp-button-brand-text);
+  text-decoration: none;
+  background: var(--vp-button-brand-bg);
+  border-radius: 20px;
+}
+.vp-doc a.ossi-cta:hover {
+  color: var(--vp-button-brand-hover-text);
+  background: var(--vp-button-brand-hover-bg);
+}

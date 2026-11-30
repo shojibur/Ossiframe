@@ -6,7 +6,9 @@ A module is a trusted Rust crate that an app registers at compile time, with an 
 
 Each recipe below is a combination of modules that exist today. Its command generates an app with `ossiframe-cli`, from an Ossiframe checkout ([Getting started](./getting-started.md) sets one up). A recipe is only as verified as its modules: the status words are the ones in [Compatibility](./compatibility.md), and most live checks are still open ([Known limitations](./known-limitations.md)). An opt-in flag switches on a module that runs commands as root, opens a shell, moves files or forwards ports. An app generated without the flag cannot include that module ([opt-in modules](#opt-in-modules-in-generated-apps)).
 
-Select a recipe to see its status and a command you can copy.
+Each card shows two kinds of verification, and they are not the same. **Modules** is the status of the recipe's least verified module, taken from [Compatibility](./compatibility.md). **As generated** is whether an app generated from this recipe has run on a server. None has: the one generated app that ran on a real server had `linux-inventory` and the example `ports` module, not one of these recipes ([S02](./verification/s02-modules-and-generator.md)). Every command below is checked against the real generator in both modes, which shows that it generates a project, not that the app works.
+
+Select a recipe to choose a generation mode, preview the result with a dry run, and copy the commands to generate and launch the app. If nothing here fits, follow the [custom module tutorial](./custom-modules.md).
 
 <RecipeGallery />
 
@@ -14,12 +16,39 @@ Select a recipe to see its status and a command you can copy.
 
 A server tool needs more than a list of commands. Most of the work is in the parts below. They are written and tested in this repository, and Doctor, Deploy and every generated app share them, so a new idea starts from them and does not rebuild them.
 
+<div class="ossi-compare">
+<div class="ossi-compare-col">
+<p class="ossi-compare-title">From scratch</p>
+<p class="ossi-compare-lead">Before your idea, you build and test:</p>
+<ul>
+<li>An SSH client with host key pinning</li>
+<li>Credential storage in the keychain</li>
+<li>Safe command building, quoting and privilege handling</li>
+<li>Output limits and redaction</li>
+<li>Plans, approval and recovery for server changes</li>
+<li>A server list, forms, dialogs and themes</li>
+<li>Tauri permissions and a strict content security policy</li>
+<li>A project generator</li>
+</ul>
+</div>
+<div class="ossi-compare-col ossi-compare-with">
+<p class="ossi-compare-title">With Ossiframe</p>
+<p class="ossi-compare-lead">Those parts are already built and shared. You:</p>
+<ol>
+<li>Run <code>ossiframe-cli new</code> and choose modules.</li>
+<li>Write fixed commands and a parser in Rust.</li>
+<li>Shape a page in React.</li>
+</ol>
+<p class="ossi-compare-foot">A starting module is 77 lines of Rust and a 43-line page.</p>
+</div>
+</div>
+
 <div class="ossi-provides">
 
 | The hard part | What Ossiframe already does | Details |
 | ------------- | --------------------------- | ------- |
 | SSH and host keys | Connects with SSH keys (password login is implemented but not verified). The first connection shows the fingerprint and sends nothing until you trust it, and a changed key blocks the connection before any credential is sent. | [Host keys](./security.md#host-keys) |
-| Credentials | Keeps passwords, key passphrases and AI keys in the OS keychain, never in the database, logs or IPC responses. The server form lists the private keys it finds in `~/.ssh` by file name. | [Credentials](./security.md#credentials) |
+| Credentials | Keeps passwords, key passphrases and AI keys in the OS keychain, never in the database, logs or IPC responses. The macOS login keychain is the only backend so far. The server form lists the private keys it finds in `~/.ssh` by file name. | [Credentials](./security.md#credentials) |
 | Running commands safely | A command is a program, fixed arguments, a privilege and a timeout. Core quotes every word, sends secrets over stdin and not on the command line, and returns bounded, redacted output. | [Request path](./architecture.md#request-path) |
 | Privilege | Commands run as the SSH user, as root through `sudo -n`, or as a named user. A read-only app gets an executor that refuses everything except the SSH user. | [Doctor guarantees](./security.md#doctor-guarantees) |
 | Safe changes | Operation states, approval of a plan before it runs, locking, and an "unknown outcome" state that is never retried automatically. The provisioning and deployment modules use it. | [Operation engine](./architecture.md#operation-engine) |
@@ -41,7 +70,7 @@ These are ideas, not recipes. None of them is implemented or verified, and each 
 
 ### Smaller ideas for a first module
 
-These need one or two read-only operations and a page. They are ideas too: none exists today, and whether the SSH user can read the data is a question for each server. The `ports` example module (`examples/custom-module` in the repository) is a complete read-only module you can copy, and `--with-example-module` includes it in a generated app.
+These need one or two read-only operations and a page. They are ideas too: none exists today, and whether the SSH user can read the data is a question for each server. Each was checked against the existing modules. Linux audit already reports pending security updates, how old the update data is and whether a reboot is required, so those are not ideas here, and the first idea adds only what it lacks. The `ports` example module (`examples/custom-module` in the repository) is a complete read-only module you can copy, and `--with-example-module` includes it in a generated app.
 
 <ConceptList source="ideas" />
 

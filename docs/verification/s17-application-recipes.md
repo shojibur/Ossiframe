@@ -1,6 +1,6 @@
 # S17 Application recipes: verification
 
-Status: **Implemented; recipes validated with the real generator in dry-run mode.** No application was generated or built for the recipes, and nothing was run on a server. Checked on macOS Apple Silicon on 2026-11-30.
+Status: **Implemented; recipes validated with the real generator in both generation modes, by dry run and by generating into a temporary folder.** No generated app was built or launched, and nothing was run on a server. Checked on macOS Apple Silicon on 2026-11-30.
 
 ## Scope
 
@@ -8,18 +8,39 @@ The Modules page of the documentation site has new sections: "What can you build
 
 ## Recipe validation (`tools/check-recipes.sh`)
 
-For every recipe the script checks the modules against `ossiframe-cli list --json`, the opt-in flags against the catalog and against the flags in the displayed command, and then runs the displayed command exactly as shown with `--dry-run` into a temporary directory.
+For every recipe, in both modes (standalone: `--rev "$(git rev-parse HEAD)"`, the default; local development: `--ossiframe-local "$PWD"`), the script builds the command exactly as the page does and checks it:
 
 | Check | Result |
 | ----- | ------ |
-| 8 recipes, 8 dry runs | all pass; every listed module is in the resolved module list; nothing was written |
-| 7 concepts and 6 ideas | no command, no status, each starts from an existing recipe |
-| Titles and order | equal to the specified lists |
-| Mutation: a required flag removed from a command | caught (the command has no `--enable-tunnels`; the real CLI refuses the dry run) |
-| Mutation: a module that does not exist | caught (not in the catalog; not in the resolved list) |
-| Mutation: an identifier the CLI rejects | caught (the dry run fails with the CLI's message) |
+| Modules against `ossiframe-cli list --json`, opt-in flags against the catalog and against the command | all pass |
+| `--dry-run`: resolves every listed module, writes nothing | 16 of 16 pass |
+| Real generation into a temporary folder, deleted afterwards | 16 of 16 pass |
+| Standalone project: Git dependencies pinned to the commit, no path dependency on the checkout. Local project: path dependencies on the checkout, no pinned Git dependency | pass |
+| The generator's printed next steps (`cd`, `pnpm install`, `pnpm tauri dev`) equal the launch instruction on the page | pass |
+| Verification statuses cannot claim more than the evidence: "Verified live" only for modules with live evidence, no recipe "verified as generated" without a record | pass |
+| 7 concepts and 5 ideas: no command, no status, each starts from an existing recipe | pass |
+| Mutations: launch instruction changed, a status overstated, a recipe marked verified without a record, the local suffix replaced by the standalone one (plus the earlier flag, module and identifier mutations) | all caught |
 
-The script runs in CI after the tests, in the module-composition hook (a catalog or flag change can break a recipe) and in the documentation hook when the recipes or the page change.
+The script runs in CI after the tests, in the module-composition hook and in the documentation hook. A full run takes about 15 seconds.
+
+## Two kinds of verification
+
+Each card shows **Modules** (the status of the recipe's least verified module, from `docs/compatibility.md`) and **As generated** (whether an app generated from the recipe has run on a server). Only Security Auditor is Verified live for its modules, and PHP Hosting Manager is Partly verified. **As generated is Not verified for all eight.** The only generated app that ran on a real server (S02) had `linux-inventory` and the example `ports` module, so it is not one of these recipes, and the page says so.
+
+## Overlap review of the ideas
+
+Linux audit already has an `updates` step: pending security updates, cached update age and the reboot-required state. So **Reboot Required Checker was removed**, and **Package Update Checker became Pending Package List**: the package names behind the count the audit gives, and the text says what the audit already reports. The other four ideas were checked against the audit, inventory, monitoring and logs modules and do not overlap: no cron or timer view (inventory lists services), no per-directory disk use (monitoring shows filesystems), no clock check, and no login records (Server Log Explorer can read authentication logs, and the idea says so).
+
+## Windows and credential statements
+
+| Statement | Checked against | Change |
+| --------- | --------------- | ------ |
+| "the `ossiframe-cli` tests failed" on Windows | latest Windows build check on `bbf47d4`: Doctor, Deploy and the generator tests all passed | `known-limitations.md` and `compatibility.md` now say so, link the run, and keep "never run on Windows" |
+| "the OS keychain has no Windows backend" | `vault.rs`: macOS store only, other platforms report the keychain unavailable | kept, and stated in `security.md` and the page |
+| `~/` key paths use `HOME` | `ident.rs` expands with `HOME` only; the key picker also tries `USERPROFILE` | kept, with the picker detail |
+| Steering and ADR-0003 name the `keyring` crate | `Cargo.toml`: `keyring-core` with `apple-native-keyring-store` | `tech.md` corrected, ADR-0003 has a dated revision note |
+
+The managed-file hash separator gap came from an earlier code review and was not re-checked; the text says that.
 
 ## "What Ossiframe already does for you"
 
@@ -46,12 +67,13 @@ Each status follows `docs/compatibility.md` and the weakest module it relies on.
 
 ## Page
 
-- `pnpm docs:build` passes, including the dead-link check. The static HTML contains all eight recipes and all seven concepts.
-- Rendered in headless Chrome at 1280 px and 390 px, in light and dark mode: no horizontal overflow, readable contrast, badges carry text as well as colour.
-- A real mouse click selects a recipe and updates the command; the copy button copies, and reading the clipboard back returned exactly the displayed command; Enter and Space select a card; Tab moves between cards.
+- `pnpm docs:build` passes, including the dead-link check.
+- Browser checks (headless Chrome): the homepage has an "Explore App Recipes" hero action and a call-out, and the hero action lands on the recipes. Standalone is the default mode, switching to local and back changes the command, the preview option adds `--dry-run` and dims the launch step with a note, both copy buttons put exactly the displayed text on the clipboard, and the arrow keys move between the modes. Every card shows both statuses. The comparison renders, the gallery links to the custom module tutorial, and all 23 internal links on the page return 200.
+- No horizontal overflow at 1280 px or 390 px in light and dark mode. The three-column table becomes stacked cards on a phone.
 
 ## Not verified
 
-- Generating and building an app for each recipe. The CI "generated projects" job builds other combinations; these eight were only dry-run.
-- Browsers other than Chrome, and screen reader output of the copy announcement.
+- Launching a generated app (`pnpm tauri dev`) and building one for each recipe. The launch instruction matches the generator's own printed steps; nothing was run.
+- Standalone apps building from a published commit for these recipes. The standalone command pins your checkout's current commit, which must be on GitHub.
+- Browsers other than Chrome, and screen reader output.
 - That the recipes make useful applications. They are combinations of modules; most of those modules have not run on a real server.

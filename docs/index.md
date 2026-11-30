@@ -14,6 +14,9 @@ hero:
     - theme: brand
       text: Get started
       link: /getting-started
+    - theme: brand
+      text: Explore App Recipes
+      link: /modules#what-can-you-build-with-ossiframe
     - theme: alt
       text: Architecture
       link: /architecture
@@ -46,6 +49,14 @@ features:
 ---
 
 <div class="ossi-home vp-doc">
+
+<div class="ossi-cta-block">
+
+**Not sure what to build?** Explore eight ready combinations of existing modules. Each has a command that generates the app, in a standalone or a local development mode, and says how far its modules have been verified.
+
+[Explore App Recipes](./modules.md#what-can-you-build-with-ossiframe){.ossi-cta}
+
+</div>
 
 ## What the framework gives you
 

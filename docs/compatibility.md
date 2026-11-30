@@ -6,7 +6,7 @@ Status words: **Verified live** (ran on a real machine or server, with a record)
 
 ## Not claimed
 
-- Platforms other than macOS on Apple Silicon: Intel macOS, Windows and Linux desktops. Release builds are Apple Silicon only ([install.md](install.md)).
+- Platforms other than macOS on Apple Silicon: Intel macOS, Windows and Linux desktops. Release builds are Apple Silicon only ([install.md](install.md)). Windows is only built in CI, as the table below says.
 - Server operating systems other than Ubuntu 24.04. Ubuntu 26.04 and other distributions are untested. Ubuntu 24.04 comes first and 26.04 only after verification.
 - PostgreSQL. MySQL is the first database.
 - Password authentication and passphrase-protected keys (not run live).
@@ -17,6 +17,7 @@ Status words: **Verified live** (ran on a real machine or server, with a record)
 | ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | macOS, Apple Silicon (aarch64)                 | Development builds of Doctor and generated apps ran against a real server. OS version not recorded.                              | Partly verified | [S01](verification/s01-skeleton-foundation.md), [S02](verification/s02-modules-and-generator.md), [S03](verification/s03-ossiframe-doctor.md) |
 | Release `.dmg` and `.app.zip` on macOS         | Built with `tools/build-release.sh`, ad-hoc signed, checksums verified locally. No download-and-open test, no release published. | Partly verified | [S06](verification/s06-distribution-and-verification.md)                                                                                      |
+| Windows x64 (CI only)                          | Doctor and Deploy build with `tauri build --no-bundle` and the `ossiframe-cli` tests pass on a CI runner (2026-11-30). The apps were never run, and there is no Windows keychain backend. | Partly verified | [Windows build check](https://github.com/shojibur/Ossiframe/actions/runs/46360723212) |
 | CI (`macos-26`, `ubuntu-24.04` for shellcheck) | Checks and generated-project builds passed                                                                                       | Verified live   | [S06](verification/s06-distribution-and-verification.md)                                                                                      |
 | Toolchain                                      | rustc 1.100.0, Node 24.13.0, pnpm 11.22.0, TypeScript 6.0.3, Tauri 2.12.7, russh 0.65.4                                          | Recorded        | [S01](verification/s01-skeleton-foundation.md)                                                                                                |
 

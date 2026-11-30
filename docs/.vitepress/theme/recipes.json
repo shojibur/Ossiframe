@@ -9,9 +9,11 @@
         "linux-monitoring"
       ],
       "flags": [],
-      "status": "Partly verified",
-      "statusNote": "Inventory ran on a real server. Live monitoring has not run on one.",
-      "command": "cargo run -p ossiframe-cli -- new ~/server-monitor --name \"Server Monitor\" --identifier dev.example.servermonitor --modules linux-inventory,linux-monitoring --ossiframe-local \"$PWD\""
+      "dir": "~/server-monitor",
+      "command": "cargo run -p ossiframe-cli -- new ~/server-monitor --name \"Server Monitor\" --identifier dev.example.servermonitor --modules linux-inventory,linux-monitoring",
+      "modulesStatus": "Not verified",
+      "modulesNote": "linux-inventory ran on a real server. linux-monitoring has not.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "ssh-workspace",
@@ -26,9 +28,11 @@
         "--enable-terminal",
         "--enable-files"
       ],
-      "status": "Not verified",
-      "statusNote": "The terminal and the file browser have not run on a real server. The terminal runs your keystrokes as the SSH user.",
-      "command": "cargo run -p ossiframe-cli -- new ~/ssh-workspace --name \"SSH Workspace\" --identifier dev.example.sshworkspace --modules linux-inventory,ssh-terminal,ssh-filesystem --enable-terminal --enable-files --ossiframe-local \"$PWD\""
+      "dir": "~/ssh-workspace",
+      "command": "cargo run -p ossiframe-cli -- new ~/ssh-workspace --name \"SSH Workspace\" --identifier dev.example.sshworkspace --modules linux-inventory,ssh-terminal,ssh-filesystem --enable-terminal --enable-files",
+      "modulesStatus": "Not verified",
+      "modulesNote": "linux-inventory ran on a real server. The terminal and the file browser have not. The terminal runs your keystrokes as the SSH user.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "security-auditor",
@@ -39,9 +43,11 @@
         "linux-audit"
       ],
       "flags": [],
-      "status": "Verified live",
-      "statusNote": "Doctor's discovery and audit ran on a real Ubuntu 24.04 server.",
-      "command": "cargo run -p ossiframe-cli -- new ~/security-auditor --name \"Security Auditor\" --identifier dev.example.securityauditor --modules linux-inventory,linux-audit --ossiframe-local \"$PWD\""
+      "dir": "~/security-auditor",
+      "command": "cargo run -p ossiframe-cli -- new ~/security-auditor --name \"Security Auditor\" --identifier dev.example.securityauditor --modules linux-inventory,linux-audit",
+      "modulesStatus": "Verified live",
+      "modulesNote": "linux-inventory and linux-audit ran in Doctor on a real Ubuntu 24.04 server.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "remote-file-manager",
@@ -57,9 +63,11 @@
         "--enable-file-write"
       ],
       "optionalNote": "Add --enable-file-write to also generate upload, new folder, rename and delete. Leave it off to browse and download only.",
-      "status": "Not verified",
-      "statusNote": "File browsing and transfers have not run on a real server.",
-      "command": "cargo run -p ossiframe-cli -- new ~/remote-file-manager --name \"Remote File Manager\" --identifier dev.example.remotefilemanager --modules ssh-filesystem --enable-files --ossiframe-local \"$PWD\""
+      "dir": "~/remote-file-manager",
+      "command": "cargo run -p ossiframe-cli -- new ~/remote-file-manager --name \"Remote File Manager\" --identifier dev.example.remotefilemanager --modules ssh-filesystem --enable-files",
+      "modulesStatus": "Not verified",
+      "modulesNote": "File browsing and transfers have not run on a real server.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "database-gateway",
@@ -71,9 +79,11 @@
       "flags": [
         "--enable-tunnels"
       ],
-      "status": "Not verified",
-      "statusNote": "Tunnels have not run on a real server. Forwarding is not read-only: the service behind it can change data.",
-      "command": "cargo run -p ossiframe-cli -- new ~/database-gateway --name \"Database Gateway\" --identifier dev.example.databasegateway --modules ssh-tunnel --enable-tunnels --ossiframe-local \"$PWD\""
+      "dir": "~/database-gateway",
+      "command": "cargo run -p ossiframe-cli -- new ~/database-gateway --name \"Database Gateway\" --identifier dev.example.databasegateway --modules ssh-tunnel --enable-tunnels",
+      "modulesStatus": "Not verified",
+      "modulesNote": "Tunnels have not run on a real server. Forwarding is not read-only: the service behind it can change data.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "ai-server-assistant",
@@ -85,9 +95,11 @@
         "ai-assistant"
       ],
       "flags": [],
-      "status": "Not verified",
-      "statusNote": "No request to a provider with a real key has run. Selected server data is sent to the provider you configure.",
-      "command": "cargo run -p ossiframe-cli -- new ~/ai-server-assistant --name \"AI Server Assistant\" --identifier dev.example.aiserverassistant --modules linux-inventory,linux-audit,ai-assistant --ossiframe-local \"$PWD\""
+      "dir": "~/ai-server-assistant",
+      "command": "cargo run -p ossiframe-cli -- new ~/ai-server-assistant --name \"AI Server Assistant\" --identifier dev.example.aiserverassistant --modules linux-inventory,linux-audit,ai-assistant",
+      "modulesStatus": "Not verified",
+      "modulesNote": "linux-inventory and linux-audit ran on a real server. The assistant has not: no request to a provider with a real key has run. Selected server data is sent to the provider you configure.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "php-hosting-manager",
@@ -101,9 +113,11 @@
         "--enable-provisioning",
         "--enable-app-deploy"
       ],
-      "status": "Partly verified",
-      "statusNote": "One provisioning run and one static-site deployment ran. Laravel, rollback and removal have not. It changes the server as root: use a server you can rebuild.",
-      "command": "cargo run -p ossiframe-cli -- new ~/php-hosting-manager --name \"PHP Hosting Manager\" --identifier dev.example.phphostingmanager --modules ubuntu-provisioning,app-deploy --enable-provisioning --enable-app-deploy --ossiframe-local \"$PWD\""
+      "dir": "~/php-hosting-manager",
+      "command": "cargo run -p ossiframe-cli -- new ~/php-hosting-manager --name \"PHP Hosting Manager\" --identifier dev.example.phphostingmanager --modules ubuntu-provisioning,app-deploy --enable-provisioning --enable-app-deploy",
+      "modulesStatus": "Partly verified",
+      "modulesNote": "One provisioning run and one static-site deployment ran. Laravel, rollback and removal have not. It changes the server as root: use a server you can rebuild.",
+      "recipeStatus": "Not verified"
     },
     {
       "id": "server-log-explorer",
@@ -114,11 +128,28 @@
         "linux-logs"
       ],
       "flags": [],
-      "status": "Not verified",
-      "statusNote": "Log reads have not run on a real server.",
-      "command": "cargo run -p ossiframe-cli -- new ~/server-log-explorer --name \"Server Log Explorer\" --identifier dev.example.serverlogexplorer --modules linux-inventory,linux-logs --ossiframe-local \"$PWD\""
+      "dir": "~/server-log-explorer",
+      "command": "cargo run -p ossiframe-cli -- new ~/server-log-explorer --name \"Server Log Explorer\" --identifier dev.example.serverlogexplorer --modules linux-inventory,linux-logs",
+      "modulesStatus": "Not verified",
+      "modulesNote": "linux-inventory ran on a real server. Log reads have not.",
+      "recipeStatus": "Not verified"
     }
   ],
+  "modes": {
+    "standalone": {
+      "label": "Standalone, pinned to a Git commit",
+      "suffix": "--rev \"$(git rev-parse HEAD)\"",
+      "note": "The app depends on the Ossiframe commit you pin, here your checkout's current commit, and builds without the checkout. That commit must be published on GitHub."
+    },
+    "local": {
+      "label": "Local development",
+      "suffix": "--ossiframe-local \"$PWD\"",
+      "note": "The app uses your checkout through path dependencies. Use it to test changes to Ossiframe itself, not to share an app."
+    }
+  },
+  "defaultMode": "standalone",
+  "launch": "pnpm install && pnpm tauri dev",
+  "recipeNote": "No app generated from this recipe has run on a server. The command passes a dry run and a generation into a temporary folder.",
   "concepts": [
     {
       "id": "docker-manager",
@@ -188,13 +219,13 @@
   ],
   "ideas": [
     {
-      "id": "package-update-checker",
-      "title": "Package Update Checker",
-      "idea": "List the packages that have updates waiting.",
+      "id": "pending-package-list",
+      "title": "Pending Package List",
+      "idea": "List the packages behind the pending update count.",
       "startsFrom": [
         "security-auditor"
       ],
-      "custom": "One read-only operation that reads the pending package list as the SSH user, and a table page. Check what your servers let the SSH user read."
+      "custom": "Linux audit already reports how many security updates are pending, how old the update data is and whether a reboot is required. This would add the package names and versions: one read-only operation and a table page. Check what your servers let the SSH user read."
     },
     {
       "id": "scheduled-jobs-viewer",
@@ -203,7 +234,7 @@
       "startsFrom": [
         "server-monitor"
       ],
-      "custom": "Read-only operations for the cron files and timers the SSH user can read, parsed into one list."
+      "custom": "Read-only operations for the cron files and timers the SSH user can read, parsed into one list. Linux inventory lists services, not timers or cron."
     },
     {
       "id": "disk-usage-explorer",
@@ -212,16 +243,7 @@
       "startsFrom": [
         "server-monitor"
       ],
-      "custom": "A bounded read-only operation with a timeout, because scanning a large disk is slow, and a page that sorts the result."
-    },
-    {
-      "id": "reboot-required-checker",
-      "title": "Reboot Required Checker",
-      "idea": "Show whether a server needs a reboot and which kernel it runs.",
-      "startsFrom": [
-        "security-auditor"
-      ],
-      "custom": "A small operation that checks the reboot flag and the kernel version, and a status card."
+      "custom": "A bounded read-only operation with a timeout, because scanning a large disk is slow, and a page that sorts the result. Monitoring shows filesystem use, not directories."
     },
     {
       "id": "clock-checker",
@@ -230,17 +252,17 @@
       "startsFrom": [
         "server-monitor"
       ],
-      "custom": "One read-only operation and a status card."
+      "custom": "One read-only operation and a status card. No existing module checks the clock."
     },
     {
       "id": "recent-logins-viewer",
       "title": "Recent Logins Viewer",
-      "idea": "Show recent logins to a server.",
+      "idea": "Show recent logins to a server as a table.",
       "startsFrom": [
         "security-auditor",
         "server-log-explorer"
       ],
-      "custom": "A read-only operation over the login records the SSH user can read. Show only what you parsed."
+      "custom": "A read-only operation over the login records the SSH user can read. Server Log Explorer can already read authentication logs the SSH user may read; this would parse login records into rows. Show only what you parsed."
     }
   ]
 }

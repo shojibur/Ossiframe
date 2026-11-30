@@ -6,7 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
-- Docs: "What can you build with Ossiframe?" on the Modules page: eight application recipes built from existing modules, each with its verification status and a generator command you can copy, validated by `tools/check-recipes.sh` against `ossiframe-cli` with `--dry-run`, "What Ossiframe already does for you" (the hard parts a developer does not have to build, each linked to its document), and "Extend with custom modules" with seven concepts and six smaller first-module ideas that need development. See [S17](docs/verification/s17-application-recipes.md).
+- Docs: "What can you build with Ossiframe?" on the Modules page: eight application recipes built from existing modules, each with its verification status and a generator command you can copy, validated by `tools/check-recipes.sh` against `ossiframe-cli` with `--dry-run`, "What Ossiframe already does for you" (the hard parts a developer does not have to build, each linked to its document), and "Extend with custom modules" with seven concepts and six smaller first-module ideas that need development. Recipes generate in a standalone (Git-pinned, default) or a local development mode, can be previewed with `--dry-run`, show the verification of their modules and of the recipe separately, and are validated in both modes. The homepage links to them. See [S17](docs/verification/s17-application-recipes.md).
 - Kiro workflow: conditional steering, a manual release-readiness workflow, four local hooks, two read-only specialist agents, and `tools/check-kiro-config.sh` (also run in CI). The Doctor boundary checks moved from `ci.yml` into `tools/check-doctor-boundary.sh`. See [S16](docs/verification/s16-kiro-workflow.md).
 - Server form key picker: one read-only shared command, `list_ssh_keys`, lists private key files in `~/.ssh` (names only). Overview tiles and usage bars, a plain-language health summary in Monitoring, token-drawn checkboxes and a framed terminal. See [S15](docs/verification/s15-ui-ux-refinement.md).
 
@@ -14,6 +14,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 - `curve25519-dalek` 5.1.0 (RUSTSEC-2026-0620).
 - Generated `Cargo.toml` files use forward-slash local paths on Windows.
+- Docs: Windows and credential statements updated (the Windows generator tests now pass in CI; `keyring-core` with the macOS store only).
 - Docs: start Doctor with `pnpm run doctor` (plain `pnpm doctor` is a built-in pnpm command); tables followed by a paragraph rendered the paragraph as a table row; a Contributing page and prerequisite hints were added to the site.
 - Local module template: the private result type is named `OperationOutput`, so a module named `Uptime` (the example in the module skill) compiles.
 - Stored timestamps have a fixed width, so operation history and app releases sort in true time order. Before, `ORDER BY created_at` could misorder rows created within the same second, which made `list_is_limited_to_50_newest_first` fail intermittently in CI.

@@ -50,3 +50,33 @@ S17 extends the Modules page of the documentation site with a gallery of applica
 2. Each idea SHALL be labelled a concept, name the recipe it could start from, state the custom work, and SHALL NOT claim that it works or that the SSH user can read the data on every server.
 3. The text SHALL point to the `ports` example module (`--with-example-module`) as a complete read-only module to copy.
 
+### Requirement 8: Homepage entry
+
+1. The homepage SHALL have a prominent "Explore App Recipes" link to the recipe gallery, as a hero action and as a call-out in the page body.
+
+### Requirement 9: Generation modes, preview and launch
+
+1. The selector SHALL offer two generation modes: standalone, pinned to an Ossiframe Git commit, which is the default, and local development, which uses the checkout through path dependencies. Each mode SHALL say what it is for and what it needs.
+2. The selector SHALL offer a preview option that adds `--dry-run` to the command, and a copyable "launch the generated app" instruction. When the preview is on, it SHALL say that nothing is written and that the app must be generated first.
+3. The launch instruction SHALL match what the generator prints after generating (`cd`, `pnpm install`, `pnpm tauri dev`).
+4. `tools/check-recipes.sh` SHALL validate every recipe in both modes: with `--dry-run`, and by generating into a temporary directory that is then deleted. The generated project SHALL show the right dependency kind for the mode, and the generator's printed next steps SHALL match the launch instruction.
+
+### Requirement 10: Two kinds of verification
+
+1. Each recipe SHALL show two statuses: the verification of its modules (the least verified module decides it) and the verification of the recipe as a generated app. The page SHALL explain the difference.
+2. No recipe SHALL be called verified as a generated app unless an app generated from that recipe ran on a real server and a record says so.
+
+### Requirement 11: Overlap with existing capabilities
+
+1. Every idea SHALL be reviewed against the existing modules. An idea that an existing module already covers SHALL be removed, and an idea that overlaps in part SHALL be reframed to what is missing and SHALL say what the existing module already does.
+
+### Requirement 12: Platform and credential statements
+
+1. Statements about Windows SHALL match the latest CI result and say that the apps have never run on Windows.
+2. Statements about credential storage SHALL name the platform backend that exists (the macOS login keychain through `keyring-core`) and say that other platforms have none.
+
+### Requirement 13: Comparison and the custom module tutorial
+
+1. The Modules page SHALL show a concise visual comparison of building from scratch and using Ossiframe, in plain facts.
+2. The recipe gallery SHALL link to the custom module tutorial.
+

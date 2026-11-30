@@ -7,7 +7,7 @@ Approved starting stack (see `docs/decisions/`):
 
 - Desktop: Tauri 2. Backend: Rust (Tokio). Frontend: React + TypeScript, Tailwind CSS, the shared components in `@ossiframe/ui` (no shadcn/ui; see ADR-0001 revision).
 - SSH: russh, used only inside `ossiframe-ssh`. Live evidence is in `docs/verification/`; claim only what is recorded there.
-- Credentials: OS keychain via a maintained crate (keyring), used only inside `ossiframe-desktop`.
+- Credentials: OS keychain through `keyring-core`, used only inside `ossiframe-desktop`. Only the macOS login keychain has a backend (`apple-native-keyring-store`); other platforms report it as unavailable.
 - Persistence: SQLite, inside `ossiframe-desktop`.
 - Workspaces: Cargo (Rust), pnpm (frontend). Monorepo.
 - Server side: SSH plus native Ubuntu tools. No remote agent.
