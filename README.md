@@ -122,6 +122,8 @@ Only connect to servers you are authorized to access. Deploy changes servers as 
 
 ## Documentation
 
+The documentation is published at **<https://shojibur.github.io/Ossiframe/>**. The same pages are in [docs/](docs/README.md).
+
 | Topic                                 | Document                                               |
 | ------------------------------------- | ------------------------------------------------------ |
 | Install the release builds            | [docs/install.md](docs/install.md)                     |

@@ -15,17 +15,21 @@ Status: **Verified live** (2026-11-25, one Ubuntu 24.04 server): generated read-
 - [Local mode and standalone mode](#local-mode-and-standalone-mode)
 - [Opt-in modules in generated apps](#opt-in-modules-in-generated-apps)
 - [Continuous integration](#continuous-integration)
+- [Documentation site](#documentation-site)
 
 ## Onboarding
 
 ### Prerequisites
+<!-- #region prerequisites -->
 
 - Rust stable with `rustfmt` and `clippy`. `rust-toolchain.toml` selects them through rustup.
 - Node.js 24 (the version CI uses) and pnpm 11 (`packageManager` in the root `package.json`).
 - Tauri 2 prerequisites for macOS: Xcode Command Line Tools. See the official Tauri 2 prerequisites page for other systems.
 - git. The primary development platform is macOS Apple Silicon.
+<!-- #endregion prerequisites -->
 
 ### Clone, install, run
+<!-- #region clone-install-run -->
 
 ```sh
 git clone https://github.com/shojibur/Ossiframe
@@ -36,8 +40,10 @@ pnpm --filter @ossiframe/deploy tauri dev    # Deploy in development mode
 ```
 
 Only connect to servers you are authorized to access. During development use disposable servers.
+<!-- #endregion clone-install-run -->
 
 ### Required checks
+<!-- #region required-checks -->
 
 Run these before you finish a change. CI runs the same commands.
 
@@ -53,12 +59,14 @@ shellcheck tools/*.sh # when you change scripts
 ```
 
 Release bundles are built with `tools/build-release.sh`, see [release.md](release.md).
+<!-- #endregion required-checks -->
 
 ### Disk space
 
 Cargo never deletes old build output, so `target/` keeps growing (often 10 to 30 GB for a Tauri app). `tools/clean-build.sh` deletes it but keeps the built `.app` bundles. `tools/clean-build.sh --all` deletes everything. When you test several generated apps, point them at one shared build directory (`CARGO_TARGET_DIR=~/.cache/ossiframe-target`) so compiled dependencies are reused, and delete it when done.
 
 ## Module catalog
+<!-- #region module-catalog -->
 
 The table is checked against `cargo run -q -p ossiframe-cli -- list --json` and the module crates. Run `list` for the current data.
 
@@ -79,8 +87,10 @@ Unless stated otherwise, operations take no arguments (pass `null`; anything els
 | `ports` (example)     | none                  | `listening-tcp`                                                                                                                      | 0                                                                                        | Ports page                                                                                                                                              | none. Added with `--with-example-module`          |
 
 Dependencies are added automatically and ordered before the module that needs them. Opt-in modules are never added by a preset. `ssh-terminal`, `ssh-filesystem` and `ssh-tunnel` are never part of Doctor. Verification status per module is in [compatibility.md](compatibility.md) and [known-limitations.md](known-limitations.md).
+<!-- #endregion module-catalog -->
 
 ## CLI reference
+<!-- #region cli-reference -->
 
 The generator is `tools/ossiframe-cli`. It runs from a checkout: `cargo run -p ossiframe-cli -- <command>`. A standalone binary is not distributed yet. Invalid input stops with a one-line error and writes nothing. The help text below is the output of `cargo run -q -p ossiframe-cli -- <command> --help`.
 
@@ -270,12 +280,15 @@ Otherwise the CLI prints what is missing and what is extra, and changes nothing.
 ### Local modules and dry runs
 
 Local modules (from `new-module`) and the copied `ports` example are developer-owned. The CLI never rewrites their source, and `remove` keeps it. `--dry-run` on `new`, `add`, `remove` and `new-module` shows the resolved modules and the files that would change, and writes nothing.
+<!-- #endregion cli-reference -->
 
 ## Custom module tutorial
+<!-- #region custom-module-tutorial -->
 
 This tutorial was run end to end on a checkout of this repository. It builds `acme-disk`, a module with one read-only operation that reports the use of the root filesystem. You need the [prerequisites](#prerequisites) and a checkout. Below, `$OSSIFRAME` is the path of that checkout.
 
 ### 1. Generate an app
+<!-- #region _1-generate-an-app -->
 
 ```sh
 cd $OSSIFRAME
@@ -284,6 +297,7 @@ cargo run -q -p ossiframe-cli -- new /tmp/acme --name "Acme Ops" \
 ```
 
 `--ossiframe-local` uses path dependencies on your checkout. That is right for development, and wrong for sharing the app (see [Local mode and standalone mode](#local-mode-and-standalone-mode)).
+<!-- #endregion _1-generate-an-app -->
 
 ### 2. Create the module
 
@@ -339,8 +353,10 @@ cargo run -q --manifest-path $OSSIFRAME/Cargo.toml -p ossiframe-cli -- remove /t
 ```
 
 Output: `Unregistered the local module 'acme-disk'. Its source is yours and was kept: modules/acme-disk/ and src/modules/acme-disk/.` The dependency, registration and UI import are gone from `src-tauri/Cargo.toml`, `src-tauri/src/lib.rs` and `src/modules.ts`, and both source folders remain. To remove it for good, delete the two folders yourself.
+<!-- #endregion custom-module-tutorial -->
 
 ## Module UI contract
+<!-- #region module-ui-contract -->
 
 A module UI folder (`src/modules/<id>/index.ts`) exports the following. `src/modules.ts` imports each folder and composes the sidebar. The types are in `packages/ui/src/module-ui.ts`.
 
@@ -366,8 +382,10 @@ A module UI folder (`src/modules/<id>/index.ts`) exports the following. `src/mod
 - Duplicate page ids are an error. The shell throws `Duplicate module page id "<id>"` instead of choosing one.
 - Render remote output as text.
 - `AssistButton` (`@ossiframe/ui`) offers "Analyze with AI" from any page. It renders nothing unless the app wraps its UI in the provider from the `ai-assistant` module UI, so pages do not depend on that module.
+<!-- #endregion module-ui-contract -->
 
 ## Core contract reference
+<!-- #region core-contract-reference -->
 
 Source: `crates/ossiframe-core/src`. Core has no knowledge of any specific server software.
 
@@ -385,8 +403,10 @@ Source: `crates/ossiframe-core/src`. Core has no knowledge of any specific serve
 | `OperationError`   | `InvalidArguments(String)`, `Exec(ExecError)` (converted with `?`), `Failed(String)` (a short, redacted message, never raw command output)                                                                                                                                                                                                                                |
 
 An `ExecError` other than `PrivilegeDenied` means the outcome is unknown: the remote process may still run, so do not retry automatically.
+<!-- #endregion core-contract-reference -->
 
 ## Local mode and standalone mode
+<!-- #region local-mode-and-standalone-mode -->
 
 The generated `src-tauri/Cargo.toml` gets Ossiframe from one of two sources.
 
@@ -394,8 +414,10 @@ The generated `src-tauri/Cargo.toml` gets Ossiframe from one of two sources.
 - **Local (`--ossiframe-local <path>`).** Plain `path` dependencies into your checkout, for local testing only. The generator prints a warning. The paths exist only on your machine, so switch to a published `rev` before you share the app. A working local build does not show that the standalone build works.
 
 An explicit `--rev` must be compatible with the current generator, the frontend packages and the starter template. The generator copies `@ossiframe/ui`, `@ossiframe/client` and the template from your checkout, and the Rust crates come from the pinned commit. Use a commit from the same checkout version unless you have verified the combination. The two frontend packages are copied into the app's `packages/` and are not published to npm.
+<!-- #endregion local-mode-and-standalone-mode -->
 
 ## Opt-in modules in generated apps
+<!-- #region opt-in-modules-in-generated-apps -->
 
 Opt-in modules change what the app can do on a server, so the generator needs the matching flag and refuses the flag without its module. Presets never imply a flag. Doctor includes none of them. Wiring in the generated app:
 
@@ -407,6 +429,7 @@ Opt-in modules change what the app can do on a server, so the generator needs th
 - **AI copilot** (`ai-assistant`, no flag): the app passes an explicit `Vec<ToolSpec>` to `ossiframe_mod_ai_assistant::commands::setup(app, tools)` after `tauri_support::setup`. Nothing is a tool by default. Each `ToolSpec` names a registered `(module, operation)` pair, says whether it is sensitive, and carries an argument schema. The owning module still validates arguments, and calls run through the read-only executor. Its `records` feature, which lets "Diagnose failure" read operation records, is enabled only together with `--enable-provisioning`. See [security.md](security.md) for what is sent to the provider.
 
 The module catalog above lists the commands each one adds. Verification status of each is in [known-limitations.md](known-limitations.md).
+<!-- #endregion opt-in-modules-in-generated-apps -->
 
 ## Continuous integration
 
@@ -426,6 +449,20 @@ On pushes only, the `generated-projects` job generates four apps outside the che
 It checks that `readonly` exposes no provisioning, AI, terminal or log-export command and no xterm dependency, that `provision` has exactly ten provisioning commands in `lib.rs`, `build.rs` and the capability file, that `assistant` has exactly ten AI commands and no provisioning, and that `tools` has the six terminal commands and `logs_save` and no provisioning. Then it runs `cargo check`, `pnpm install`, `pnpm typecheck` and `pnpm build` in each app.
 
 `.github/workflows/windows.yml` is a separate build check for Windows x64. It runs on pushes to `main` that change code, and on demand. For Doctor and Deploy it runs `cargo check` and `tauri build --no-bundle`, and it runs the `ossiframe-cli` tests as information only. It is not part of the release and publishes nothing; a manual run keeps the unsigned `.exe` files for 7 days. Windows is not a supported platform ([known-limitations.md](known-limitations.md)).
+
+`.github/workflows/docs.yml` builds this documentation with VitePress and deploys it to GitHub Pages at <https://shojibur.github.io/Ossiframe/>. It runs on pushes to `main` that change `docs/`, and on demand. It builds no app and is not part of CI or the release.
+
+## Documentation site
+
+The Markdown in `docs/` is the only source. The site adds a home page and topic pages that include sections of the guides through region markers (`<!-- #region name -->`), so each section is written once. Links to files outside `docs/`, to folders and to the verification records point to GitHub.
+
+```sh
+pnpm docs:dev       # local site with live reload
+pnpm docs:build     # production build in docs/.vitepress/dist; fails on dead links
+pnpm docs:preview   # serve the production build
+```
+
+When you move or rename a heading that a topic page includes, keep its region marker with it.
 
 ## Read more
 

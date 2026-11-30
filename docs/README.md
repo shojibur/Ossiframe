@@ -1,6 +1,6 @@
 # Documentation
 
-Each topic has one owning document. Other documents link to it instead of repeating it.
+Each topic has one owning document. Other documents link to it instead of repeating it. The same files are published as a website at <https://shojibur.github.io/Ossiframe/>.
 
 ## Use
 

@@ -1,3 +1,6 @@
 packages:
   - "packages/*"
   - "apps/*"
+# esbuild (used by VitePress) ships its binary as an optional package; its install script is not needed.
+allowBuilds:
+  esbuild: false
