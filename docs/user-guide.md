@@ -15,6 +15,7 @@ Download, verify and open an app as described in [install.md](install.md). Build
 | SFTP subsystem          | Files. OpenSSH on Ubuntu enables it by default.                                              |
 | `AllowTcpForwarding`    | Tunnels. If sshd sets it to `no`, tunnels are refused.                                       |
 | `adm` or `systemd-journal` group | Logs. Files under `/var/log` need `adm`. The journal needs `adm` or `systemd-journal`. Ossiframe does not use sudo for logs. |
+
 Passwordless sudo is root-equivalent. Use it only on servers you control.
 <!-- #endregion server-prerequisites -->
 ## Add a server
@@ -135,5 +136,6 @@ What is sent: the context you chose, and results of read-only checks the AI asks
 | **Unknown outcome** on an operation | Open Provisioning → Operation. Run **Reconcile**. If it cannot decide, inspect the server (for packages: `dpkg --audit` and running apt processes). Then use **Mark resolved after inspection…**. Nothing is retried for you. |
 | A plan expired | Nothing changed. Create a new plan. |
 | An application create failed and its name is taken | A failed create keeps its slug. Remove the application and create it under a different slug. |
+
 More: [known-limitations.md](known-limitations.md).
 <!-- #endregion troubleshooting -->

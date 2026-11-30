@@ -61,7 +61,7 @@ features:
 git clone https://github.com/shojibur/Ossiframe
 cd Ossiframe
 pnpm install
-pnpm doctor                                  # Doctor in development mode
+pnpm run doctor                              # Doctor in development mode
 cargo run -p ossiframe-cli -- list           # modules, presets and opt-in flags
 ```
 

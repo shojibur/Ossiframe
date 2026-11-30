@@ -5,6 +5,7 @@ How a maintainer releases Ossiframe Doctor and Ossiframe Deploy. The workflow is
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Manual run (`workflow_dispatch`) | Dry run. Runs the version check, CI and the build. Artifacts stay on the workflow run. No release is created. |
 | Push of a `v*` tag               | Same checks and build, then a **draft** release with the artifacts and `docs/release-notes.md` as its notes.  |
+
 Jobs: version check (`tools/check-version.sh`, which also checks the tag when run on a tag), CI (`ci.yml`), build (`tools/build-release.sh` on a `macos-26` runner), and the draft release. The build produces, per app, `Ossiframe-<App>_<version>_aarch64.dmg` and `.app.zip`, plus `SHA256SUMS`.
 ## Signing
 The build is ad-hoc signed unless all Apple secrets exist in the repository.

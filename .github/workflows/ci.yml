@@ -3,6 +3,14 @@ name: CI
 on:
   push:
     branches: [main]
+    # Skipped only when every changed file matches. Docs have their own workflow (docs.yml).
+    # Root *.md only: templates/starter/**/*.md is embedded by the generator and tested here.
+    # workflow_call (release) and pull_request always run the full set.
+    paths-ignore:
+      - "docs/**"
+      - "*.md"
+      - ".kiro/**"
+      - "LICENSE"
   pull_request:
   workflow_call:
 
@@ -20,6 +28,7 @@ jobs:
   checks:
     name: Checks (macOS Apple Silicon)
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -117,6 +126,33 @@ jobs:
       - name: pnpm lint
         run: pnpm lint
 
+  # Dependency audits read only the lockfiles, so they run in parallel on a cheaper
+  # Linux runner instead of at the end of the macOS job.
+  audit:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      # actions/checkout v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      # pnpm/action-setup v6.1.1 (version from packageManager in package.json)
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+
+      # actions/setup-node v7.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 24
+
+      # The toolchain comes from rust-toolchain.toml through the preinstalled rustup.
+      - name: Rust toolchain
+        run: rustup show active-toolchain
+
+      # Swatinem/rust-cache v2.9.3 (also caches the installed cargo-audit binary)
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+
       - name: cargo audit
         run: |
           command -v cargo-audit >/dev/null || cargo install --locked cargo-audit
@@ -129,6 +165,7 @@ jobs:
   shellcheck:
     name: shellcheck
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -146,6 +183,7 @@ jobs:
     # --rev needs a commit that exists on GitHub, so only pushes run this job.
     if: github.event_name == 'push'
     runs-on: macos-26
+    timeout-minutes: 60
     steps:
       # actions/checkout v7.0.1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1

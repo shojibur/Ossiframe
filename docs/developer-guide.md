@@ -23,7 +23,7 @@ Status: **Verified live** (2026-11-25, one Ubuntu 24.04 server): generated read-
 <!-- #region prerequisites -->
 
 - Rust stable with `rustfmt` and `clippy`. `rust-toolchain.toml` selects them through rustup.
-- Node.js 24 (the version CI uses) and pnpm 11 (`packageManager` in the root `package.json`).
+- Node.js 24 (the version CI uses) and pnpm 11 (`packageManager` in the root `package.json`). Install Rust with [rustup](https://rustup.rs). After installing Node, run `corepack enable` and pnpm picks the right version by itself.
 - Tauri 2 prerequisites for macOS: Xcode Command Line Tools. See the official Tauri 2 prerequisites page for other systems.
 - git. The primary development platform is macOS Apple Silicon.
 <!-- #endregion prerequisites -->
@@ -35,11 +35,11 @@ Status: **Verified live** (2026-11-25, one Ubuntu 24.04 server): generated read-
 git clone https://github.com/shojibur/Ossiframe
 cd Ossiframe
 pnpm install
-pnpm doctor                                  # Doctor in development mode
+pnpm run doctor                              # Doctor in development mode
 pnpm --filter @ossiframe/deploy tauri dev    # Deploy in development mode
 ```
 
-Only connect to servers you are authorized to access. During development use disposable servers.
+The first run compiles the Rust workspace and can take several minutes. Later runs are fast. Only connect to servers you are authorized to access. During development use disposable servers.
 <!-- #endregion clone-install-run -->
 
 ### Required checks
@@ -433,9 +433,9 @@ The module catalog above lists the commands each one adds. Verification status o
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and every pull request.
+`.github/workflows/ci.yml` runs on every pull request, on every push to `main` and when the release workflow calls it. A push that changes only `docs/`, root `*.md`, `.kiro/` or `LICENSE` skips it; pull requests and releases always run it in full. Template Markdown under `templates/` still triggers it, because the generator embeds it.
 
-The `checks` job runs on a macOS Apple Silicon runner: version consistency (`tools/check-version.sh`), `cargo fmt --check`, clippy with and without all features, `cargo test --workspace --all-features`, `cargo check` of Doctor and Deploy separately, the Doctor guards, `pnpm typecheck`, `pnpm lint`, `cargo audit --deny warnings` (reviewed exceptions in `.cargo/audit.toml`) and `pnpm audit --prod`. The Doctor guards fail if Doctor depends on a mutating module (`app-deploy`, `ubuntu-provisioning`), the terminal, SFTP or tunnel modules, or enables the `terminal`, `sftp`, `files`, `forward` or `tunnels` features. The `shellcheck` job checks every tracked `*.sh` file.
+The `checks` job runs on a macOS Apple Silicon runner: version consistency (`tools/check-version.sh`), `cargo fmt --check`, clippy with and without all features, `cargo test --workspace --all-features`, `cargo check` of Doctor and Deploy separately, the Doctor guards, `pnpm typecheck` and `pnpm lint`. The Doctor guards fail if Doctor depends on a mutating module (`app-deploy`, `ubuntu-provisioning`), the terminal, SFTP or tunnel modules, or enables the `terminal`, `sftp`, `files`, `forward` or `tunnels` features. The `audit` job runs in parallel on a Linux runner: `cargo audit --deny warnings` (reviewed exceptions in `.cargo/audit.toml`) and `pnpm audit --prod`. The `shellcheck` job checks every tracked `*.sh` file. Every job has a timeout.
 
 On pushes only, the `generated-projects` job generates four apps outside the checkout, in standalone mode pinned to the pushed commit:
 
@@ -448,7 +448,7 @@ On pushes only, the `generated-projects` job generates four apps outside the che
 
 It checks that `readonly` exposes no provisioning, AI, terminal or log-export command and no xterm dependency, that `provision` has exactly ten provisioning commands in `lib.rs`, `build.rs` and the capability file, that `assistant` has exactly ten AI commands and no provisioning, and that `tools` has the six terminal commands and `logs_save` and no provisioning. Then it runs `cargo check`, `pnpm install`, `pnpm typecheck` and `pnpm build` in each app.
 
-`.github/workflows/windows.yml` is a separate build check for Windows x64. It runs on pushes to `main` that change code, and on demand. For Doctor and Deploy it runs `cargo check` and `tauri build --no-bundle`, and it runs the `ossiframe-cli` tests as information only. It is not part of the release and publishes nothing; a manual run keeps the unsigned `.exe` files for 7 days. Windows is not a supported platform ([known-limitations.md](known-limitations.md)).
+`.github/workflows/windows.yml` is a separate build check for Windows x64. It runs on pushes to `main` that change code (the same path filter as CI), and on demand. For Doctor and Deploy it runs `cargo check` and `tauri build --no-bundle`, and it runs the `ossiframe-cli` tests as information only. It is not part of the release and publishes nothing; a manual run keeps the unsigned `.exe` files for 7 days. Windows is not a supported platform ([known-limitations.md](known-limitations.md)).
 
 `.github/workflows/docs.yml` builds this documentation with VitePress and deploys it to GitHub Pages at <https://shojibur.github.io/Ossiframe/>. It runs on pushes to `main` that change `docs/`, and on demand. It builds no app and is not part of CI or the release.
 

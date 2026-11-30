@@ -109,6 +109,7 @@ Monitoring and log polls are read-only, unprivileged and low priority. A poll ti
 | SSH user (Doctor)                             | `Privilege::User` only. No sudo. Root-only reads are not performed.                |
 | SSH user (Deploy provisioning and deployment) | Passwordless sudo through `sudo -n`. This is effectively root, and Deploy says so. |
 | Per-app Linux user                            | No sudo. Created by `app-deploy`. Runs application code.                           |
+
 Ossiframe creates no dedicated management user and generates no management key. It uses the SSH user the person provides.
 ### Privilege model
 - Only passwordless sudo is supported. There is no sudo password path.
@@ -147,5 +148,6 @@ Limits:
 | Public database exposure           | Bind to localhost by default; Doctor flags public bindings                                                                                           |
 | Supply chain                       | Committed lockfiles, `cargo audit`, pinned CI actions                                                                                                |
 | Leaky reports                      | Reports exclude secrets, key paths and the SSH username; "Omit connection address" is optional. Reports are not anonymized, so review before sharing |
+
 | Data sent to an AI provider        | Opt-in key; per server and provider consent; redaction; log consent off by default; user-triggered only; read-only tools; HTTPS to a fixed host      |
 Out of scope: malware already running as the user on the desktop; kernel-level isolation between hosted apps.

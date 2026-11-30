@@ -12,7 +12,8 @@ on:
     branches: [main]
     paths-ignore:
       - "docs/**"
-      - "**/*.md"
+      # Root only: templates/starter/**/*.md is embedded by the generator and tested by cli-tests.
+      - "*.md"
       - ".kiro/**"
       - "LICENSE"
 permissions:

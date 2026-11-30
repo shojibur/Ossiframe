@@ -161,6 +161,7 @@ export default defineConfig({
           { text: "Custom modules", link: "/custom-modules" },
           { text: "Design system", link: "/design-system" },
           { text: "Full developer guide", link: "/developer-guide" },
+          { text: "Contributing", link: "/contributing" },
         ],
       },
       {

@@ -100,7 +100,7 @@ git clone https://github.com/shojibur/Ossiframe
 cd Ossiframe
 pnpm install
 
-pnpm doctor                                  # run Doctor in development mode
+pnpm run doctor                              # run Doctor in development mode
 pnpm --filter @ossiframe/deploy tauri dev    # run Deploy in development mode
 ```
 

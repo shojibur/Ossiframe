@@ -16,6 +16,7 @@ Each topic has one owning document. Other documents link to it instead of repeat
 | Document                                 | Purpose                                                                                               |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------- |
 | [developer-guide.md](developer-guide.md) | Building, checks, the CLI reference, generating and updating apps, module development, Core contracts |
+| [contributing.md](contributing.md)       | How to contribute: ways to help, rules in short, checks and pull requests (full rules: root CONTRIBUTING.md) |
 | [architecture.md](architecture.md)       | Layers, crates, cargo features, module composition, request path, operation engine, storage           |
 | [design-system.md](design-system.md)     | UI rules, tokens, components, navigation                                                              |
 | [decisions/](decisions/README.md)        | Architecture decision records                                                                         |
