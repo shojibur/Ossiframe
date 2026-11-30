@@ -4,7 +4,7 @@ Status: **Implemented; recipes validated with the real generator in both generat
 
 ## Scope
 
-The Modules page of the documentation site has new sections: "What can you build with Ossiframe?" (eight recipes built from existing modules, with a selector and a copyable command), "What Ossiframe already does for you" (ten hard parts a developer does not have to build), and "Extend with custom modules" (seven concepts and six smaller first-module ideas, all needing a module to be written). No application feature, dependency or screenshot was added. The data lives in `docs/.vitepress/theme/recipes.json`.
+The Modules page of the documentation site has new sections: "What can you build with Ossiframe?" (eight recipes built from existing modules, with a selector and a copyable command), "What Ossiframe already does for you" (ten hard parts a developer does not have to build), and "Extend with custom modules" (seven concepts and five smaller first-module ideas, all needing a module to be written). No application feature, dependency or screenshot was added. The data lives in `docs/.vitepress/theme/recipes.json`.
 
 ## Recipe validation (`tools/check-recipes.sh`)
 
@@ -29,7 +29,7 @@ Each card shows **Modules** (the status of the recipe's least verified module, f
 
 ## Overlap review of the ideas
 
-Linux audit already has an `updates` step: pending security updates, cached update age and the reboot-required state. So **Reboot Required Checker was removed**, and **Package Update Checker became Pending Package List**: the package names behind the count the audit gives, and the text says what the audit already reports. The other four ideas were checked against the audit, inventory, monitoring and logs modules and do not overlap: no cron or timer view (inventory lists services), no per-directory disk use (monitoring shows filesystems), no clock check, and no login records (Server Log Explorer can read authentication logs, and the idea says so).
+Linux audit already has an `updates` step: pending security updates, cached update age and the reboot-required state. No idea repeats those, and the package idea (Pending Package List) adds only the package names behind the count. The other four ideas were checked against the audit, inventory, monitoring and logs modules and do not overlap: no cron or timer view (inventory lists services), no per-directory disk use (monitoring shows filesystems), no clock check, and no login records (Server Log Explorer can read authentication logs, and the idea says so).
 
 ## Windows and credential statements
 
@@ -59,7 +59,7 @@ Each row was checked against the owning document and the code before it was writ
 
 Password login and the AI assistant are stated with their "not verified" status. All nine deep links in the table resolve to an existing heading (checked in the built site). The table becomes stacked cards below 640 px, so nothing is cut off on a phone. The page makes no claim of live verification beyond what `docs/compatibility.md` records, and it says so.
 
-The six smaller ideas (Package Update Checker, Scheduled Jobs Viewer, Disk Usage Explorer, Reboot Required Checker, Clock Checker, Recent Logins Viewer) are concepts. They do not duplicate inventory, monitoring or logs. The text does not claim that the SSH user can read the data on every server, and it has not been tried on one.
+The five smaller ideas (Pending Package List, Scheduled Jobs Viewer, Disk Usage Explorer, Clock Checker, Recent Logins Viewer) are concepts. They do not duplicate inventory, monitoring or logs, and the audit's update and reboot checks are not repeated. The text does not claim that the SSH user can read the data on every server, and it has not been tried on one.
 
 ## Status words
 

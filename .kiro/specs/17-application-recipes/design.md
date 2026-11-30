@@ -41,7 +41,7 @@ All commands run from an Ossiframe checkout with `--ossiframe-local "$PWD"`, lik
 
 ## Overlap review
 
-`linux-audit` already reports pending security updates, cached update age and the reboot-required state (the `updates` step). So Reboot Required Checker is removed, and Package Update Checker becomes "Pending Package List": the package names behind the count the audit already gives. Scheduled Jobs Viewer, Disk Usage Explorer, Clock Checker and Recent Logins Viewer do not overlap: audit, inventory and monitoring have no cron or timer view, no per-directory disk use, no clock check and no login records (the Log Explorer can read authentication logs, and the idea says so).
+Every idea was reviewed against the existing modules. `linux-audit` already reports pending security updates, cached update age and the reboot-required state (the `updates` step), so no idea covers those, and the package idea (Pending Package List) adds only the package names behind the count. Scheduled Jobs Viewer, Disk Usage Explorer, Clock Checker and Recent Logins Viewer do not overlap: audit, inventory and monitoring have no cron or timer view, no per-directory disk use, no clock check and no login records (the Log Explorer can read authentication logs, and the idea says so).
 
 ## Platform and credential statements
 
@@ -57,7 +57,7 @@ A table in `docs/modules.md`: hard part, what Ossiframe does, and a link to the 
 
 ## Smaller ideas for a first module
 
-Six ideas in `recipes.json` under `ideas`, shown by `<ConceptList source="ideas" />`: Package Update Checker, Scheduled Jobs Viewer, Disk Usage Explorer, Reboot Required Checker, Clock Checker and Recent Logins Viewer. Each is one or two read-only operations and a page, and does not duplicate an existing module (inventory, monitoring and logs already cover services, metrics and logs). Whether the SSH user can read the data is a per-server question, and the text says so. The `ports` example module (233 lines with its tests) is the complete pattern to copy.
+Five ideas in `recipes.json` under `ideas`, shown by `<ConceptList source="ideas" />`: Pending Package List, Scheduled Jobs Viewer, Disk Usage Explorer, Clock Checker and Recent Logins Viewer. Each is one or two read-only operations and a page, and does not duplicate an existing module (inventory, monitoring and logs already cover services, metrics and logs). Whether the SSH user can read the data is a per-server question, and the text says so. The `ports` example module (233 lines with its tests) is the complete pattern to copy.
 
 ## Component
 

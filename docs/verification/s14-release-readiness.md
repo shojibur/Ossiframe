@@ -1,6 +1,6 @@
 # S14 Documentation and Release Readiness: verification
 
-Status: **In progress.** This file records the documentation checks and the visual review. Screenshots, live blocker checks and the release dry run are not done yet.
+Status: **In progress.** This file records the documentation checks, the visual review and the release checklist status. Screenshots, the live blocker checks and the release dry run are not done yet.
 
 ## Diagrams in `docs/architecture.md`
 
@@ -108,9 +108,48 @@ Found when the user opened the rebuilt Deploy release build: the window stayed w
 
 Fix (`c4db40e`, by the user): a Vite transform in `apps/deploy/vite.config.ts` replaces that assignment with `Object.defineProperty` in xterm's module. `freezePrototype` stays on. The same transform was then added to `templates/starter/vite.config.ts`, so generated apps that include `ssh-terminal` do not hit the same problem.
 
+## Release checklist status (2026-11-30)
+
+Follows the checklist in [release.md](../release.md). Nothing is tagged or published.
+
+| # | Step | Status |
+|---|---|---|
+| 1 | Versions agree | **Done.** `tools/check-version.sh` and `tools/check-version.sh v0.1.0`: version 0.1.0 is consistent |
+| 2 | CI is green on the commit to release | **Done for `76c1975`**: [CI](https://github.com/shojibur/Ossiframe/actions/runs/46362623274) (macOS checks, standalone generated projects, dependency audit, shellcheck), [Windows build check](https://github.com/shojibur/Ossiframe/actions/runs/46362623096) and [Docs](https://github.com/shojibur/Ossiframe/actions/runs/46362623098) all passed. Re-check on the commit that is tagged |
+| 3 | Changelog and notes are final | **Not done.** `docs/release-notes.md` is still a template. Its verified and not verified lists depend on step 7. `CHANGELOG.md` keeps S15 to S17 under "Unreleased"; move them into 0.1.0 when the notes are final |
+| 4 | Release dry run | **Needs the maintainer.** GitHub Actions, Release, Run workflow on `main` |
+| 5 | Verify the dry-run artifacts | **Needs the maintainer.** Download `ossiframe-macos-aarch64`, run `shasum -a 256 -c SHA256SUMS` |
+| 6 | Clean macOS user test | **Needs the maintainer.** Result goes into the S06 record |
+| 7 | Release blockers verified live | **Needs the maintainer.** Runbook below. Not run |
+| 8 | Docs match the release | **After step 7.** Also: enable private vulnerability reporting in the repository settings |
+| 9 | Tag `v0.1.0` | **Waits for explicit approval** |
+| 10-11 | Review the draft, publish | After the tag |
+
+Still open from the earlier review: the native windows of the release builds, and the screenshots. The README has its screenshot block ready but hidden (`docs/assets/screenshots/` is empty), so nothing pending shows publicly.
+
+## Decisions (maintainer, 2026-11-30)
+
+- v0.1.0 is **ad-hoc signed and not notarized**. The Developer ID path has never been run and is not used. The repository must have no `APPLE_CERTIFICATE` secret, because the workflow switches to the Developer ID path when that secret exists.
+- The maintainer will run all four live check groups: host keys and credentials, provisioning recovery, application deployment, and monitoring, logs, terminal, files and tunnels. Anything not completed ships as Implemented and Not verified.
+- First step: the release dry run.
+
+## Live verification runbook
+
+For the maintainer to run on a **disposable** Ubuntu 24.04 server (Doctor needs no sudo; Deploy needs passwordless sudo and changes the server). Never write IP addresses or host names into a record. For each item write the date, the server class, what happened, and Met, Failed or Not run. An item the maintainer accepts as not verified moves to "Known limitations" in [known-limitations.md](../known-limitations.md).
+
+| Blocker | What to do | Result |
+|---|---|---|
+| Host keys and credentials | Connect and trust the fingerprint. Change the server's host key (keep a second SSH session open so you cannot lock yourself out), reconnect: the connection must be blocked, and replacing the pinned key must need the typed host name. Use a passphrase-protected key: prompt, wrong passphrase, saved passphrase, and the keychain prompt | Not run |
+| Provisioning recovery | Run a verify-only re-run on an already provisioned server. Start a provisioning operation, drop the connection while it runs, reconnect: the state must be UnknownOutcome, nothing retried automatically, and Reconcile must resolve it | Not run |
+| Application deployment | Deploy a Laravel app with a database. Deploy from a private repository with a deploy key. Redeploy, roll back, remove | Not run |
+| Release build | On a clean macOS user, install the downloaded dry-run files as in [install.md](../install.md). Record the Gatekeeper steps and the keychain prompts | Not run |
+| Monitoring, Logs, Terminal | Open each against the server: live metrics, journal and log reads with live tail and export, a terminal session with copy and paste | Not run |
+| Files | Browse, download, and in read and write mode upload, create a folder, rename and delete | Not run |
+| Tunnels | Start a tunnel to a service on the server (for example its web server on 127.0.0.1) and reach it from a local client | Not run |
+
 ## Not done yet
 
-- The native windows of the release builds, checked while the user operates them.
-- Screenshots: **pending**. The README keeps its placeholders until the user captures them from release builds connected to real servers.
-- Live checks of the release blockers in `docs/known-limitations.md`.
+- The native windows of the release builds, checked while the maintainer operates them.
+- Screenshots from release builds connected to a real server.
+- Live checks of the release blockers (runbook above).
 - Release dry run and the downloaded-build check on a clean macOS user.

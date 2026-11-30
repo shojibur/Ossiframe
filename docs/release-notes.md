@@ -1,7 +1,7 @@
 Ossiframe v0.1.0 (template: fill in and review before tagging; see docs/release.md)
 Ossiframe is an open-source framework for local-first desktop apps that manage Linux servers over SSH. This release includes its first two apps, **Ossiframe Doctor** and **Ossiframe Deploy**. Neither needs an account or an Ossiframe backend.
 ## Platform
-macOS on Apple Silicon only. Servers: Ubuntu 24.04. Signing: <ad-hoc, not notarized | Developer ID signed and notarized>. An ad-hoc build asks for confirmation on first launch; see the install guide.
+macOS on Apple Silicon only. Servers: Ubuntu 24.04. Signing: ad-hoc, not notarized. An ad-hoc build asks for confirmation on first launch; see the install guide.
 ## What is included
 - **Framework.** Core contracts and executor, the SSH layer, and the desktop layer (SQLite, keychain, typed IPC).
 - **Ossiframe Doctor.** Read-only discovery and audit: assessment, Diagnostics, Security, Network, Services, Software, Reports (JSON and HTML), Monitoring, Logs, and an optional AI copilot.

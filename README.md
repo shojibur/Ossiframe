@@ -6,6 +6,13 @@
 
 <p align="center"><strong>One foundation. Endless infrastructure tools.</strong></p>
 
+<p align="center">
+  <a href="https://shojibur.github.io/Ossiframe/"><strong>Documentation</strong></a> ·
+  <a href="https://shojibur.github.io/Ossiframe/modules#what-can-you-build-with-ossiframe"><strong>Explore App Recipes</strong></a> ·
+  <a href="https://shojibur.github.io/Ossiframe/getting-started">Getting started</a> ·
+  <a href="#download">Download</a>
+</p>
+
 Ossiframe is an open-source (MIT), local-first framework for building desktop apps that manage Linux servers over SSH. It gives you the parts every such app needs: SSH connections with host key pinning, credentials in the OS keychain, a typed remote execution layer, an operation model that handles unknown outcomes, compile-time modules and a shared UI.
 
 It is a framework first. Two applications are built on it and show what it can do:
@@ -23,15 +30,25 @@ You can also generate your own app from the starter template, choose modules, an
 - **Explicit opt-ins.** Root access, terminal, file transfer, tunnels and application deployment are off unless an app turns them on.
 - **Read-only Doctor.** Doctor registers no mutating or privileged command. [Security](docs/security.md) lists the guarantees.
 
+<!--
+Screenshots: enable this block when the real captures exist in docs/assets/screenshots/ (release builds
+connected to a disposable server, no IP addresses, host names, keys or other private data). Then delete
+the comment markers and nothing else.
+
 ## Screenshots
 
-<!-- screenshot: docs/assets/screenshots/doctor-overview-light.png — Doctor Overview with a finished assessment (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/doctor-diagnostics-dark.png — Doctor Diagnostics with a selected finding (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/deploy-applications-light.png — Deploy Applications list (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/deploy-provisioning-operation-dark.png — Deploy provisioning operation with steps and verification (captured from a release build; pending) -->
-<!-- screenshot: docs/assets/screenshots/generated-app-overview-light.png — an app generated from the starter template (captured from a release build; pending) -->
+| Doctor Overview | Doctor Diagnostics |
+| --- | --- |
+| ![Doctor Overview with a finished assessment](docs/assets/screenshots/doctor-overview-light.png) | ![Doctor Diagnostics with a selected finding](docs/assets/screenshots/doctor-diagnostics-dark.png) |
 
-Screenshots will be added from release builds connected to real servers.
+| Deploy Applications | Deploy provisioning operation |
+| --- | --- |
+| ![Deploy Applications list](docs/assets/screenshots/deploy-applications-light.png) | ![Deploy provisioning operation with steps and verification](docs/assets/screenshots/deploy-provisioning-operation-dark.png) |
+
+| An app generated from the starter template |
+| --- |
+| ![Overview of a generated app](docs/assets/screenshots/generated-app-overview-light.png) |
+-->
 
 ## Architecture
 
@@ -104,7 +121,7 @@ pnpm run doctor                              # run Doctor in development mode
 pnpm --filter @ossiframe/deploy tauri dev    # run Deploy in development mode
 ```
 
-Generate your own app from the checkout:
+Generate your own app from the checkout. Run these commands from the `Ossiframe` folder:
 
 ```bash
 cargo run -p ossiframe-cli -- list           # modules, presets and opt-in flags
@@ -113,17 +130,24 @@ cargo run -p ossiframe-cli -- new ~/acme-ops \
   --name "Acme Ops" --identifier dev.example.acme \
   --preset audit --ossiframe-local "$PWD"
 
-cd ~/acme-ops && pnpm install && pnpm tauri dev
-
-# add a module of your own to the generated app
+# optional: add a module of your own to the generated app (still from the Ossiframe folder)
 cargo run -p ossiframe-cli -- new-module ~/acme-ops --id uptime --name "Uptime"
+
+# then launch the generated app from its own folder
+cd ~/acme-ops && pnpm install && pnpm tauri dev
 ```
+
+Not sure which modules to choose? [Explore App Recipes](https://shojibur.github.io/Ossiframe/modules#what-can-you-build-with-ossiframe) lists ready combinations with a command for each.
 
 `--ossiframe-local` points the new project at your checkout, for local testing. Use `--rev <commit>` to build against a published revision instead. Before you open a pull request, run the required checks listed in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 To use the apps you need an Ubuntu 24.04 LTS server that you can reach over SSH with a key. Doctor needs no sudo, so start with it. See [Install](docs/install.md) and the [user guide](docs/user-guide.md) for the server prerequisites.
 
 Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan, so use it only on servers you can rebuild.
+
+## Download
+
+Release builds are for macOS on Apple Silicon and will be published on the [Releases page](https://github.com/shojibur/Ossiframe/releases). No release is published yet, so build from source for now, as in the quick start above. When a release exists, check each download with `shasum -a 256 -c SHA256SUMS --ignore-missing` and follow [Install](docs/install.md). An ad-hoc signed build needs **Open Anyway** on first launch.
 
 ## Documentation
 
@@ -133,6 +157,7 @@ The documentation is published at **<https://shojibur.github.io/Ossiframe/>**. T
 | ------------------------------------- | ------------------------------------------------------ |
 | Install the release builds            | [docs/install.md](docs/install.md)                     |
 | Use Doctor and Deploy                 | [docs/user-guide.md](docs/user-guide.md)               |
+| Application recipes and custom modules | [Modules](https://shojibur.github.io/Ossiframe/modules#what-can-you-build-with-ossiframe) |
 | Build, CLI reference, write a module  | [docs/developer-guide.md](docs/developer-guide.md)     |
 | Layers, crates and features           | [docs/architecture.md](docs/architecture.md)           |
 | Threat model and guarantees           | [docs/security.md](docs/security.md)                   |
