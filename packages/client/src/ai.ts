@@ -5,14 +5,24 @@
 // keychain and no response carries it back.
 import { call } from "./call";
 
-export type AiProvider = "anthropic" | "openai";
+export type AiProvider = "anthropic" | "openai" | "bedrock";
 
 export interface AiSettings {
   provider: AiProvider | null;
   /** Model id per provider (the stored choice or the default). */
-  models: { anthropic: string; openai: string };
+  models: Record<AiProvider, string>;
   /** Whether a key is saved per provider. The key itself is never returned. */
-  hasKey: { anthropic: boolean; openai: boolean };
+  hasKey: Record<AiProvider, boolean>;
+  /** The AWS region Bedrock requests go to. */
+  bedrockRegion: string;
+  /** Model ids to suggest per provider. The model field stays free text. */
+  suggestedModels: Record<AiProvider, string[]>;
+}
+
+/** Result of `testConnection`. The message never contains the key. */
+export interface AiTestResult {
+  ok: boolean;
+  message: string;
 }
 
 export interface AiConsent {
@@ -83,10 +93,17 @@ export interface AiAnswer {
 
 export const aiApi = {
   getSettings: () => call<AiSettings>("ai_get_settings"),
-  setProvider: (provider: AiProvider, model: string) => call<void>("ai_set_provider", { provider, model }),
+  /** `region` is for Bedrock only; leave it out for the other providers. */
+  setProvider: (provider: AiProvider, model: string, region?: string) =>
+    call<void>("ai_set_provider", { provider, model, region: region ?? null }),
   /** Write-only. The key is stored in the OS keychain and never read back. */
   setKey: (provider: AiProvider, key: string) => call<void>("ai_set_key", { provider, key }),
   deleteKey: (provider: AiProvider) => call<void>("ai_delete_key", { provider }),
+  /**
+   * Sends one fixed question with the saved provider, model, region and key. No server data is
+   * sent and no tool runs. Call only from a user click.
+   */
+  testConnection: () => call<AiTestResult>("ai_test_connection"),
   getConsent: (serverId: string) => call<AiConsent>("ai_get_consent", { serverId }),
   setConsent: (serverId: string, accepted: boolean, redact: boolean, allowLogs: boolean) =>
     call<void>("ai_set_consent", { serverId, accepted, redact, allowLogs }),

@@ -136,6 +136,7 @@ pub fn run() {
             ai::ai_ask,
             ai::ai_cancel,
             ai::ai_clear,
+            ai::ai_test_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ossiframe Deploy");

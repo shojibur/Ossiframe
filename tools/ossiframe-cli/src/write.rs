@@ -575,7 +575,7 @@ mod tests {
         assert!(lib.contains(")?;\n"), "setup result is propagated");
         serde_check(&cap);
         let names = ai_command_names();
-        assert_eq!(names.len(), 10);
+        assert_eq!(names.len(), 11);
         for n in &names {
             assert!(
                 lib.contains(&format!("ossiframe_mod_ai_assistant::commands::{n},")),
@@ -931,7 +931,7 @@ mod tests {
         )
         .unwrap();
         let block = src
-            .split("pub const COMMAND_NAMES: [&str; 10] = [")
+            .split("pub const COMMAND_NAMES: [&str; 11] = [")
             .nth(1)
             .unwrap();
         block

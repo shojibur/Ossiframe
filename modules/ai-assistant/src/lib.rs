@@ -1,5 +1,5 @@
 //! Bring-your-own-key AI copilot: tool allowlist, context bundles, redaction,
-//! provider clients (Anthropic Messages, OpenAI Responses) and a bounded
+//! provider clients (Anthropic Messages, OpenAI Responses, Amazon Bedrock Converse) and a bounded
 //! tool-call loop. Depends only on `ossiframe-core`.
 //!
 //! The module registers no operations. It never reaches a server itself: the

@@ -153,7 +153,7 @@ const PROVISION_COMMANDS: [&str; 10] = [
 
 /// Command names the `ai-assistant` module adds (kept equal to
 /// `ossiframe_mod_ai_assistant::commands::COMMAND_NAMES` by a test).
-const AI_COMMANDS: [&str; 10] = [
+const AI_COMMANDS: [&str; 11] = [
     "ai_get_settings",
     "ai_set_provider",
     "ai_set_key",
@@ -164,6 +164,7 @@ const AI_COMMANDS: [&str; 10] = [
     "ai_ask",
     "ai_cancel",
     "ai_clear",
+    "ai_test_connection",
 ];
 /// Report commands of `linux-audit` (kept equal to its `COMMAND_NAMES` by a test).
 const AUDIT_COMMANDS: [&str; 2] = ["audit_build_report", "audit_save_report"];
@@ -864,7 +865,10 @@ mod tests {
                 assert!(on.contains(&needle), "missing {needle}");
             }
         }
-        assert!(on.contains("\"allow-ai-clear\"\n"), "last has no comma");
+        assert!(
+            on.contains("\"allow-ai-test-connection\"\n"),
+            "last has no comma"
+        );
         assert!(on.contains("[?;,COMMAND_NAMES.iter().chain(&AI_COMMAND_NAMES)|"));
         assert!(on.ends_with("COMMAND_NAMES.len() + AI_COMMAND_NAMES.len()]\n"));
         assert!(on.contains("<CopilotProvider>") && on.contains("</CopilotProvider>"));
@@ -885,7 +889,7 @@ mod tests {
         )
         .unwrap();
         let block = src
-            .split("pub const COMMAND_NAMES: [&str; 10] = [")
+            .split("pub const COMMAND_NAMES: [&str; 11] = [")
             .nth(1)
             .expect("COMMAND_NAMES");
         let names: Vec<&str> = block

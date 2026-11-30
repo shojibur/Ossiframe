@@ -14,6 +14,7 @@ use crate::context::{
 #[cfg(feature = "records")]
 use crate::context::{OperationContext, PlanSummary, StepContext, VerificationCheck};
 use crate::provider::anthropic::{self, Anthropic};
+use crate::provider::bedrock::{self, Bedrock};
 use crate::provider::openai::{self, OpenAi};
 use crate::provider::{ApiKey, Provider};
 use crate::redact::Redactor;
@@ -37,7 +38,7 @@ use tauri::{Manager, Runtime, State};
 
 /// Bare names of the commands, for `AppManifest::commands` and capability
 /// `allow-` entries.
-pub const COMMAND_NAMES: [&str; 10] = [
+pub const COMMAND_NAMES: [&str; 11] = [
     "ai_get_settings",
     "ai_set_provider",
     "ai_set_key",
@@ -48,9 +49,19 @@ pub const COMMAND_NAMES: [&str; 10] = [
     "ai_ask",
     "ai_cancel",
     "ai_clear",
+    "ai_test_connection",
 ];
 
+const TEST_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(30);
 const MAX_QUESTION_CHARS: usize = 2000;
+
+fn provider_label(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Anthropic => "Anthropic",
+        Kind::OpenAi => "OpenAI",
+        Kind::Bedrock => "Amazon Bedrock",
+    }
+}
 const MAX_KEY_CHARS: usize = 512;
 const MAX_AUDIT_STEPS: usize = 16;
 const MAX_AUDIT_CHECKS: usize = 500;
@@ -63,21 +74,37 @@ const MAX_RELEASES: usize = 5;
 pub enum Kind {
     Anthropic,
     OpenAi,
+    Bedrock,
 }
 
 impl Kind {
+    /// Every provider, in the order the settings list them.
+    pub const ALL: [Kind; 3] = [Kind::Anthropic, Kind::OpenAi, Kind::Bedrock];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Kind::Anthropic => "anthropic",
             Kind::OpenAi => "openai",
+            Kind::Bedrock => "bedrock",
         }
     }
     fn default_model(self) -> &'static str {
         match self {
             Kind::Anthropic => anthropic::DEFAULT_MODEL,
             Kind::OpenAi => openai::DEFAULT_MODEL,
+            Kind::Bedrock => bedrock::DEFAULT_MODEL,
         }
     }
+    /// Ids offered in the model field. Only ids that appear in this repository's
+    /// provider documentation checks; the user can type any other.
+    fn suggested_models(self) -> Vec<&'static str> {
+        match self {
+            Kind::Anthropic => vec!["claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5"],
+            Kind::OpenAi => vec![openai::DEFAULT_MODEL],
+            Kind::Bedrock => vec![bedrock::DEFAULT_MODEL],
+        }
+    }
+
     fn key_entry(self) -> String {
         format!("ai-key:{}", self.as_str())
     }
@@ -88,22 +115,16 @@ impl Kind {
         match s {
             "anthropic" => Some(Kind::Anthropic),
             "openai" => Some(Kind::OpenAi),
+            "bedrock" => Some(Kind::Bedrock),
             _ => None,
         }
     }
 }
 
-#[derive(Debug, Clone, Serialize)]
-pub struct ModelsDto {
-    pub anthropic: String,
-    pub openai: String,
-}
-
-#[derive(Debug, Clone, Serialize)]
-pub struct HasKeyDto {
-    pub anthropic: bool,
-    pub openai: bool,
-}
+/// Per provider, keyed by the provider's name (`anthropic`, `openai`, `bedrock`). A new provider
+/// is one entry in [`Kind`], not a new field here.
+pub type ModelsDto = std::collections::BTreeMap<&'static str, String>;
+pub type HasKeyDto = std::collections::BTreeMap<&'static str, bool>;
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -111,6 +132,10 @@ pub struct SettingsDto {
     pub provider: Option<Kind>,
     pub models: ModelsDto,
     pub has_key: HasKeyDto,
+    /// The AWS region Bedrock requests go to.
+    pub bedrock_region: String,
+    /// Model ids to suggest per provider. The field stays free text.
+    pub suggested_models: std::collections::BTreeMap<&'static str, Vec<&'static str>>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -120,6 +145,13 @@ pub struct ConsentDto {
     pub redact: bool,
     pub allow_logs: bool,
     pub provider: Option<Kind>,
+}
+
+/// Result of `ai_test_connection`. Never carries the key or a provider error body.
+#[derive(Debug, Clone, Serialize)]
+pub struct TestDto {
+    pub ok: bool,
+    pub message: String,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -358,23 +390,82 @@ fn has_key(vault: &dyn SecretVault, kind: Kind) -> Result<bool, IpcError> {
 fn settings(store: &Store, vault: &dyn SecretVault) -> Result<SettingsDto, IpcError> {
     Ok(SettingsDto {
         provider: current_provider(store)?,
-        models: ModelsDto {
-            anthropic: model_for(store, Kind::Anthropic)?,
-            openai: model_for(store, Kind::OpenAi)?,
-        },
-        has_key: HasKeyDto {
-            anthropic: has_key(vault, Kind::Anthropic)?,
-            openai: has_key(vault, Kind::OpenAi)?,
+        models: Kind::ALL
+            .into_iter()
+            .map(|k| Ok((k.as_str(), model_for(store, k)?)))
+            .collect::<Result<_, IpcError>>()?,
+        has_key: Kind::ALL
+            .into_iter()
+            .map(|k| Ok((k.as_str(), has_key(vault, k)?)))
+            .collect::<Result<_, IpcError>>()?,
+        bedrock_region: bedrock_region(store)?,
+        suggested_models: Kind::ALL
+            .into_iter()
+            .map(|k| (k.as_str(), k.suggested_models()))
+            .collect(),
+    })
+}
+
+fn bedrock_region(store: &Store) -> Result<String, IpcError> {
+    Ok(store
+        .get_meta(BEDROCK_REGION_META)
+        .map_err(|e| storage(&e))?
+        .filter(|r| bedrock::valid_region(r))
+        .unwrap_or_else(|| bedrock::DEFAULT_REGION.to_owned()))
+}
+
+const BEDROCK_REGION_META: &str = "ai.region.bedrock";
+
+/// What a provider client is built from: the model id and, for Bedrock, the region.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProviderConfig {
+    pub model: String,
+    pub region: Option<String>,
+}
+
+fn provider_config(store: &Store, kind: Kind) -> Result<ProviderConfig, IpcError> {
+    Ok(ProviderConfig {
+        model: model_for(store, kind)?,
+        region: if kind == Kind::Bedrock {
+            Some(bedrock_region(store)?)
+        } else {
+            None
         },
     })
 }
 
-fn set_provider(store: &Store, kind: Kind, model: &str) -> Result<(), IpcError> {
+/// Saves the model for a provider and makes it the current one. `region` is only for Bedrock:
+/// it is validated and saved there, and refused for the other providers.
+fn set_provider(
+    store: &Store,
+    kind: Kind,
+    model: &str,
+    region: Option<&str>,
+) -> Result<(), IpcError> {
     if !valid_model(model) {
         return Err(validation(
             "model",
             "use letters, digits and . _ : - (1 to 100)",
         ));
+    }
+    if model.starts_with('.') || model.contains("..") {
+        return Err(validation(
+            "model",
+            "must not start with '.' or contain '..'",
+        ));
+    }
+    match (kind, region) {
+        (Kind::Bedrock, Some(r)) if !bedrock::valid_region(r) => {
+            return Err(validation(
+                "region",
+                "use an AWS region name such as us-east-1",
+            ));
+        }
+        (Kind::Bedrock, Some(r)) => store
+            .set_meta(BEDROCK_REGION_META, r)
+            .map_err(|e| storage(&e))?,
+        (_, Some(_)) => return Err(validation("region", "only Bedrock has a region")),
+        (_, None) => {}
     }
     store
         .set_meta(&kind.model_meta(), model)
@@ -392,8 +483,13 @@ fn set_key(vault: &dyn SecretVault, kind: Kind, key: &SecretString) -> Result<()
     vault.save(&kind.key_entry(), key).map_err(|e| keychain(&e))
 }
 
-fn consent_meta(server_id: &str, kind: Kind) -> String {
-    format!("ai.consent.{server_id}.{}", kind.as_str())
+/// Consent is per server and provider. For Bedrock it is also per region, because the region is
+/// where the data goes: choosing another region asks again.
+fn consent_meta(store: &Store, server_id: &str, kind: Kind) -> Result<String, IpcError> {
+    Ok(match kind {
+        Kind::Bedrock => format!("ai.consent.{server_id}.bedrock.{}", bedrock_region(store)?),
+        _ => format!("ai.consent.{server_id}.{}", kind.as_str()),
+    })
 }
 
 /// The stored consent, valid only while the pinned host key is the one the
@@ -405,7 +501,7 @@ fn valid_consent(
     pin_sha: Option<&str>,
 ) -> Result<Option<ConsentRecord>, IpcError> {
     let raw = store
-        .get_meta(&consent_meta(server_id, kind))
+        .get_meta(&consent_meta(store, server_id, kind)?)
         .map_err(|e| storage(&e))?;
     let rec: Option<ConsentRecord> = raw.and_then(|r| serde_json::from_str(&r).ok());
     Ok(rec.filter(|r| r.accepted && Some(r.host_key_sha256.as_str()) == pin_sha))
@@ -419,7 +515,7 @@ fn store_consent(
 ) -> Result<(), IpcError> {
     let json = serde_json::to_string(rec).map_err(|_| IpcError::Internal)?;
     store
-        .set_meta(&consent_meta(server_id, kind), &json)
+        .set_meta(&consent_meta(store, server_id, kind)?, &json)
         .map_err(|e| storage(&e))
 }
 
@@ -655,10 +751,12 @@ impl Copilot {
         }
     }
 
-    fn provider(&self, kind: Kind, model: String) -> Box<dyn Provider> {
+    fn provider(&self, kind: Kind, cfg: ProviderConfig) -> Box<dyn Provider> {
+        let (client, model) = (self.client.clone(), Some(cfg.model));
         match kind {
-            Kind::Anthropic => Box::new(Anthropic::new(self.client.clone(), Some(model))),
-            Kind::OpenAi => Box::new(OpenAi::new(self.client.clone(), Some(model))),
+            Kind::Anthropic => Box::new(Anthropic::new(client, model)),
+            Kind::OpenAi => Box::new(OpenAi::new(client, model)),
+            Kind::Bedrock => Box::new(Bedrock::new(client, model, cfg.region)),
         }
     }
 
@@ -681,7 +779,7 @@ impl Copilot {
         rec: &ConsentRecord,
     ) -> Result<(), IpcError> {
         let prev: Option<ConsentRecord> = store
-            .get_meta(&consent_meta(server_id, kind))
+            .get_meta(&consent_meta(store, server_id, kind)?)
             .map_err(|e| storage(&e))?
             .and_then(|r| serde_json::from_str(&r).ok());
         store_consent(store, server_id, kind, rec)?;
@@ -697,6 +795,44 @@ impl Copilot {
         Ok(())
     }
 
+    /// A user-clicked check of the saved provider, model, region and key. It sends one fixed
+    /// question and no server data, so it needs no server and no consent. It runs no tool and
+    /// keeps no conversation.
+    async fn test_connection(
+        &self,
+        store: &Store,
+        make_provider: &(dyn Fn(Kind, ProviderConfig) -> Box<dyn Provider> + Sync),
+    ) -> Result<TestDto, IpcError> {
+        let kind = current_provider(store)?
+            .ok_or_else(|| ai(AiReason::NoProvider, "choose a provider first"))?;
+        let key = self
+            .vault
+            .load(&kind.key_entry())
+            .map_err(|e| keychain(&e))?
+            .filter(|k| !k.is_empty())
+            .map(|k| ApiKey::new(k.expose().to_owned()))
+            .ok_or_else(|| ai(AiReason::NoKey, "no API key is saved for this provider"))?;
+        let provider = make_provider(kind, provider_config(store, kind)?);
+        let turn = crate::provider::Turn {
+            model: provider.model().to_owned(),
+            system: "Answer with the single word OK.".to_owned(),
+            messages: vec![crate::provider::Message::User("Are you there?".to_owned())],
+            tools: Vec::new(),
+            max_output_tokens: 16,
+        };
+        let body = provider.build_request(&turn);
+        Ok(match provider.send(&key, &body, TEST_TIMEOUT).await {
+            Ok(_) => TestDto {
+                ok: true,
+                message: format!("{} answered with this key and model.", provider_label(kind)),
+            },
+            Err(e) => TestDto {
+                ok: false,
+                message: e.to_string(),
+            },
+        })
+    }
+
     /// One turn. Checks, in order: input, provider, key, consent, connection.
     /// Nothing reaches `make_provider` before all of them pass.
     #[allow(clippy::too_many_arguments)]
@@ -706,7 +842,7 @@ impl Copilot {
         server_id: &str,
         facts: &ServerFacts,
         mode: Mode,
-        make_provider: &(dyn Fn(Kind, String) -> Box<dyn Provider> + Sync),
+        make_provider: &(dyn Fn(Kind, ProviderConfig) -> Box<dyn Provider> + Sync),
         runner: &dyn ToolRunner,
         recheck: &(dyn Fn() -> Option<ServerFacts> + Sync),
     ) -> Result<AnswerDto, IpcError> {
@@ -780,7 +916,7 @@ impl Copilot {
             }
         };
 
-        let provider = make_provider(kind, model_for(store, kind)?);
+        let provider = make_provider(kind, provider_config(store, kind)?);
         let redactor = redactor_for(&facts.host, consent.redact);
         let guard = GuardedRunner {
             inner: runner,
@@ -931,8 +1067,13 @@ pub async fn ai_get_settings(svc: Svc<'_>, cop: Cop<'_>) -> Result<SettingsDto, 
 }
 
 #[tauri::command]
-pub async fn ai_set_provider(svc: Svc<'_>, provider: Kind, model: String) -> Result<(), IpcError> {
-    set_provider(&svc.store(), provider, &model)
+pub async fn ai_set_provider(
+    svc: Svc<'_>,
+    provider: Kind,
+    model: String,
+    region: Option<String>,
+) -> Result<(), IpcError> {
+    set_provider(&svc.store(), provider, &model, region.as_deref())
 }
 
 #[tauri::command]
@@ -1037,7 +1178,7 @@ async fn turn(
         id,
         &now,
         mode,
-        &|kind, model| cop.provider(kind, model),
+        &|kind, cfg| cop.provider(kind, cfg),
         &runner,
         &|| facts(svc, id).ok(),
     )
@@ -1051,6 +1192,12 @@ pub async fn ai_cancel(cop: Cop<'_>, server_id: String) -> Result<(), IpcError> 
         token.cancel();
     }
     Ok(())
+}
+
+#[tauri::command]
+pub async fn ai_test_connection(svc: Svc<'_>, cop: Cop<'_>) -> Result<TestDto, IpcError> {
+    cop.test_connection(&svc.store(), &|kind, cfg| cop.provider(kind, cfg))
+        .await
 }
 
 #[tauri::command]
@@ -1159,7 +1306,7 @@ mod tests {
 
     impl Rig {
         fn configure(&self, kind: Kind) {
-            set_provider(&self.store, kind, "model-x").unwrap();
+            set_provider(&self.store, kind, "model-x", None).unwrap();
             set_key(&*self.vault, kind, &SecretString::new(SECRET_KEY.into())).unwrap();
         }
         fn consent(&self, kind: Kind, pin: &str, logs: bool) {
@@ -1225,20 +1372,19 @@ mod tests {
         let r = rig();
         r.configure(Kind::Anthropic);
         let s = settings(&r.store, &*r.vault).unwrap();
-        assert!(s.has_key.anthropic && !s.has_key.openai);
+        assert!(s.has_key["anthropic"] && !s.has_key["openai"] && !s.has_key["bedrock"]);
         assert_eq!(s.provider, Some(Kind::Anthropic));
-        assert_eq!(s.models.anthropic, "model-x");
-        assert_eq!(s.models.openai, openai::DEFAULT_MODEL);
+        assert_eq!(s.models["anthropic"], "model-x");
+        assert_eq!(s.models["openai"], openai::DEFAULT_MODEL);
+        assert_eq!(s.models["bedrock"], bedrock::DEFAULT_MODEL);
+        assert_eq!(s.bedrock_region, bedrock::DEFAULT_REGION);
         let json = serde_json::to_string(&s).unwrap();
         assert!(!json.contains(SECRET_KEY));
         assert!(
             !format!(
                 "{:?} {s:?} {:?}",
                 r.cop,
-                ModelsDto {
-                    anthropic: "a".into(),
-                    openai: "b".into()
-                }
+                ModelsDto::from([("anthropic", "a".to_owned()), ("openai", "b".to_owned())])
             )
             .contains(SECRET_KEY)
         );
@@ -1251,10 +1397,156 @@ mod tests {
             let e = set_key(&*r.vault, Kind::OpenAi, &SecretString::new(bad.into()));
             assert!(e.is_err(), "{bad:?}");
         }
-        assert!(set_provider(&r.store, Kind::OpenAi, "bad model!").is_err());
-        assert!(set_provider(&r.store, Kind::OpenAi, "").is_err());
+        assert!(set_provider(&r.store, Kind::OpenAi, "bad model!", None).is_err());
+        assert!(set_provider(&r.store, Kind::OpenAi, "", None).is_err());
         r.vault.delete(&Kind::Anthropic.key_entry()).unwrap();
-        assert!(!settings(&r.store, &*r.vault).unwrap().has_key.anthropic);
+        assert!(!settings(&r.store, &*r.vault).unwrap().has_key["anthropic"]);
+    }
+
+    #[test]
+    fn bedrock_has_a_validated_region_and_the_other_providers_have_none() {
+        let r = rig();
+        for bad in ["", "us-east-1.evil.com", "US-EAST-1", "us-east", "../x"] {
+            let e = set_provider(&r.store, Kind::Bedrock, "m", Some(bad));
+            assert!(e.is_err(), "{bad:?}");
+        }
+        assert!(set_provider(&r.store, Kind::Bedrock, "..", None).is_err());
+        assert!(set_provider(&r.store, Kind::Bedrock, ".hidden", None).is_err());
+        assert!(
+            set_provider(&r.store, Kind::OpenAi, "m", Some("us-east-1")).is_err(),
+            "only Bedrock has a region"
+        );
+        // Nothing was saved by the refused calls.
+        assert_eq!(settings(&r.store, &*r.vault).unwrap().provider, None);
+        set_provider(
+            &r.store,
+            Kind::Bedrock,
+            "us.anthropic.claude-x:0",
+            Some("eu-west-1"),
+        )
+        .unwrap();
+        let s = settings(&r.store, &*r.vault).unwrap();
+        assert_eq!(s.provider, Some(Kind::Bedrock));
+        assert_eq!(s.bedrock_region, "eu-west-1");
+        assert_eq!(s.models["bedrock"], "us.anthropic.claude-x:0");
+        let cfg = provider_config(&r.store, Kind::Bedrock).unwrap();
+        assert_eq!(cfg.region.as_deref(), Some("eu-west-1"));
+        assert_eq!(
+            provider_config(&r.store, Kind::OpenAi).unwrap().region,
+            None
+        );
+        // A stored region that is not valid is ignored, not used to build a host.
+        r.store.set_meta(BEDROCK_REGION_META, "evil.com").unwrap();
+        assert_eq!(bedrock_region(&r.store).unwrap(), bedrock::DEFAULT_REGION);
+    }
+
+    struct Answers(
+        Result<(), ProviderError>,
+        Arc<AtomicUsize>,
+        Arc<Mutex<Option<Turn>>>,
+    );
+
+    #[async_trait]
+    impl Provider for Answers {
+        fn model(&self) -> &str {
+            "m"
+        }
+        fn build_request(&self, turn: &Turn) -> Value {
+            *lock(&self.2) = Some(turn.clone());
+            serde_json::json!({})
+        }
+        async fn send(&self, _: &ApiKey, _: &Value, _: Duration) -> Result<Reply, ProviderError> {
+            self.1.fetch_add(1, Ordering::SeqCst);
+            self.0.clone().map(|()| Reply {
+                text: vec!["OK".into()],
+                tool_calls: Vec::new(),
+                stop: Stop::End,
+                usage: Usage::default(),
+                raw: None,
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn the_connection_test_sends_one_fixed_question_and_nothing_else() {
+        let r = rig();
+        let test = |result: Result<(), ProviderError>| {
+            let (n, seen) = (Arc::new(AtomicUsize::new(0)), Arc::new(Mutex::new(None)));
+            (n.clone(), seen.clone(), result, n, seen)
+        };
+        // No provider and no key are named, not sent.
+        let (n, _, res, n2, seen2) = test(Ok(()));
+        let make = move |_: Kind, _: ProviderConfig| -> Box<dyn Provider> {
+            Box::new(Answers(res.clone(), n2.clone(), seen2.clone()))
+        };
+        let e = r.cop.test_connection(&r.store, &make).await.unwrap_err();
+        assert_eq!(reason(e), AiReason::NoProvider);
+        set_provider(&r.store, Kind::Anthropic, "m", None).unwrap();
+        let e = r.cop.test_connection(&r.store, &make).await.unwrap_err();
+        assert_eq!(reason(e), AiReason::NoKey);
+        assert_eq!(n.load(Ordering::SeqCst), 0, "nothing was sent");
+
+        r.configure(Kind::Anthropic);
+        let dto = r.cop.test_connection(&r.store, &make).await.unwrap();
+        assert!(dto.ok, "{dto:?}");
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+
+        // A failure is reported in words, without the key.
+        let (n, seen, res, n2, seen2) = test(Err(ProviderError::KeyRejected));
+        let make = move |_: Kind, _: ProviderConfig| -> Box<dyn Provider> {
+            Box::new(Answers(res.clone(), n2.clone(), seen2.clone()))
+        };
+        let dto = r.cop.test_connection(&r.store, &make).await.unwrap();
+        assert!(!dto.ok);
+        assert!(dto.message.contains("rejected") && !dto.message.contains(SECRET_KEY));
+        let turn = lock(&seen).clone().unwrap();
+        assert!(turn.tools.is_empty(), "no tool is offered");
+        assert_eq!(turn.messages.len(), 1);
+        assert!(turn.max_output_tokens <= 16);
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        // It starts no conversation and takes no server lock.
+        assert!(lock(&r.cop.conversations).is_empty());
+        assert!(lock(&r.cop.cancels).is_empty());
+    }
+
+    #[test]
+    fn suggestions_are_offered_per_provider() {
+        let r = rig();
+        let s = settings(&r.store, &*r.vault).unwrap();
+        assert_eq!(s.suggested_models.len(), Kind::ALL.len());
+        assert!(s.suggested_models["anthropic"].contains(&anthropic::DEFAULT_MODEL));
+        assert_eq!(s.suggested_models["bedrock"], vec![bedrock::DEFAULT_MODEL]);
+    }
+
+    #[test]
+    fn bedrock_consent_is_per_region() {
+        let r = rig();
+        set_provider(&r.store, Kind::Bedrock, "m", Some("us-east-1")).unwrap();
+        let rec = ConsentRecord {
+            accepted: true,
+            redact: true,
+            allow_logs: false,
+            host_key_sha256: "P1".into(),
+        };
+        store_consent(&r.store, SID, Kind::Bedrock, &rec).unwrap();
+        assert!(
+            valid_consent(&r.store, SID, Kind::Bedrock, Some("P1"))
+                .unwrap()
+                .is_some()
+        );
+        set_provider(&r.store, Kind::Bedrock, "m", Some("eu-west-1")).unwrap();
+        assert!(
+            valid_consent(&r.store, SID, Kind::Bedrock, Some("P1"))
+                .unwrap()
+                .is_none(),
+            "another region asks again"
+        );
+        set_provider(&r.store, Kind::Bedrock, "m", Some("us-east-1")).unwrap();
+        assert!(
+            valid_consent(&r.store, SID, Kind::Bedrock, Some("P1"))
+                .unwrap()
+                .is_some()
+        );
     }
 
     #[tokio::test]
@@ -1265,7 +1557,7 @@ mod tests {
             reason(r.go(Some("P1"), true, ask()).await.unwrap_err()),
             AiReason::NoProvider
         );
-        set_provider(&r.store, Kind::Anthropic, "m").unwrap();
+        set_provider(&r.store, Kind::Anthropic, "m", None).unwrap();
         assert_eq!(
             reason(r.go(Some("P1"), true, ask()).await.unwrap_err()),
             AiReason::NoKey

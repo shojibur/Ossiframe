@@ -72,6 +72,7 @@ pub fn run() {
             ai::ai_ask,
             ai::ai_cancel,
             ai::ai_clear,
+            ai::ai_test_connection,
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ossiframe Doctor");
@@ -139,12 +140,12 @@ mod tests {
     }
 
     /// Every `ai_*` name in the handler, build manifest and capability is one
-    /// of the module's ten commands, and all ten are present. Doctor adds no
+    /// of the module's eleven commands, and all eleven are present. Doctor adds no
     /// other copilot command.
     #[test]
     fn ai_commands_are_exactly_the_module_command_names() {
         let expected: BTreeSet<String> = AI_COMMAND_NAMES.iter().map(|n| (*n).to_owned()).collect();
-        assert_eq!(expected.len(), 10);
+        assert_eq!(expected.len(), 11);
         let handler = production_source();
         let build = include_str!("../build.rs");
         let capability = include_str!("../capabilities/main.json");

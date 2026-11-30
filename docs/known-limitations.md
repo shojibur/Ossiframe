@@ -107,7 +107,7 @@ Records: [s02](verification/s02-modules-and-generator.md) (**Partly verified**).
 ### AI copilot
 - Log masking is best effort. A secret in a log line can be missed, so log tools need a separate consent that is off by default.
 - Laravel application logs are not available to the copilot. Only service logs and the NGINX error log are.
-- Local models and providers other than Anthropic and OpenAI are not supported.
+- Local models and providers other than Anthropic, OpenAI and Amazon Bedrock are not supported. Bedrock (S19) uses a Bedrock API key only: no IAM access keys, no SigV4, no AWS profiles, no China regions. No request has been sent to Bedrock with a real key, and the default model id is an example from the AWS documentation that is not verified for any account. Tool use depends on the model: choose one that supports it.
 - The API key is stored per provider and per app. Doctor and Deploy do not share one.
 - Conversations are kept in memory only and are cleared on disconnect, Clear and exit.
 ### Monitoring, Logs and Terminal

@@ -33,6 +33,7 @@ fn main() {
         "ai_ask",
         "ai_cancel",
         "ai_clear",
+        "ai_test_connection",
     ];
     tauri_build::try_build(
         tauri_build::Attributes::new()

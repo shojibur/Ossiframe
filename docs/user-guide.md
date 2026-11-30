@@ -126,8 +126,8 @@ A tunnel forwards a port on your computer to a destination reached through the s
 <!-- #endregion opt-in-tools -->
 ## AI copilot (optional)
 <!-- #region ai-copilot-optional -->
-The copilot is off until you add a provider key. It needs your own key for Anthropic or OpenAI. There is no Ossiframe account or service.
-1. Open the AI settings, choose the provider, a model and paste your API key. The key goes into the macOS keychain and is not shown again.
+The copilot is off until you add a provider key. It needs your own key for Anthropic, OpenAI or Amazon Bedrock. There is no Ossiframe account or service.
+1. Open the AI settings, choose the provider, a model and paste your API key. The key goes into the macOS keychain and is not shown again. For **Amazon Bedrock**, create a Bedrock API key in the AWS console, enter your AWS region (for example `us-east-1`) and a model or inference profile id that is enabled for your account and supports tool use. Requests go to `bedrock-runtime.<region>.amazonaws.com`, and consent is asked again if you change the region. Bedrock support is implemented and **not verified** with a real key. After saving, **Test connection** sends one fixed question (no server data, no tools) and tells you whether the key, region and model work. The model field suggests ids but accepts any.
 2. The first time you ask something for a server, a consent dialog lists what is sent. Options: **Hide server address and hostname** (on by default) and **Also allow service and NGINX logs** (off by default, because logs can contain sensitive data). Nothing is sent until you choose **Accept**.
 3. Use **Analyze with AI** or the assist buttons, or ask a question.
 What is sent: the context you chose, and results of read-only checks the AI asks Ossiframe to run. Not sent: `.env` values, database passwords, API keys, private keys, the SSH key path, or the SSH username. Secret masking in log lines is best effort and can miss a secret. Opening a page or finishing a scan never contacts a provider. The copilot never runs commands it suggests. Full details: [security.md](security.md#ai-copilot-data-flow-optional).

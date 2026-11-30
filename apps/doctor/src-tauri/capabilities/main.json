@@ -30,6 +30,7 @@
     "allow-ai-start",
     "allow-ai-ask",
     "allow-ai-cancel",
-    "allow-ai-clear"
+    "allow-ai-clear",
+    "allow-ai-test-connection"
   ]
 }

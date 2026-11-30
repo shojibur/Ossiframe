@@ -1,6 +1,7 @@
 //! Provider-neutral request and reply shapes, the API key type and shared
 //! HTTP handling. Hosts are fixed in each provider module.
 pub mod anthropic;
+pub mod bedrock;
 pub mod openai;
 use async_trait::async_trait;
 use ossiframe_core::SecretString;

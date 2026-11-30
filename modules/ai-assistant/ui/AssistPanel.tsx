@@ -180,7 +180,12 @@ export function AssistPanel({ serverId, context, label, connected = true, askFir
             Analyzing: <span className="text-fg">{label}</span>
           </p>
         </div>
-        {provider && <span className="text-label text-fg-muted">{PROVIDER_NAME[provider]}</span>}
+        {provider && (
+          <span className="text-label text-fg-muted">
+            {PROVIDER_NAME[provider]}
+            {provider === "bedrock" && settings ? ` (${settings.bedrockRegion})` : ""}
+          </span>
+        )}
         {consentStatus}
         <IconButton
           label={showSettings ? "Hide AI settings" : "AI settings"}
@@ -284,6 +289,7 @@ export function AssistPanel({ serverId, context, label, connected = true, askFir
       {showConsent && provider && (
         <ConsentDialog
           provider={provider}
+          region={settings?.bedrockRegion}
           contextLabel={label}
           onAccept={(redact, logs) => void accept(redact, logs)}
           onCancel={() => setShowConsent(false)}
