@@ -7,9 +7,10 @@ These must be verified live, and recorded in `docs/verification/`, before the `v
 - **Provisioning recovery.** A verify-only re-run on an already provisioned server. An UnknownOutcome after an SSH disconnect, then Reconcile. Evidence so far: [s04](verification/s04-infrastructure-provisioning.md).
 - **Application deployment.** A Laravel app with a database. A private repository with a deploy key. Redeploy. Rollback. Removal. Evidence so far: [s05](verification/s05-application-deployment.md).
 - **Release build.** Gatekeeper and keychain prompts on a downloaded build, on a clean macOS user. Evidence so far: [s06](verification/s06-distribution-and-verification.md).
-- **Monitoring, Logs and Terminal.** Run against a real server.
-- **Files.** Browse, transfer and (in read and write mode) change files on a real server.
-- **Tunnels.** Start a tunnel and use it from a local client on a real server.
+- **Monitoring, Logs and Terminal.** Run against a real server. Evidence so far: Doctor's Monitoring and journal Logs ran on 2026-11-30 ([s14](verification/s14-release-readiness.md)); the Terminal has not run.
+- **Files.** Browse, transfer and (in read and write mode) change files on a real server. Evidence so far: read-only browsing of `/var` ran on 2026-11-30 ([s14](verification/s14-release-readiness.md)); transfers and write mode have not run.
+- **Tunnels.** Start a tunnel and use it from a local client on a real server. Evidence so far: a tunnel to a server port was started and was listening on 2026-11-30 ([s14](verification/s14-release-readiness.md)); no client has connected through it.
+- **Terminal rendering in release builds.** Found on 2026-11-30 ([s14](verification/s14-release-readiness.md)): a terminal session works, but in a release build its text is not monospace and ANSI colours are lost, because the content security policy (`style-src 'self'`) blocks the styles xterm adds at run time. Open: needs a decision on the policy for apps that enable the terminal.
 ## Known limitations for v0.1.0 unless verified
 Shipped as **Implemented** and **Not verified** if no record is added before the release.
 - **AI copilot.** No request has been made to a provider with a real key from Doctor or Deploy. Not checked: Analyze with AI, Explain finding and chat in Doctor; Diagnose failure and Ask about this app in Deploy; the consent dialog, redaction of what is sent, Cancel, the wrong-key error, and that opening pages sends nothing.
@@ -59,21 +60,21 @@ Record: [s05](verification/s05-application-deployment.md) (**Partly verified**).
 ### AI copilot
 **Not verified.** See the list under "Known limitations for v0.1.0 unless verified".
 ### Monitoring, Logs and Terminal
-**Implemented**, **Not verified**; no record exists. Not checked:
-- Monitoring: sample and process parsing on real Ubuntu servers, rates, and the interval and pause behaviour.
-- Logs: journal and file tailing, rotation, filters, copy and export through the save dialog.
-- Terminal (Deploy): open, typing, resize, full screen, paste confirmation, and closing on disconnect and host key change.
+**Implemented.** Doctor's Monitoring and journal Logs are **Partly verified** (2026-11-30, [s14](verification/s14-release-readiness.md)); the Terminal is **Not verified**. Not checked:
+- Monitoring: the process list, rates after a gap, and the interval and pause behaviour.
+- Logs: file log sources, live tail, rotation, filters, copy and export through the save dialog.
+- Terminal (Deploy): opening a session and typing ran on 2026-11-30, but the text is not monospace and has no colours in a release build (see the release blockers). Not checked: resize, full screen, paste confirmation, and closing on disconnect and host key change.
 - `journalctl --since` and cursor behaviour, and behaviour across journal rotation.
 - That Doctor shows Monitoring and Logs and has no terminal.
 ### Files
-**Implemented**, **Not verified**; no record exists. Not checked:
-- Browsing, hidden files, previews of text, large and binary files.
+**Implemented.** Read-only browsing is **Partly verified** (2026-11-30, [s14](verification/s14-release-readiness.md)). Not checked:
+- Hidden files, previews of text, large and binary files.
 - Upload and download with progress and cancel, overwrite confirmation, and a disconnect during a transfer.
 - New folder, rename, move and delete, and the refusals for a non-empty folder, `~/.ssh` and a root-owned path.
 - Read-only mode refusals and the reset to read-only after reconnecting.
 - Behaviour with OpenSSH's `sftp-server` on Ubuntu 24.04, including `posix-rename` support.
 ### Tunnels
-**Implemented**, **Not verified**; no record exists. Not checked:
+**Implemented.** Starting a tunnel is **Partly verified**: one was listening on a local port on 2026-11-30 ([s14](verification/s14-release-readiness.md)). Not checked:
 - A MySQL client and an HTTP request through a tunnel, with live counters.
 - A port conflict with another local program, and stop with open connections.
 - Concurrent start and stop, disconnect cleanup, and a refused forward (`AllowTcpForwarding no`).

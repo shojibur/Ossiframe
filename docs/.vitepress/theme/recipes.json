@@ -11,8 +11,8 @@
       "flags": [],
       "dir": "~/server-monitor",
       "command": "cargo run -p ossiframe-cli -- new ~/server-monitor --name \"Server Monitor\" --identifier dev.example.servermonitor --modules linux-inventory,linux-monitoring",
-      "modulesStatus": "Not verified",
-      "modulesNote": "linux-inventory ran on a real server. linux-monitoring has not.",
+      "modulesStatus": "Partly verified",
+      "modulesNote": "linux-inventory ran on a real server, and Doctor's live metrics and history did too. The process list, pause and interval changes did not.",
       "recipeStatus": "Not verified"
     },
     {
@@ -30,8 +30,8 @@
       ],
       "dir": "~/ssh-workspace",
       "command": "cargo run -p ossiframe-cli -- new ~/ssh-workspace --name \"SSH Workspace\" --identifier dev.example.sshworkspace --modules linux-inventory,ssh-terminal,ssh-filesystem --enable-terminal --enable-files",
-      "modulesStatus": "Not verified",
-      "modulesNote": "linux-inventory ran on a real server. The terminal and the file browser have not. The terminal runs your keystrokes as the SSH user.",
+      "modulesStatus": "Partly verified",
+      "modulesNote": "linux-inventory ran on a real server, and a terminal session and a read-only file listing did too. In a release build the terminal text is not monospace and has no colours (a known defect). File transfers did not run.",
       "recipeStatus": "Not verified"
     },
     {
@@ -65,8 +65,8 @@
       "optionalNote": "Add --enable-file-write to also generate upload, new folder, rename and delete. Leave it off to browse and download only.",
       "dir": "~/remote-file-manager",
       "command": "cargo run -p ossiframe-cli -- new ~/remote-file-manager --name \"Remote File Manager\" --identifier dev.example.remotefilemanager --modules ssh-filesystem --enable-files",
-      "modulesStatus": "Not verified",
-      "modulesNote": "File browsing and transfers have not run on a real server.",
+      "modulesStatus": "Partly verified",
+      "modulesNote": "Read-only browsing of a real server's folders ran. Transfers and write mode did not.",
       "recipeStatus": "Not verified"
     },
     {
@@ -81,8 +81,8 @@
       ],
       "dir": "~/database-gateway",
       "command": "cargo run -p ossiframe-cli -- new ~/database-gateway --name \"Database Gateway\" --identifier dev.example.databasegateway --modules ssh-tunnel --enable-tunnels",
-      "modulesStatus": "Not verified",
-      "modulesNote": "Tunnels have not run on a real server. Forwarding is not read-only: the service behind it can change data.",
+      "modulesStatus": "Partly verified",
+      "modulesNote": "A tunnel to a server port was started and was listening. No client has connected through it yet. Forwarding is not read-only: the service behind it can change data.",
       "recipeStatus": "Not verified"
     },
     {
@@ -130,8 +130,8 @@
       "flags": [],
       "dir": "~/server-log-explorer",
       "command": "cargo run -p ossiframe-cli -- new ~/server-log-explorer --name \"Server Log Explorer\" --identifier dev.example.serverlogexplorer --modules linux-inventory,linux-logs",
-      "modulesStatus": "Not verified",
-      "modulesNote": "linux-inventory ran on a real server. Log reads have not.",
+      "modulesStatus": "Partly verified",
+      "modulesNote": "linux-inventory ran on a real server, and Doctor read the journal. Live tail, export and file log sources did not.",
       "recipeStatus": "Not verified"
     }
   ],

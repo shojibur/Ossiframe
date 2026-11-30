@@ -34,9 +34,11 @@ root = os.getcwd()
 
 STATUS = {"Verified live", "Partly verified", "Implemented", "Not verified"}
 # Modules with live evidence in docs/compatibility.md (inventory and audit: Doctor on a real server;
-# provisioning and deployment: one run each). Extend only together with that page.
+# monitoring and journal logs: Doctor, partly; provisioning and deployment: one run each; Deploy's
+# terminal, file browsing and tunnel start: partly, 2026-11-30). Extend only together with that page.
 LIVE = {"linux-inventory", "linux-audit"}
-PARTLY = LIVE | {"ubuntu-provisioning", "app-deploy"}
+PARTLY = LIVE | {"ubuntu-provisioning", "app-deploy", "linux-monitoring", "linux-logs",
+                 "ssh-terminal", "ssh-filesystem", "ssh-tunnel"}
 REQUIRED = {"id", "title", "summary", "modules", "flags", "dir", "command",
             "modulesStatus", "modulesNote", "recipeStatus"}
 

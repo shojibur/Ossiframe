@@ -30,25 +30,28 @@ You can also generate your own app from the starter template, choose modules, an
 - **Explicit opt-ins.** Root access, terminal, file transfer, tunnels and application deployment are off unless an app turns them on.
 - **Read-only Doctor.** Doctor registers no mutating or privileged command. [Security](docs/security.md) lists the guarantees.
 
-<!--
-Screenshots: enable this block when the real captures exist in docs/assets/screenshots/ (release builds
-connected to a disposable server, no IP addresses, host names, keys or other private data). Then delete
-the comment markers and nothing else.
-
 ## Screenshots
 
-| Doctor Overview | Doctor Diagnostics |
-| --- | --- |
-| ![Doctor Overview with a finished assessment](docs/assets/screenshots/doctor-overview-light.png) | ![Doctor Diagnostics with a selected finding](docs/assets/screenshots/doctor-diagnostics-dark.png) |
+Ossiframe Doctor and Ossiframe Deploy, release builds, against a disposable Ubuntu 24.04 server. The server address and host key in these images are placeholders.
 
-| Deploy Applications | Deploy provisioning operation |
-| --- | --- |
-| ![Deploy Applications list](docs/assets/screenshots/deploy-applications-light.png) | ![Deploy provisioning operation with steps and verification](docs/assets/screenshots/deploy-provisioning-operation-dark.png) |
+<table>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/doctor-overview-light.png" alt="Doctor Overview with uptime, CPU, memory and disk tiles and an assessment with three findings"></td>
+    <td width="50%"><img src="docs/assets/screenshots/doctor-diagnostics-light.png" alt="Doctor Diagnostics listing 13 checks with one finding selected, showing its explanation, recommendation and evidence"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/doctor-monitoring-light.png" alt="Doctor Monitoring with a health summary and live CPU, memory, disk and network tiles"></td>
+    <td width="50%"><img src="docs/assets/screenshots/doctor-overview-dark.png" alt="Doctor Overview in the dark theme"></td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/assets/screenshots/deploy-application-detail-light.png" alt="Deploy application detail: a static site that is active, with its release, repository and last operation"></td>
+    <td width="50%"><img src="docs/assets/screenshots/deploy-provisioning-light.png" alt="Deploy Provisioning: the installed components with their versions and a button to review an install plan"></td>
+  </tr>
+</table>
 
-| An app generated from the starter template |
-| --- |
-| ![Overview of a generated app](docs/assets/screenshots/generated-app-overview-light.png) |
--->
+More screenshots are on the [Doctor](https://shojibur.github.io/Ossiframe/doctor) and [Deploy](https://shojibur.github.io/Ossiframe/deploy) pages.
+
+<!-- A generated-app screenshot: add it here when captured, in docs/assets/screenshots/. -->
 
 ## Architecture
 
@@ -167,7 +170,7 @@ The documentation is published at **<https://shojibur.github.io/Ossiframe/>**. T
 
 ## Status
 
-Ossiframe is in early development and no release is published yet. Doctor, generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers. Other features are not verified live. Release builds are for macOS on Apple Silicon; a Windows build check exists in CI, but Windows is not supported. See [docs/known-limitations.md](docs/known-limitations.md) and the evidence in [docs/verification/](docs/verification/).
+Ossiframe is in early development and no release is published yet. Doctor (discovery, audit, monitoring and journal logs), generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers, and parts of Deploy's Files, Tunnels and Terminal ran too. Other features are not verified live. Release builds are for macOS on Apple Silicon; a Windows build check exists in CI, but Windows is not supported. See [docs/known-limitations.md](docs/known-limitations.md) and the evidence in [docs/verification/](docs/verification/).
 
 ## Project
 

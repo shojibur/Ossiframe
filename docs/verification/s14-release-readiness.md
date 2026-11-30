@@ -117,15 +117,92 @@ Follows the checklist in [release.md](../release.md). Nothing is tagged or publi
 | 1 | Versions agree | **Done.** `tools/check-version.sh` and `tools/check-version.sh v0.1.0`: version 0.1.0 is consistent |
 | 2 | CI is green on the commit to release | **Done for `76c1975`**: [CI](https://github.com/shojibur/Ossiframe/actions/runs/46362623274) (macOS checks, standalone generated projects, dependency audit, shellcheck), [Windows build check](https://github.com/shojibur/Ossiframe/actions/runs/46362623096) and [Docs](https://github.com/shojibur/Ossiframe/actions/runs/46362623098) all passed. Re-check on the commit that is tagged |
 | 3 | Changelog and notes are final | **Not done.** `docs/release-notes.md` is still a template. Its verified and not verified lists depend on step 7. `CHANGELOG.md` keeps S15 to S17 under "Unreleased"; move them into 0.1.0 when the notes are final |
-| 4 | Release dry run | **Needs the maintainer.** GitHub Actions, Release, Run workflow on `main` |
-| 5 | Verify the dry-run artifacts | **Needs the maintainer.** Download `ossiframe-macos-aarch64`, run `shasum -a 256 -c SHA256SUMS` |
-| 6 | Clean macOS user test | **Needs the maintainer.** Result goes into the S06 record |
+| 4 | Release dry run | **Done** (2026-11-30). See "Release dry run" below |
+| 5 | Verify the dry-run artifacts | **Done** (2026-11-30): all four files `OK`. Signature not checked with `codesign` yet |
+| 6 | Clean macOS user test | **Not done; accepted as a known limitation if skipped.** The maintainer installed and ran the build under their own account, which is acceptable as a record of what ran but is not a clean user. The own account carries earlier approvals and keychain choices that can hide the first-launch experience. **Needs the maintainer to say what macOS showed on first launch.** The maintainer installed the downloaded Doctor build and ran it (see the screenshots below), but the Gatekeeper wording, the keychain prompts and whether it was a clean macOS user are not recorded. Result goes into the S06 record |
 | 7 | Release blockers verified live | **Needs the maintainer.** Runbook below. Not run |
 | 8 | Docs match the release | **After step 7.** Also: enable private vulnerability reporting in the repository settings |
 | 9 | Tag `v0.1.0` | **Waits for explicit approval** |
 | 10-11 | Review the draft, publish | After the tag |
 
-Still open from the earlier review: the native windows of the release builds, and the screenshots. The README has its screenshot block ready but hidden (`docs/assets/screenshots/` is empty), so nothing pending shows publicly.
+Still open from the earlier review: the native windows of the release builds. Doctor and Deploy screenshots are done (except the Terminal); a generated-app screenshot is still to be captured.
+
+## Release dry run
+
+[Release workflow run](https://github.com/shojibur/Ossiframe/actions/runs/46367359582), started manually (`workflow_dispatch`) on `main`, commit `694d5ec`, 2026-11-30.
+
+| Job | Result |
+|---|---|
+| Version check | success |
+| CI: Checks (macOS Apple Silicon), Dependency audit, shellcheck | success |
+| CI: Generated projects (standalone) | skipped (that job runs only on pushes) |
+| Build (macOS Apple Silicon) | success. The log shows `Signing with identity "-"` (ad-hoc) and that notarization was skipped, as intended |
+| Draft release | skipped (a dry run creates no release) |
+
+Artifact `ossiframe-macos-aarch64` (about 40 MiB): `Ossiframe-Doctor_0.1.0_aarch64.dmg`, `Ossiframe-Doctor_0.1.0_aarch64.app.zip`, `Ossiframe-Deploy_0.1.0_aarch64.dmg`, `Ossiframe-Deploy_0.1.0_aarch64.app.zip` and `SHA256SUMS` (four entries).
+
+The maintainer downloaded the artifact and ran `shasum -a 256 -c SHA256SUMS`: all four files printed `OK`. The hashes in the build log (for example the Doctor `.dmg`, `940cb2eb…`) are the ones in `SHA256SUMS`.
+
+Not checked: the signature with `codesign -dv`, and opening any of the files. That is the next step (clean macOS user).
+
+## Screenshots and Doctor evidence (2026-11-30)
+
+The maintainer captured nine screenshots of Ossiframe Doctor connected to the disposable Ubuntu 24.04.5 Lightsail server (5:46 to 5:49 PM, +08): Overview (light and dark), Diagnostics, Network, Services (dark), Monitoring and its history charts, Logs and the Assistant in its setup state. The maintainer reports that the app was the release build: the `.dmg` downloaded from GitHub (the artifact of the release dry run on commit `694d5ec`) and installed. That statement is the only evidence of the build used; nothing in the images shows it.
+
+They are in `docs/assets/screenshots/` and used in the README and on the Doctor page.
+
+**Redaction.** The originals showed the server's public address, its SSH host key fingerprint, its private address and host name (the host name repeats on every journal line and appears in the System section), and a link-local IPv6 address in the Network table. They were replaced before anything entered the repository:
+
+- the public address with `198.51.100.150` (a documentation address), the fingerprint with `SHA256:` and `x` characters, the host name with `example-host-1`, the private address with another private-range placeholder and the IPv6 address with `fe80::1`;
+- loopback and wildcard addresses were left, because they are not private data;
+- the sensitive text was found with macOS Vision OCR, drawn over in the same font, and each result was inspected by eye. The first attempts had visible flaws (a mis-sized address, a lost colon, a clipped border) that OCR could not see, and they were corrected;
+- every final image was run through OCR again and no trace of the original values was found. OCR can miss text, so this is a check and not a proof. The original images are not in the repository.
+
+**What the screenshots show.** They are evidence that these pages ran against a real server:
+
+| Page | Observed in the screenshot |
+|---|---|
+| Overview and Diagnostics | An assessment finished with 12 assessed, 9 passed, 3 findings (UFW configuration low, pending security updates and reboot required informational) and 1 not applicable. This matches the earlier S03 record |
+| Network and Services | 14 listening sockets with process names "not visible" to the SSH user, and 281 units |
+| Monitoring | Health summary "Everything looks normal", CPU, load, memory (803 MiB of 1.9 GiB), swap (none), disk and network rates, interval 5 s, history charts filling (5, then 9 of 300 samples) |
+| Logs | Journal source, 500 of 500 lines read |
+| Assistant | Not set up. No provider request was made |
+
+So Doctor's **Monitoring and journal Logs are Partly verified**. Not run: the process list, pause and interval changes, live tail, copy and export, file log sources, and the Terminal in Deploy. The Deploy and generated-app screenshots are still to be captured.
+
+## Deploy screenshots and live evidence (2026-11-30)
+
+The maintainer captured eleven screenshots of Ossiframe Deploy connected to the same disposable Ubuntu 24.04.5 Lightsail server (5:53 to 5:55 PM, +08, release build as above). Ten are in `docs/assets/screenshots/` and used in the README and on the Deploy page. The Terminal screenshot is withheld, because it shows the defect below.
+
+**Redaction.** Same method as the Doctor screenshots (OCR to find the text, repainted from the pixels in a matching font, each result inspected, OCR run again on the published files with no trace of the originals found). These images needed more: the server address is also its display name (large title and sidebar), the Terminal showed the maintainer's own public address twice (`Last login ... from` and the `who` output) and the host name in every prompt, and the Add server dialog left a fragment of the fingerprint visible behind its edge. Replacements: `198.51.100.150` for the server, `192.0.2.10` and `192.0.2.11` for the client addresses, `example-host-1` for the host name, and `x` characters for the fingerprint. Visible flaws in early attempts (stretched sidebar text caused by a field border, a condensed fingerprint, stretched replacement digits) were fixed before publishing.
+
+**What the screenshots show.**
+
+| Page | Observed |
+|---|---|
+| Add server | The private key list shows `id_ed25519 (ed25519)` from `~/.ssh`: the key picker works in a release build (S15) |
+| Applications and detail | One static site, active, release `20261128T113654Z`, repository and last operation succeeded: this is the earlier S05 deployment, not a new one |
+| Provisioning, Software tab | The installed components read from the server: Git, NGINX, PHP 8.3 and PHP-FPM, Composer, MySQL with their versions, and Redis not installed. No plan was created |
+| Monitoring | Live tiles, health summary "Everything looks normal", history filling (3 of 300 samples) |
+| Files | A read-only listing of `/var` with size, modified time, permissions and owner |
+| Tunnels | One tunnel to a server port, **Listening**, destination state "Not tested yet", 0 connections, 0 B transferred. No client connected through it |
+| Terminal | A session ran `ls`, `pwd`, `who` and `man` and printed their output |
+| Assistant | Not set up. No provider request was made |
+
+So, for Deploy: read-only Files browsing, starting a tunnel, opening a terminal session and the Provisioning Software read are **Partly verified**. Not run: file transfers and write mode, a client through the tunnel, the terminal's resize, full screen, paste confirmation and close, creating a plan, and deploying.
+
+**Defect found: the release build's Terminal has no monospace font and no colours.** In the Terminal screenshot the text is proportional (about 14.2 px per character on the prompts, 12.6 on the "Last login" line), which breaks column alignment.
+
+Cause, reproduced in a browser with the real xterm 6.0.0 and the release content security policy (`style-src 'self'`, no `'unsafe-inline'`; only the development policy allows inline styles):
+
+| | Monospace font | Widths of `iiiiiiiiii`, `WWWWWWWWWW`, `last login` (px) | ANSI red text | CSP violations |
+|---|---|---|---|---|
+| Without the policy | applied | 78.4, 78.4, 78.4 | `rgb(204, 0, 0)` | 0 |
+| With the release policy | lost (fallback font) | 44.6, 151.1, 59.2 | `rgb(0, 0, 0)` | 8 |
+
+xterm's DOM renderer adds `<style>` elements at run time for the font, the cell size and the colours, and the policy blocks them. Doctor is not affected (it has no terminal). Generated apps with `--enable-terminal` get the same policy and the same defect.
+
+Not fixed here, because it is a security decision. Options: allow `'unsafe-inline'` for styles only in apps that enable the terminal (the generator could set it), which keeps `script-src 'self'`, or replace the renderer (a new dependency). Any change needs an update to ADR-0008, the drift tests that assert the policy, and a new release build to confirm.
 
 ## Decisions (maintainer, 2026-11-30)
 
@@ -143,13 +220,13 @@ For the maintainer to run on a **disposable** Ubuntu 24.04 server (Doctor needs 
 | Provisioning recovery | Run a verify-only re-run on an already provisioned server. Start a provisioning operation, drop the connection while it runs, reconnect: the state must be UnknownOutcome, nothing retried automatically, and Reconcile must resolve it | Not run |
 | Application deployment | Deploy a Laravel app with a database. Deploy from a private repository with a deploy key. Redeploy, roll back, remove | Not run |
 | Release build | On a clean macOS user, install the downloaded dry-run files as in [install.md](../install.md). Record the Gatekeeper steps and the keychain prompts | Not run |
-| Monitoring, Logs, Terminal | Open each against the server: live metrics, journal and log reads with live tail and export, a terminal session with copy and paste | Not run |
-| Files | Browse, download, and in read and write mode upload, create a folder, rename and delete | Not run |
-| Tunnels | Start a tunnel to a service on the server (for example its web server on 127.0.0.1) and reach it from a local client | Not run |
+| Monitoring, Logs, Terminal | Open each against the server: live metrics, journal and log reads with live tail and export, a terminal session with copy and paste | **Partly run:** Doctor's Monitoring and journal Logs ran (screenshots, 2026-11-30). Deploy's Terminal opened and ran commands, but see the defect above. Not run: live tail, export, the process list, pause and interval, the Terminal's resize, full screen and paste |
+| Files | Browse, download, and in read and write mode upload, create a folder, rename and delete | **Partly run:** read-only browsing of `/var` (screenshot, 2026-11-30). Not run: download, upload, and every change |
+| Tunnels | Start a tunnel to a service on the server (for example its web server on 127.0.0.1) and reach it from a local client | **Partly run:** a tunnel to a server port started and was listening (screenshot, 2026-11-30). Not run: a client connection through it |
 
 ## Not done yet
 
 - The native windows of the release builds, checked while the maintainer operates them.
-- Screenshots from release builds connected to a real server.
+- A generated-app screenshot, and the Deploy Terminal screenshot once the Terminal defect is fixed.
 - Live checks of the release blockers (runbook above).
-- Release dry run and the downloaded-build check on a clean macOS user.
+- The downloaded-build check on a clean macOS user.

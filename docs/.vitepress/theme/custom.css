@@ -461,3 +461,13 @@ button.ossi-recipe.active {
   color: var(--vp-button-brand-hover-text);
   background: var(--vp-button-brand-hover-bg);
 }
+
+/* Real screenshots in the docs. */
+.vp-doc img.ossi-shot {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 12px 0;
+  border: 1px solid var(--vp-c-divider);
+  border-radius: 8px;
+}

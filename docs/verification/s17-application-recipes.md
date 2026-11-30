@@ -25,7 +25,7 @@ The script runs in CI after the tests, in the module-composition hook and in the
 
 ## Two kinds of verification
 
-Each card shows **Modules** (the status of the recipe's least verified module, from `docs/compatibility.md`) and **As generated** (whether an app generated from the recipe has run on a server). Only Security Auditor is Verified live for its modules, and PHP Hosting Manager is Partly verified. **As generated is Not verified for all eight.** The only generated app that ran on a real server (S02) had `linux-inventory` and the example `ports` module, so it is not one of these recipes, and the page says so.
+Each card shows **Modules** (the status of the recipe's least verified module, from `docs/compatibility.md`) and **As generated** (whether an app generated from the recipe has run on a server). Only Security Auditor is Verified live for its modules. PHP Hosting Manager, and since 2026-11-30 Server Monitor and Server Log Explorer (Doctor's Monitoring and journal Logs ran on a real server), and SSH Workspace, Remote File Manager and Database Gateway (Deploy's terminal, read-only file browsing and tunnel start ran, see S14), are Partly verified. **As generated is Not verified for all eight.** The only generated app that ran on a real server (S02) had `linux-inventory` and the example `ports` module, so it is not one of these recipes, and the page says so.
 
 ## Overlap review of the ideas
 
