@@ -50,9 +50,9 @@ Journal and log file reads with filters, live tail, copy and export. Lines are s
 
 ![Doctor Logs: journal lines for a server with source, unit, priority, time range and search filters](./assets/screenshots/doctor-logs-light.png){.ossi-shot}
 
-## AI copilot (optional)
+## AI assistant (optional)
 
-<!--@include: ./user-guide.md#ai-copilot-optional-->
+<!--@include: ./user-guide.md#ai-assistant-optional-->
 
 ![Doctor Assistant before setup: choose a provider and add your own API key, which is stored in the OS keychain](./assets/screenshots/doctor-assistant-light.png){.ossi-shot}
 

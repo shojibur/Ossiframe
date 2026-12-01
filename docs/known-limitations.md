@@ -1,19 +1,19 @@
 # Known limitations
 This is the single list of what Ossiframe does not do and what has not been checked on a real server. Items leave this page only when they are fixed or verified, with a record in [verification/](verification/).
 Status words used across the docs: **Implemented**, **Verified live**, **Partly verified**, **Not verified**. Only **Verified live** and **Partly verified** link to a record.
-## Release blockers for v0.1.0
-These must be verified live, and recorded in `docs/verification/`, before the `v0.1.0` tag. See [release.md](release.md).
+## Open live checks
+v0.1.0 was published before these ran on a real server. They are the checks to run first for the next release, and each line links the evidence so far.
 - **Host keys and credentials.** A changed host key blocks the connection and the replacement flow works. A passphrase-protected key works (prompt, wrong passphrase, saved passphrase). Evidence so far: [s01](verification/s01-skeleton-foundation.md).
 - **Provisioning recovery.** A verify-only re-run on an already provisioned server. An UnknownOutcome after an SSH disconnect, then Reconcile. Evidence so far: [s04](verification/s04-infrastructure-provisioning.md).
 - **Application deployment.** A Laravel app with a database. A private repository with a deploy key. Redeploy. Rollback. Removal. Evidence so far: [s05](verification/s05-application-deployment.md).
-- **Release build.** Gatekeeper and keychain prompts on a downloaded build, on a clean macOS user. Evidence so far: [s06](verification/s06-distribution-and-verification.md).
-- **Monitoring, Logs and Terminal.** Run against a real server. Evidence so far: Doctor's Monitoring and journal Logs ran on 2026-11-30 ([s14](verification/s14-release-readiness.md)); the Terminal has not run.
+- **Release build.** The Gatekeeper prompts and keychain prompts on a downloaded build, on a clean macOS user. The maintainer installed and opened the v0.1.0 build on their own account and saw the "Apple could not verify" prompt ([s14](verification/s14-release-readiness.md)). A clean-user run and the keychain prompts are not recorded.
+- **Monitoring, Logs and Terminal.** Doctor's Monitoring and journal Logs ran on a real server on 2026-11-30 ([s14](verification/s14-release-readiness.md)). In Deploy, a Terminal session opened and ran commands the same day. Resize, paste and full screen did not run.
 - **Files.** Browse, transfer and (in read and write mode) change files on a real server. Evidence so far: read-only browsing of `/var` ran on 2026-11-30 ([s14](verification/s14-release-readiness.md)); transfers and write mode have not run.
 - **Tunnels.** Start a tunnel and use it from a local client on a real server. Evidence so far: a tunnel to a server port was started and was listening on 2026-11-30 ([s14](verification/s14-release-readiness.md)); no client has connected through it.
-- **Terminal rendering in release builds.** Found on 2026-11-30 ([s14](verification/s14-release-readiness.md)): a terminal session works, but in a release build its text is not monospace and ANSI colours are lost, because the content security policy (`style-src 'self'`) blocks the styles xterm adds at run time. Fixed in code on 2026-11-30: apps that enable the terminal now allow inline `<style>` elements (`style-src-elem 'self' 'unsafe-inline'`) and nothing else is relaxed. **Not yet confirmed in a release build**: it needs a new build and a check of the font, colours, resize, copy and paste, full screen and close.
-## Known limitations for v0.1.0 unless verified
-Shipped as **Implemented** and **Not verified** if no record is added before the release.
-- **AI copilot.** No request has been made to a provider with a real key from Doctor or Deploy. Not checked: Analyze with AI, Explain finding and chat in Doctor; Diagnose failure and Ask about this app in Deploy; the consent dialog, redaction of what is sent, Cancel, the wrong-key error, and that opening pages sends nothing.
+- **Terminal in the release build.** The first release build showed terminal text without a monospace font or colours, because the content security policy blocked the styles xterm adds at run time ([s14](verification/s14-release-readiness.md)). Apps that enable the terminal now allow inline `<style>` elements, and nothing else is relaxed. The fix was checked in the macOS web engine with the release policy, and has not yet been confirmed in the published build against a server.
+## Also not verified
+These shipped in v0.1.0 as implemented but not verified.
+- **AI assistant.** No request has been made to a provider with a real key from Doctor or Deploy. Not checked: Analyze with AI, Explain finding and chat in Doctor; Diagnose failure and Ask about this app in Deploy; the consent dialog, redaction of what is sent, Cancel, the wrong-key error, and that opening pages sends nothing.
 - **Password authentication.** Implemented, never tested. Password login is disabled on the only test server.
 - Every "Not verified on a real server" and "Not supported" item below.
 ## Platforms and distribution
@@ -26,7 +26,7 @@ Shipped as **Implemented** and **Not verified** if no record is added before the
 ## Not verified on a real server
 ### SSH and credentials
 Record: [s01](verification/s01-skeleton-foundation.md) (**Partly verified**).
-- Encrypted private keys, changed host key and its replacement (release blockers above).
+- Encrypted private keys, changed host key and its replacement (open checks above).
 - Password authentication (above).
 - Reconnect after an app restart with a saved secret.
 - Detecting a network drop through keepalive.
@@ -41,29 +41,29 @@ Record: [s03](verification/s03-ossiframe-doctor.md) (**Verified live** on one Ub
 ### Provisioning
 Record: [s04](verification/s04-infrastructure-provisioning.md) (**Partly verified**). One full install succeeded on a fresh Ubuntu 24.04 server with every component verified. Not run yet:
 - the fix for the "package list is incomplete" preflight blocker;
-- a verify-only re-run on an already provisioned server (release blocker);
+- a verify-only re-run on an already provisioned server (open check);
 - rejection after a server change, after plan expiry, and after a changed digest;
 - a second plan or desktop seeing the server lock as busy;
 - edits and profile removal refused during an operation;
-- an SSH disconnect during `apt-get install`, then Reconcile and "Mark resolved" (release blocker);
+- an SSH disconnect during `apt-get install`, then Reconcile and "Mark resolved" (open check);
 - the `DPkg::Lock::Timeout` wait while unattended-upgrades holds the dpkg lock;
 - Doctor against a provisioned server.
 The dpkg health check reads package states without root. It does not cover the missing-metadata checks of `dpkg --audit`.
 ### Application deployment
 Record: [s05](verification/s05-application-deployment.md) (**Partly verified**). One static app was created and deployed on a real server with both health checks passing. Not verified:
 - opening a deployed site from a browser;
-- PHP and Laravel app creation and deployment, and the database (release blocker);
-- private repositories with a deploy key, and pinned Git host keys (release blocker);
-- the boot check, the release switch, rollback and removal (release blocker);
+- PHP and Laravel app creation and deployment, and the database (open check);
+- private repositories with a deploy key, and pinned Git host keys (open check);
+- the boot check, the release switch, rollback and removal (open check);
 - the HTTP health check and its `X-Ossiframe-App` header;
 - that `install` from `/dev/stdin`, setgid directory modes and `open_basedir` behave as designed on Ubuntu 24.04.
-### AI copilot
-**Not verified.** See the list under "Known limitations for v0.1.0 unless verified".
+### AI assistant
+**Not verified.** See "Also not verified" above.
 ### Monitoring, Logs and Terminal
 **Implemented.** Doctor's Monitoring and journal Logs are **Partly verified** (2026-11-30, [s14](verification/s14-release-readiness.md)); the Terminal is **Not verified**. Not checked:
 - Monitoring: the process list, rates after a gap, and the interval and pause behaviour.
 - Logs: file log sources, live tail, rotation, filters, copy and export through the save dialog.
-- Terminal (Deploy): opening a session and typing ran on 2026-11-30, but the text was not monospace and had no colours in the release build; the fix is in code and not yet confirmed in a new build (see the release blockers). Not checked: resize, full screen, paste confirmation, and closing on disconnect and host key change.
+- Terminal (Deploy): opening a session and typing ran on 2026-11-30. The release build showed no monospace font or colours; see the open checks above. Not checked: resize, full screen, paste confirmation, and closing on disconnect and host key change.
 - `journalctl --since` and cursor behaviour, and behaviour across journal rotation.
 - That Doctor shows Monitoring and Logs and has no terminal.
 ### Files
@@ -90,7 +90,7 @@ Records: [s02](verification/s02-modules-and-generator.md) (**Partly verified**).
 - The generated provisioning navigation is flat. Deploy groups the five provisioning pages under one Provisioning entry in its own composition, and the generator does not produce that grouping.
 ### Application deployment
 - App types: Laravel, generic PHP and static HTML. WordPress, Node.js, Python and Docker are not supported.
-- HTTPS (S18): an application is served over HTTP until you choose **Enable HTTPS** on its Settings tab. It is implemented and has not run on a real server (see [S18](verification/s18-https-certificates.md)). It needs a domain that points to the server, ports 80 and 443 open in the hosting provider's console, and the HTTP-01 challenge. No wildcard certificates, no other certificate authority, and no certificates for sites Ossiframe did not create. Shared names such as sslip.io may be refused or rate limited by Let's Encrypt.
+- HTTPS: an application is served over HTTP until you choose **Enable HTTPS** on its Settings tab. It is implemented and has not run on a real server ([record](verification/s18-https-certificates.md)). It needs a domain that points to the server, ports 80 and 443 open in the hosting provider's console, and the HTTP-01 challenge. No wildcard certificates, no other certificate authority, and no certificates for sites Ossiframe did not create. Shared names such as sslip.io may be refused or rate limited by Let's Encrypt.
 - The "Use a test address" button fills in `<slug>.<server-ip>.sslip.io`, which depends on the free third-party sslip.io DNS service. It appears only when the server's host is a public IPv4 address. Anyone who knows the address can open the site.
 - No queue workers, no scheduler, no user-defined deploy steps, no database password rotation.
 - PHP-FPM `pm.max_children` is fixed at 5 per app.
@@ -104,10 +104,10 @@ Records: [s02](verification/s02-modules-and-generator.md) (**Partly verified**).
 - A plan that carries secrets (the database password or `.env` changes) is held in memory only. If the app restarts before you approve, create the plan again.
 - A failed create keeps its slug reserved. Remove the app and create it again under a different slug.
 - The Operation tab notice for an unknown outcome names the tab but is not a clickable link.
-### AI copilot
+### AI assistant
 - Log masking is best effort. A secret in a log line can be missed, so log tools need a separate consent that is off by default.
-- Laravel application logs are not available to the copilot. Only service logs and the NGINX error log are.
-- Local models and providers other than Anthropic, OpenAI and Amazon Bedrock are not supported. Bedrock (S19) uses a Bedrock API key only: no IAM access keys, no SigV4, no AWS profiles, no China regions. No request has been sent to Bedrock with a real key, and the default model id is an example from the AWS documentation that is not verified for any account. Tool use depends on the model: choose one that supports it.
+- Laravel application logs are not available to the assistant. Only service logs and the NGINX error log are.
+- Local models and providers other than Anthropic, OpenAI and Amazon Bedrock are not supported. Bedrock uses a Bedrock API key only: no IAM access keys, no SigV4, no AWS profiles, no China regions. No request has been sent to Bedrock with a real key, and the default model id is an example from the AWS documentation that is not verified for any account. Tool use depends on the model: choose one that supports it.
 - The API key is stored per provider and per app. Doctor and Deploy do not share one.
 - Conversations are kept in memory only and are cleared on disconnect, Clear and exit.
 ### Monitoring, Logs and Terminal

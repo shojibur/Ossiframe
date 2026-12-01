@@ -9,7 +9,7 @@ Status words: **Verified live** (ran on a real machine or server, with a record)
 - Platforms other than macOS on Apple Silicon: Intel macOS, Windows and Linux desktops. Release builds are Apple Silicon only ([install.md](install.md)). Windows is only built in CI, as the table below says.
 - Server operating systems other than Ubuntu 24.04. Ubuntu 26.04 and other distributions are untested. Ubuntu 24.04 comes first and 26.04 only after verification.
 - PostgreSQL. MySQL is the first database.
-- Password authentication and passphrase-protected keys (not run live).
+- Password authentication and passphrase-protected keys (not run on a real server).
 
 ## Workstation
 
@@ -35,8 +35,8 @@ All live runs used disposable AWS Lightsail instances running Ubuntu 24.04.5 LTS
 | Enable HTTPS through Deploy (Certbot, HTTP-01, TLS site, redirect, renewal checks) | None yet | Implemented, not verified (needs a domain you own pointing at a disposable server) | [S18](verification/s18-https-certificates.md) |
 | Static site deployment through Deploy, release switch and HTTP check              | Server provisioned in S04                          | Partly verified (one static site, 2026-11-28; Laravel, private repositories, redeploy, rollback and removal not run) | [S05](verification/s05-application-deployment.md)      |
 | Doctor Monitoring (live metrics, in-memory history) and Logs (journal read) | Ubuntu 24.04.5, the disposable Lightsail server | Partly verified (2026-11-30: live tiles and history charts, a journal read of 500 lines; the process list, pause and interval changes, live tail, export and file log sources were not run) | [S14](verification/s14-release-readiness.md) |
-| Deploy Files (read-only browse), Tunnels (start), Terminal (open, type), Provisioning Software tab | Ubuntu 24.04.5, the disposable Lightsail server | Partly verified (2026-11-30: a `/var` listing, one tunnel listening, a terminal session running commands, the installed components and versions; transfers, write mode, a client through a tunnel and the terminal's resize and paste not run). The first release build's terminal had no colours and no monospace font; fixed in code (apps with the terminal allow inline style elements), not yet confirmed in a new build | [S14](verification/s14-release-readiness.md) |
-| AI copilot                                                                        |                                                    | Not verified | [known-limitations.md](known-limitations.md) |
+| Deploy Files (read-only browse), Tunnels (start), Terminal (open, type), Provisioning Software tab | Ubuntu 24.04.5, the disposable Lightsail server | Partly verified. On 2026-11-30: a `/var` listing, one tunnel listening, a terminal session running commands, and the installed components with versions. Not run: transfers, write mode, a client through a tunnel, and the terminal's resize, paste and full screen. The first release build showed terminal text without a monospace font or colours. The fix was checked in the macOS web engine with the release security policy, and has not yet been confirmed in the published build against a server | [S14](verification/s14-release-readiness.md) |
+| AI assistant                                                                        |                                                    | Not verified | [known-limitations.md](known-limitations.md) |
 
 ## Versions observed on servers
 

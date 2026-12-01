@@ -1,5 +1,5 @@
 # Security
-Ossiframe apps hold credentials that are often root-equivalent. This page is the threat model and the list of guarantees. Each control is a design and implementation fact unless a **Verified live** or **Partly verified** record is linked. Everything else is **Implemented** and **Not verified** on a real server; see [known-limitations.md](known-limitations.md).
+Ossiframe apps hold credentials that are often root-equivalent. This page is the threat model and the list of guarantees. Each statement describes the design and the code. Only items with a linked **Verified live** or **Partly verified** record were observed on a real server; the rest is implemented but not verified ([known-limitations.md](known-limitations.md)).
 Report a vulnerability as described in the root [SECURITY.md](../SECURITY.md). Do not open a public issue for it.
 ## Trust boundaries
 | Boundary                      | Rule                                                                                                                                                                                                                    |
@@ -7,7 +7,7 @@ Report a vulnerability as described in the root [SECURITY.md](../SECURITY.md). D
 | WebView → Rust backend        | Typed, intent-level IPC only. Backend validates every field. No command returns a secret. No generic shell or file IPC, except the opt-in terminal and Files commands below. Minimal Tauri capabilities and strict CSP. Apps that enable the terminal also allow inline `<style>` elements (`style-src-elem 'self' 'unsafe-inline'`), because the terminal view adds styles at run time; scripts stay `'self'` only, and Doctor keeps the strict policy. |
 | Rust → keychain               | Only `ossiframe-desktop`'s vault code reads or writes secrets.                                                                                                                                                          |
 | Rust → SQLite                 | No secrets stored.                                                                                                                                                                                                      |
-| Rust → AI provider (optional) | HTTPS to a fixed host, user-triggered, after consent, with redacted data. See [AI copilot data flow](#ai-copilot-data-flow-optional).                                                                                   |
+| Rust → AI provider (optional) | HTTPS to a fixed host, user-triggered, after consent, with redacted data. See [AI assistant data flow](#ai-assistant-data-flow-optional).                                                                                   |
 | Desktop → server              | SSH with a pinned host key. Remote output is untrusted input, rendered as text.                                                                                                                                         |
 | SSH user → app users          | Application code (deploy scripts, Composer, Artisan) runs as a per-app Linux user, never as root.                                                                                                                       |
 | Server → internet             | Packages from the Ubuntu archive only. Application code from the Git repository the user names.                                                                                                                         |
@@ -37,24 +37,25 @@ Limits: modules are trusted compiled Rust. Trusted code can build its own execut
 ## Host keys
 The first connection shows the server's fingerprint and sends nothing until the user trusts it. A changed key blocks the connection before any credential is sent. Replacing the pinned key needs a typed confirmation of the host name. Changing a server's host or port removes its pinned key.
 Git hosts used by deployments are pinned separately in the app user's `known_hosts` (shipped keys for known hosts, or scanned keys the user confirmed). Git runs with `StrictHostKeyChecking=yes`.
-## AI copilot data flow (optional)
-Not verified live yet. Without a saved key nothing below happens.
-- **HTTPS (S18).** Enable HTTPS makes the server contact Let's Encrypt (through Certbot, over the HTTP-01 challenge) for the application's domain, with the contact email you enter. The email is stored locally with nothing else about the certificate, and is not a secret. Ossiframe writes the site file itself and never reads, copies, logs or stores the private key or the certificate contents. The remote commands are fixed argument lists with a validated domain and email, and Certbot comes from the Ubuntu archive only. No new command returns a secret, and Doctor has none of these commands.
+## AI assistant data flow (optional)
+The assistant is not verified with a real provider key. Without a saved key, nothing below happens.
 - **Test connection.** In AI settings, **Test connection** is a user click that sends one fixed question ("Are you there?") to the saved provider. It sends no server data, runs no tool, needs no consent and keeps no conversation. Its result is a short message without the key or any provider error body.
-- **What leaves the machine.** Only when you click a copilot button or send a message, the app sends the selected context and the results of read-only tools to the provider you chose (Anthropic, OpenAI or Amazon Bedrock) over HTTPS, to that provider's fixed host. For Bedrock the host is `bedrock-runtime.<region>.amazonaws.com` for the region you saved; the region is validated to letters, digits and `-`, so the host cannot leave `amazonaws.com`, and the consent is per region. The Bedrock API key is sent only as a bearer token to that host, is limited by AWS to Bedrock actions, and is stored in the OS keychain like the other keys. The frontend cannot set a URL, a prompt template, a tool name or a command.
+- **What leaves the machine.** Only when you click an assistant button or send a message, the app sends the selected context and the results of read-only tools to the provider you chose (Anthropic, OpenAI or Amazon Bedrock) over HTTPS, to that provider's fixed host. For Bedrock the host is `bedrock-runtime.<region>.amazonaws.com` for the region you saved; the region is validated to letters, digits and `-`, so the host cannot leave `amazonaws.com`, and the consent is per region. The Bedrock API key is sent only as a bearer token to that host, is limited by AWS to Bedrock actions, and is stored in the OS keychain like the other keys. The frontend cannot set a URL, a prompt template, a tool name or a command.
 - **Consent.** Before the first request for a server and provider, a dialog shows what is sent. Nothing is sent until you accept. You can withdraw consent. You can view the exact data sent with each answer, and each answer lists its evidence sources.
 - **Redaction.** By default the connection address, server IPs and hostname are replaced with placeholders. The app never sends `.env` keys or values, database passwords, API keys, private keys, the SSH key path or the SSH username. Log lines get best-effort secret masking, and lines with authentication headers are dropped. Masking is pattern-based and can miss a secret.
 - **Logs.** Log tools (service logs, NGINX error log) are offered to the provider only after a separate consent choice, which is off by default.
 - **API key.** Stored only in the OS keychain, in the entry `ai-key:<provider>` under the app's service name. The IPC can set, check and delete a key but never read it. The key is loaded per request, sent only in the auth header, and never written to SQLite, logs, IPC responses or `Debug` output.
-- **Tools.** The app lists its tools explicitly. They are read-only operations run through the read-only executor. Doctor lists the `linux-inventory` and `linux-audit` operations. Deploy lists the `linux-inventory` operations. The copilot never runs a command it recommends and never creates, approves or runs a plan.
+- **Tools.** The app lists its tools explicitly. They are read-only operations run through the read-only executor. Doctor lists the `linux-inventory` and `linux-audit` operations. Deploy lists the `linux-inventory` operations. The assistant never runs a command it recommends and never creates, approves or runs a plan.
 - **No automatic requests.** Opening a page, connecting, finishing a scan, an operation failing or a timer never contacts a provider. A failed request is not retried.
 - **Limits per question.** 8 tool calls, 9 provider requests, 128 KiB sent, 60 s per request, 3 minutes in total. You can cancel at any time. Conversations stay in memory and are cleared on disconnect, Clear or exit.
 - **Untrusted content.** Context and tool results are sent marked as untrusted data. They cannot add tools or change limits.
+## Application HTTPS
+Enable HTTPS (Deploy; **implemented, not verified on a real server**) makes the server contact Let's Encrypt through Certbot, over the HTTP-01 challenge, for the application's domain and the contact email you enter. The email is stored locally with nothing else about the certificate, and is not a secret. Ossiframe writes the site file itself and never reads, copies, logs or stores the private key or the certificate contents. The remote commands are fixed argument lists with a validated domain and email, and Certbot comes from the Ubuntu archive only. No new command returns a secret, and Doctor has none of these commands.
 ## Opt-in tools
-Each tool below is excluded from Doctor (see [Doctor guarantees](#doctor-guarantees)), from the AI copilot and from the operation engine. Generated apps get each only through a generator flag. None is verified live yet.
+Each tool below is excluded from Doctor (see [Doctor guarantees](#doctor-guarantees)), from the AI assistant and from the operation engine. Generated apps get each only through a generator flag. Each is partly verified ([Compatibility](compatibility.md)).
 ### Interactive terminal (`ssh-terminal`)
 The one exception to "no generic shell over IPC".
-- **User-driven only.** A session is a PTY channel inside `ossiframe-ssh`, driven by the user's keystrokes and pastes. Modules, the operation engine and the AI copilot cannot write to it.
+- **User-driven only.** A session is a PTY channel inside `ossiframe-ssh`, driven by the user's keystrokes and pastes. Modules, the operation engine and the AI assistant cannot write to it.
 - **Not logged or stored.** Terminal input and output never go to logs, SQLite or IPC errors. Output reaches the webview only through the channel given to `terminal_open`.
 - **Bounded.** Limits apply to write and resize sizes, and to sessions per server and in total. Output is flow-controlled: at most 256 KiB may be sent to the view before xterm's write callbacks acknowledge it, and the SSH reader waits meanwhile.
 - **Lifetime.** Sessions close on disconnect, host identity change, server removal and app exit.
@@ -63,7 +64,7 @@ The one exception to "no generic shell over IPC".
 ### SSH filesystem (`ssh-filesystem`)
 The one exception to "no generic file access over IPC", and the second exception (after the terminal) to "remote work goes through the Core executor".
 - **SFTP, not shell.** A file session is an SFTP subsystem channel inside `ossiframe-ssh` on the existing connection. It sends typed SFTP requests (`russh-sftp`), runs as the SSH user, and never uses `sudo` or a shell command.
-- **User-driven only.** Only the Files page calls the `files_*` commands. The module registers no operations, so plans, the operation engine and the AI copilot cannot reach it. The Files page has no AI action.
+- **User-driven only.** Only the Files page calls the `files_*` commands. The module registers no operations, so plans, the operation engine and the AI assistant cannot reach it. The Files page has no AI action.
 - **Read-only by default.**
   - Write commands are compiled only with the module's `write` feature: Deploy, and generated apps with `--enable-file-write`.
   - Builds without the feature refuse read/write mode.
@@ -131,7 +132,7 @@ Limits:
 - Ossiframe does not roll back, does not run `dpkg --configure -a`, does not remove packages and never terminates apt, dpkg or a step unit.
 - Operation history stores bounded, best-effort redacted output and no secrets.
 ### Verification status
-- **Verified live:** one full base-stack install on a fresh Ubuntu 24.04 server, with the `sudo -n` preflight probe, the allowlisted package sources, the remote lock held and released, and every component verified. See [s04-infrastructure-provisioning.md](verification/s04-infrastructure-provisioning.md) and [s05-application-deployment.md](verification/s05-application-deployment.md) (one static app).
+- **Partly verified:** one full base-stack install on a fresh Ubuntu 24.04 server, with the `sudo -n` preflight probe, the allowlisted package sources, the remote lock held and released, and every component verified. See [s04-infrastructure-provisioning.md](verification/s04-infrastructure-provisioning.md) and [s05-application-deployment.md](verification/s05-application-deployment.md) (one static app).
 - **Pending:** recovery checks (verify-only re-run, UnknownOutcome reconcile after a disconnect, lock contention). See [known-limitations.md](known-limitations.md).
 ## Main threats and controls
 | Threat                             | Control                                                                                                                                              |
@@ -150,6 +151,5 @@ Limits:
 | Public database exposure           | Bind to localhost by default; Doctor flags public bindings                                                                                           |
 | Supply chain                       | Committed lockfiles, `cargo audit`, pinned CI actions                                                                                                |
 | Leaky reports                      | Reports exclude secrets, key paths and the SSH username; "Omit connection address" is optional. Reports are not anonymized, so review before sharing |
-
 | Data sent to an AI provider        | Opt-in key; per server and provider consent; redaction; log consent off by default; user-triggered only; read-only tools; HTTPS to a fixed host      |
 Out of scope: malware already running as the user on the desktop; kernel-level isolation between hosted apps.

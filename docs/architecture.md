@@ -1,12 +1,94 @@
 # Architecture
 
-Ossiframe has three layers. Apps compose modules, and modules use the Core skeleton. Dependencies point one way: App → Modules → Core.
+Ossiframe has three layers. Apps compose modules, and modules use Core. Dependencies point one way: App → Modules → Core.
 
 - Decisions behind this page: [decisions/](decisions/README.md).
 - Trust boundaries and guarantees: [security.md](security.md).
 - Building, checks, the CLI and module development: [developer-guide.md](developer-guide.md).
 
+## System overview
+
+The app runs entirely on your computer. Its Rust backend talks to a server over SSH, and to an AI provider only when you use the optional assistant.
+
+```mermaid
+flowchart LR
+  subgraph PC["Your computer"]
+    direction TB
+    UI["<b>App UI</b><br/>React"]
+    subgraph RS["Rust backend (Tauri)"]
+      direction TB
+      MOD["<b>Modules</b><br/>read-only and opt-in"]
+      CORE["<b>Core</b><br/>typed commands, executor,<br/>SSH, operation engine"]
+    end
+    DB[("<b>SQLite</b><br/>profiles, host keys,<br/>operation history")]
+    KC[("<b>OS keychain</b><br/>passwords, passphrases,<br/>AI keys")]
+  end
+  SRV["<b>Ubuntu server</b><br/>over SSH, no agent"]
+  AI["<b>AI provider</b><br/>optional"]
+  UI -- "typed IPC" --> MOD
+  MOD --> CORE
+  CORE -- "SSH, pinned host key" --> SRV
+  CORE --- DB
+  CORE --- KC
+  MOD -. "assistant only,<br/>after consent" .-> AI
+
+  classDef local stroke:#4f46e5,stroke-width:1.5px
+  classDef remote stroke:#b45309,stroke-width:1.5px,stroke-dasharray:5 3
+  class UI,MOD,CORE,DB,KC local
+  class SRV,AI remote
+```
+
+- Solid arrows are used by every app. The dotted arrow exists only in apps that include `ai-assistant`, and only when you click.
+- The UI never sends a program, a command line or a path. It calls typed commands, and Rust builds each remote command.
+- Nothing is installed on the server. Secrets stay in the keychain and are never written to SQLite or logs.
+
 ## Layers
+
+```mermaid
+flowchart TB
+  subgraph Apps["Apps"]
+    direction LR
+    Doctor["<b>Doctor</b><br/>read-only"]
+    Deploy["<b>Deploy</b>"]
+    Custom["<b>Your app</b><br/>from the starter template"]
+  end
+  subgraph Modules["Modules: compiled in, registered by each app"]
+    direction LR
+    subgraph RO["Read-only"]
+      direction LR
+      inv["linux-inventory"]
+      aud["linux-audit"]
+      mon["linux-monitoring"]
+      lgs["linux-logs"]
+      aia["ai-assistant"]
+    end
+    subgraph OPT["Opt-in: root, shell, files, ports"]
+      direction LR
+      prv["ubuntu-provisioning"]
+      adp["app-deploy"]
+      trm["ssh-terminal"]
+      fsy["ssh-filesystem"]
+      tnl["ssh-tunnel"]
+    end
+  end
+  CORE["<b>Core</b><br/>ossiframe-core<br/>ossiframe-ssh<br/>ossiframe-desktop<br/>@ossiframe/ui · @ossiframe/client"]
+  Doctor --> RO
+  Deploy --> RO
+  Deploy --> OPT
+  Custom -. "any selection" .-> Modules
+  Modules --> CORE
+
+  classDef app stroke:#4f46e5,stroke-width:1.5px
+  classDef ro stroke:#15803d,stroke-width:1.2px
+  classDef opt stroke:#b45309,stroke-width:1.2px
+  classDef core stroke:#475569,stroke-width:1.2px
+  class Doctor,Deploy,Custom app
+  class inv,aud,mon,lgs,aia ro
+  class prv,adp,trm,fsy,tnl opt
+  class CORE core
+```
+
+Doctor registers five modules and Deploy registers eight. Deploy also uses `app-deploy` through its commands, and does not include `linux-audit`. Generated apps register the modules you select.
 
 | Layer           | Contents                                                                                                                      |
 | --------------- | ----------------------------------------------------------------------------------------------------------------------------- |
@@ -88,9 +170,9 @@ Source: `dependencies` in each module manifest (`modules/*/src/lib.rs`, `example
 | `linux-audit`         | 8 scan steps, reports (`audit_build_report`, `audit_save_report`)                                                                     | none                                                 |
 | `linux-monitoring`    | Live CPU, memory, disk, network and process metrics                                                                                   | none                                                 |
 | `linux-logs`          | Journal and log reads with live tail, `logs_save`                                                                                     | none                                                 |
-| `ai-assistant`        | Optional bring-your-own-key assistant, 10 `ai_*` commands                                                                             | none                                                 |
+| `ai-assistant`        | Optional bring-your-own-key assistant, 11 `ai_*` commands                                                                             | none                                                 |
 | `ubuntu-provisioning` | Preflight, plan and install of a base stack; runs as root through `sudo -n`                                                           | `--enable-provisioning`                              |
-| `app-deploy`          | 14 `app_*` commands: create, deploy, roll back, remove applications                                                                   | `--enable-app-deploy` (with `--enable-provisioning`) |
+| `app-deploy`          | 19 `app_*` commands: create, deploy, roll back, remove, HTTPS, environment, releases                                                                   | `--enable-app-deploy` (with `--enable-provisioning`) |
 | `ssh-terminal`        | Interactive terminal, 6 `terminal_*` commands                                                                                         | `--enable-terminal`                                  |
 | `ssh-filesystem`      | SFTP browsing and transfers, 8 read and 5 write `files_*` commands                                                                    | `--enable-files`, writes need `--enable-file-write`  |
 | `ssh-tunnel`          | Local port forwarding on 127.0.0.1, 6 `tunnel_*` commands                                                                             | `--enable-tunnels`                                   |

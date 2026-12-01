@@ -4,7 +4,7 @@
 
 <h1 align="center">Ossiframe</h1>
 
-<p align="center"><strong>One foundation. Endless infrastructure tools.</strong></p>
+<p align="center"><strong>A local-first framework for desktop apps that manage Linux servers over SSH.</strong></p>
 
 <p align="center">
   <a href="https://shojibur.github.io/Ossiframe/"><strong>Documentation</strong></a> ·
@@ -13,21 +13,32 @@
   <a href="#download">Download</a>
 </p>
 
-Ossiframe is an open-source (MIT), local-first framework for building desktop apps that manage Linux servers over SSH. It gives you the parts every such app needs: SSH connections with host key pinning, credentials in the OS keychain, a typed remote execution layer, an operation model that handles unknown outcomes, compile-time modules and a shared UI.
+Ossiframe is an open-source (MIT) framework for building desktop apps that manage Linux servers over SSH. It provides what such an app needs: SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI.
 
-It is a framework first. Two applications are built on it and show what it can do:
+Two apps are built on it:
 
 - **Ossiframe Doctor** discovers, audits and diagnoses servers. It is read-only and works on servers Deploy never touched.
 - **Ossiframe Deploy** provisions Ubuntu servers and deploys applications after you approve a plan.
 
-You can also generate your own app from the starter template, choose modules, and add your own modules without changing Core.
+You can also generate your own app from the starter template, choose its modules, and add modules of your own without changing Core.
+
+## Download
+
+**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)** is the first release.
+
+- **Platform:** macOS on Apple Silicon (M1 or later). There are no builds for Intel Macs, Windows or Linux desktops.
+- **Servers:** Ubuntu 24.04 LTS, reached over SSH.
+- **Files:** a `.dmg` and an `.app.zip` for Doctor and for Deploy, and `SHA256SUMS`. Check the download with `shasum -a 256 -c SHA256SUMS --ignore-missing`.
+- **First launch:** the build is ad-hoc signed and not notarized, so macOS says "Apple could not verify…". The [install guide](docs/install.md) shows how to open it.
+
+To build from source instead, see the [developer quick start](#developer-quick-start).
 
 ## Principles
 
-- **Local-first.** No backend, account, subscription or AI provider is required. Apps you host keep running if Ossiframe is closed or uninstalled.
+- **Local-first.** There is no backend, account or subscription. Server profiles and history stay in a local SQLite file, and secrets in the OS keychain. The optional AI assistant is the only feature that contacts an outside service: it sends data to the provider you choose, with your own key, only when you click and after you consent. Apps you host keep running if Ossiframe is closed or uninstalled.
 - **SSH and native tools.** Servers need only SSH and standard Ubuntu tools. Nothing is installed as an agent.
 - **Typed, not shell strings.** The frontend calls intent-level commands. Rust builds each remote command from a program, arguments and a privilege.
-- **Explicit opt-ins.** Root access, terminal, file transfer, tunnels and application deployment are off unless an app turns them on.
+- **Explicit opt-ins.** Root access, the terminal, file transfer, tunnels and application deployment are off unless an app turns them on. A generated app needs a `--enable-*` flag for each.
 - **Read-only Doctor.** Doctor registers no mutating or privileged command. [Security](docs/security.md) lists the guarantees.
 
 ## Screenshots
@@ -56,45 +67,34 @@ More screenshots are on the [Doctor](https://shojibur.github.io/Ossiframe/doctor
 ## Architecture
 
 ```mermaid
-flowchart TB
-  subgraph Apps["Applications"]
-    direction LR
-    Doctor["Ossiframe Doctor<br/>read-only"]
-    Deploy["Ossiframe Deploy"]
-    Custom["Your app<br/>from the starter template"]
+flowchart LR
+  subgraph PC["Your computer"]
+    direction TB
+    UI["<b>App UI</b><br/>React"]
+    subgraph RS["Rust backend (Tauri)"]
+      direction TB
+      MOD["<b>Modules</b><br/>read-only and opt-in"]
+      CORE["<b>Core</b><br/>typed commands, executor,<br/>SSH, operation engine"]
+    end
+    DB[("<b>SQLite</b><br/>profiles, host keys,<br/>operation history")]
+    KC[("<b>OS keychain</b><br/>passwords, passphrases,<br/>AI keys")]
   end
+  SRV["<b>Ubuntu server</b><br/>over SSH, no agent"]
+  AI["<b>AI provider</b><br/>optional"]
+  UI -- "typed IPC" --> MOD
+  MOD --> CORE
+  CORE -- "SSH, pinned host key" --> SRV
+  CORE --- DB
+  CORE --- KC
+  MOD -. "assistant only,<br/>after consent" .-> AI
 
-  subgraph Modules["Modules (compile-time, registered explicitly)"]
-    direction LR
-    inv["linux-inventory"]
-    audit["linux-audit"]
-    mon["linux-monitoring"]
-    logs["linux-logs"]
-    ai["ai-assistant"]
-    prov["ubuntu-provisioning"]
-    app["app-deploy"]
-    term["ssh-terminal"]
-    fs["ssh-filesystem"]
-    tun["ssh-tunnel"]
-  end
-
-  subgraph SDK["Shared SDK"]
-    direction LR
-    core["ossiframe-core<br/>contracts, executor"]
-    ssh["ossiframe-ssh<br/>russh, host keys"]
-    desktop["ossiframe-desktop<br/>SQLite, keychain, IPC"]
-    ui["@ossiframe/ui and @ossiframe/client"]
-  end
-
-  Doctor --> inv & audit & mon & logs & ai
-  Deploy --> inv & mon & logs & ai & prov & app & term & fs & tun
-  Custom -. "any selection" .-> Modules
-  Modules --> SDK
+  classDef local stroke:#4f46e5,stroke-width:1.5px
+  classDef remote stroke:#b45309,stroke-width:1.5px,stroke-dasharray:5 3
+  class UI,MOD,CORE,DB,KC local
+  class SRV,AI remote
 ```
 
-Source: `apps/*/src-tauri/src/lib.rs`, `apps/*/src/modules.ts` and `cargo run -p ossiframe-cli -- list`.
-
-Apps compose modules, and modules use the shared SDK. The SDK never depends on a module or an app, and Doctor and Deploy never depend on each other. Details, cargo features and the request path: [docs/architecture.md](docs/architecture.md).
+Apps compose modules, and modules use the shared SDK. The SDK never depends on a module or an app, and Doctor and Deploy never depend on each other. The layers, cargo features and the request path are in [docs/architecture.md](docs/architecture.md).
 
 ## Modules
 
@@ -106,7 +106,7 @@ Apps compose modules, and modules use the shared SDK. The SDK never depends on a
 | `linux-logs`          | Journal and log reads with live tail                    | none                                    |
 | `ai-assistant`        | Optional bring-your-own-key assistant                   | none                                    |
 | `ubuntu-provisioning` | Plan and install a base stack as root through `sudo -n` | `--enable-provisioning`                 |
-| `app-deploy`          | Create, deploy, roll back and remove applications       | `--enable-app-deploy`                   |
+| `app-deploy`          | Create, deploy, roll back and remove applications       | `--enable-app-deploy` (needs `--enable-provisioning`) |
 | `ssh-terminal`        | Interactive terminal                                    | `--enable-terminal`                     |
 | `ssh-filesystem`      | SFTP file browser and transfers                         | `--enable-files`, `--enable-file-write` |
 | `ssh-tunnel`          | Local port forwarding                                   | `--enable-tunnels`                      |
@@ -148,10 +148,6 @@ To use the apps you need an Ubuntu 24.04 LTS server that you can reach over SSH 
 
 Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan, so use it only on servers you can rebuild.
 
-## Download
-
-**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)** is published: macOS on Apple Silicon only, with a `.dmg` and an `.app.zip` for Doctor and for Deploy, and a `SHA256SUMS` file. Check each download with `shasum -a 256 -c SHA256SUMS --ignore-missing` and follow [Install](docs/install.md). The build is ad-hoc signed and not notarized, so macOS says "Apple could not verify…" on first launch; the install guide shows how to open it. To build from source instead, use the quick start above.
-
 ## Documentation
 
 The documentation is published at **<https://shojibur.github.io/Ossiframe/>**. The same pages are in [docs/](docs/README.md).
@@ -170,7 +166,9 @@ The documentation is published at **<https://shojibur.github.io/Ossiframe/>**. T
 
 ## Status
 
-Ossiframe v0.1.0 is the first release, and it is early software. Doctor (discovery, audit, monitoring and journal logs), generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers, and parts of Deploy's Files, Tunnels and Terminal ran too. Other features are not verified live. Release builds are for macOS on Apple Silicon; a Windows build check exists in CI, but Windows is not supported. See [docs/known-limitations.md](docs/known-limitations.md) and the evidence in [docs/verification/](docs/verification/).
+v0.1.0 is early software. On a real Ubuntu 24.04 server, Doctor's discovery and audit, generated apps and the provisioning preflight are verified. One provisioning install and one static-site deployment ran, and parts of Monitoring, Logs, Files, Tunnels and the Terminal ran too. The rest is implemented but has not run on a real server, including the AI assistant, HTTPS and Laravel deployment. Windows is not supported: CI builds the apps for Windows x64, but they have never been run there.
+
+[Known limitations](docs/known-limitations.md) lists what is open, [Compatibility](docs/compatibility.md) lists what was tested where, and the evidence is in [docs/verification/](docs/verification/).
 
 ## Project
 

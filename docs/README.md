@@ -7,7 +7,7 @@ Each topic has one owning document. Other documents link to it instead of repeat
 | Document                                     | Purpose                                                                                      |
 | -------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | [install.md](install.md)                     | Download, verify and open the release builds. Data locations and uninstall                   |
-| [user-guide.md](user-guide.md)               | Using Doctor and Deploy, opt-in tools, the AI copilot, server prerequisites, troubleshooting |
+| [user-guide.md](user-guide.md)               | Using Doctor and Deploy, opt-in tools, the AI assistant, server prerequisites, troubleshooting |
 | [known-limitations.md](known-limitations.md) | What is not supported and what is not verified on a real server                              |
 | [compatibility.md](compatibility.md)         | What was tested where, with links to evidence                                                |
 

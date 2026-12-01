@@ -1,16 +1,16 @@
 # User guide
-How to use Ossiframe Doctor and Ossiframe Deploy. Status words follow [known-limitations.md](known-limitations.md): features marked **Not verified** are implemented but have not been run on a real server.
+How to use Ossiframe Doctor and Ossiframe Deploy. A feature marked **Not verified** is implemented but has not run on a real server. The status words are explained in [Compatibility](compatibility.md).
 - **Doctor** reads a server and reports on it. It cannot change the server. See [security.md](security.md#doctor-guarantees).
 - **Deploy** installs base software and deploys applications, after you approve a plan. It also has Monitoring, Logs, Terminal, Files and Tunnels.
-Both apps keep everything on your computer. They need no account.
+Both apps keep their data on your computer and need no account. The only outside service they contact is the AI provider you choose, if you set up the optional assistant.
 ## Install and first run
-Download, verify and open an app as described in [install.md](install.md). Builds are for macOS on Apple Silicon. The first launch of an ad-hoc signed build needs **Open Anyway** in System Settings.
+Download, verify and open an app as described in [install.md](install.md). Builds are for macOS on Apple Silicon. The first launch needs **Open Anyway** in System Settings, because the build is not notarized.
 ## Server prerequisites
 <!-- #region server-prerequisites -->
 | Need                    | For                                                                                          |
 | ----------------------- | -------------------------------------------------------------------------------------------- |
 | Ubuntu 24.04 LTS        | Everything. Ubuntu 26.04 is not verified.                                                    |
-| SSH access with a key   | Connecting. Password login is implemented but **Not verified**.                              |
+| SSH access with a key   | Connecting. Password login is implemented but not verified.                                  |
 | Passwordless sudo       | Deploy provisioning and application deployment only. Doctor needs no sudo.                   |
 | SFTP subsystem          | Files. OpenSSH on Ubuntu enables it by default.                                              |
 | `AllowTcpForwarding`    | Tunnels. If sshd sets it to `no`, tunnels are refused.                                       |
@@ -27,7 +27,7 @@ Passwordless sudo is root-equivalent. Use it only on servers you control.
    - **Authentication**: **Private key file** or **Password**. For a key, choose one of the private key files found in `~/.ssh` on your computer, or choose **Other path…** and type an absolute path or `~/…`. Only the file names are listed; Ossiframe never reads or sends the key itself here, and the file stays where it is.
 2. Select the server and connect. The app asks for the password or key passphrase. Tick **Save in the OS keychain after a successful login** to avoid being asked next time.
 Secrets are stored only in the macOS login keychain, never in the app's database. Changing authentication deletes the saved secret. Changing the host or port disconnects the server and removes its pinned host key, so you verify the fingerprint again. Removing a server deletes its profile, pinned key and saved secret from your computer. It does not touch the server.
-Encrypted keys (passphrase prompt) and the changed-host-key flow are **Not verified** live (release blockers).
+Encrypted keys (the passphrase prompt) and the changed-host-key flow have not been run on a real server.
 <!-- #endregion add-a-server -->
 ## Trust a host key
 <!-- #region trust-a-host-key -->
@@ -55,7 +55,7 @@ Provisioning installs the base stack: NGINX, PHP 8.3 with PHP-FPM, Composer, MyS
 4. **Approve.** Choose **Review and approve…** and confirm. Approving starts changes on the server. Ossiframe runs only the plan you reviewed.
 5. **Operation.** Shows progress and the result of each step. History and Operation stay readable while disconnected.
 6. **History.** Lists past operations and their recorded details.
-**Verified live:** one full install on a fresh Ubuntu 24.04 server ([s04](verification/s04-infrastructure-provisioning.md)). Recovery paths are **Not verified**.
+**Partly verified:** one full install ran on a fresh Ubuntu 24.04 server ([s04](verification/s04-infrastructure-provisioning.md)). The recovery paths have not run.
 ### Unknown outcome
 If the connection drops during an operation, Ossiframe cannot know whether the remote command finished. The operation becomes **Unknown outcome**. It is never retried automatically. On the Operation tab:
 - **Reconcile** reads the server and reports what it can prove.
@@ -100,15 +100,15 @@ The **Environment** tab reads the app's `.env` from the server each time. Values
 - Deployments are manual. Each one needs your approval.
 ### Settings and removal
 The **Repository** tab changes the branch, or the URL within the same host and access type. The **Settings** tab has the danger zone: **Remove application**, with optional, permanent choices to drop the database and its user and to delete the application files and Linux user. Type the application's slug to confirm.
-**Verified live:** one static site ([s05](verification/s05-application-deployment.md)). Laravel with a database, private repositories, redeploy, rollback and removal are **Not verified** (release blockers).
+**Partly verified:** one static site ran ([s05](verification/s05-application-deployment.md)). Laravel with a database, private repositories, redeploy, rollback and removal have not.
 <!-- #endregion deploy-applications -->
 ## Opt-in tools
 <!-- #region opt-in-tools -->
-These tools are in Deploy. Doctor does not include Terminal, Files or Tunnels. All are **Not verified** live. See [security.md](security.md#opt-in-tools) for the safety design.
+These tools are in Deploy. Doctor has Monitoring and Logs but not Terminal, Files or Tunnels. Each is only partly verified: [Compatibility](compatibility.md) lists what ran. [Security](security.md#opt-in-tools) describes the safety design.
 ### Monitoring
-Live CPU, load, memory, disk, network and process figures, polled at 2, 5, 10 or 30 seconds. Polling pauses when the page is hidden. History stays in memory. Process CPU is approximate. In Doctor too.
+Live CPU, load, memory, disk, network and process figures, polled at 2, 5, 10 or 30 seconds. Polling pauses when the page is hidden. History stays in memory. Process CPU is approximate. Doctor has this page too.
 ### Logs
-Choose a source (Journal, NGINX access, NGINX error, PHP-FPM, MySQL error), set filters, and choose **Load**. **Live tail** follows new lines. You can copy lines or save them. The buffer keeps the newest 5,000 lines. Lines are read with your SSH user's permissions, so a source can show "Log not available" with a hint about the `adm` or `systemd-journal` group. Logs can contain sensitive data. In Doctor too.
+Choose a source (Journal, NGINX access, NGINX error, PHP-FPM, MySQL error), set filters, and choose **Load**. **Live tail** follows new lines. You can copy lines or save them. The buffer keeps the newest 5,000 lines. Lines are read with your SSH user's permissions, so a source can show "Log not available" with a hint about the `adm` or `systemd-journal` group. Logs can contain sensitive data. Doctor has this page too.
 ### Terminal
 **Open terminal** gives you a shell on the server over the existing SSH connection. It runs whatever you type, as your SSH user. It does not use plans or approval, and Ossiframe does not track what you change. Pasting several lines asks for confirmation first. Sessions close on disconnect or when the host key changes.
 ### Files
@@ -124,15 +124,16 @@ A tunnel forwards a port on your computer to a destination reached through the s
 - **Tunnels are not read-only.** A database or admin client used through a tunnel can change the remote service, and Ossiframe does not see or track that traffic.
 - Tunnels do not start automatically and do not reconnect. They stop when the server disconnects or the app exits.
 <!-- #endregion opt-in-tools -->
-## AI copilot (optional)
-<!-- #region ai-copilot-optional -->
-The copilot is off until you add a provider key. It needs your own key for Anthropic, OpenAI or Amazon Bedrock. There is no Ossiframe account or service.
-1. Open the AI settings, choose the provider, a model and paste your API key. The key goes into the macOS keychain and is not shown again. For **Amazon Bedrock**, create a Bedrock API key in the AWS console, enter your AWS region (for example `us-east-1`) and a model or inference profile id that is enabled for your account and supports tool use. Requests go to `bedrock-runtime.<region>.amazonaws.com`, and consent is asked again if you change the region. Bedrock support is implemented and **not verified** with a real key. After saving, **Test connection** sends one fixed question (no server data, no tools) and tells you whether the key, region and model work. The model field suggests ids but accepts any.
+## AI assistant (optional)
+<!-- #region ai-assistant-optional -->
+The assistant is off until you add a provider key. It works with your own key for Anthropic, OpenAI or Amazon Bedrock. Ossiframe has no account or AI service of its own.
+1. Open the AI settings, choose the provider and a model, and paste your API key. The key goes into the macOS keychain and is not shown again. **Test connection** sends one fixed question, with no server data and no tools, and tells you whether the key, region and model work. The model field suggests ids but accepts any.
+   - **Amazon Bedrock** needs a Bedrock API key from the AWS console, an AWS region such as `us-east-1`, and a model or inference profile id that is enabled in your account and supports tool use. Requests go to `bedrock-runtime.<region>.amazonaws.com`, and consent is asked again if you change the region.
 2. The first time you ask something for a server, a consent dialog lists what is sent. Options: **Hide server address and hostname** (on by default) and **Also allow service and NGINX logs** (off by default, because logs can contain sensitive data). Nothing is sent until you choose **Accept**.
 3. Use **Analyze with AI** or the assist buttons, or ask a question.
-What is sent: the context you chose, and results of read-only checks the AI asks Ossiframe to run. Not sent: `.env` values, database passwords, API keys, private keys, the SSH key path, or the SSH username. Secret masking in log lines is best effort and can miss a secret. Opening a page or finishing a scan never contacts a provider. The copilot never runs commands it suggests. Full details: [security.md](security.md#ai-copilot-data-flow-optional).
-**Not verified** with a real provider key ([known limitations](known-limitations.md)).
-<!-- #endregion ai-copilot-optional -->
+What is sent: the context you chose, and results of read-only checks the AI asks Ossiframe to run. Not sent: `.env` values, database passwords, API keys, private keys, the SSH key path, or the SSH username. Secret masking in log lines is best effort and can miss a secret. Opening a page or finishing a scan never contacts a provider. The assistant never runs commands it suggests. Full details: [security.md](security.md#ai-assistant-data-flow-optional).
+The assistant is **not verified** with a real provider key for any of the three providers ([known limitations](known-limitations.md)).
+<!-- #endregion ai-assistant-optional -->
 ## Troubleshooting
 <!-- #region troubleshooting -->
 | Symptom | What to do |
@@ -140,7 +141,7 @@ What is sent: the context you chose, and results of read-only checks the AI asks
 | **Host key changed** dialog | The server presented a different key than the pinned one. Check why (reinstall, new server at the same address, or interception). Replace the pinned key only if you know the cause. |
 | Preflight says sudo needs a password | Deploy uses only passwordless sudo. Configure `NOPASSWD` for the SSH user, knowing it is root-equivalent, or use another user. |
 | Preflight says the user may not run sudo | Use a user with passwordless sudo. |
-| Keychain error, or a prompt that does not appear | The login keychain may be locked. Unlock it in Keychain Access and try again. Not verified on a downloaded build. |
+| Keychain error, or a prompt that does not appear | The login keychain may be locked. Unlock it in Keychain Access and try again. |
 | Logs show "Log not available" with a permission hint | Add the SSH user to the `adm` group (files) or `adm` or `systemd-journal` (journal), then reconnect. Ossiframe does not use sudo for logs. |
 | A tunnel is refused ("the server does not allow port forwarding") | `AllowTcpForwarding` is `no` in the server's sshd configuration. Change it on the server, or do not use tunnels there. |
 | Files cannot open | The server must provide the SFTP subsystem for your SSH user. |
