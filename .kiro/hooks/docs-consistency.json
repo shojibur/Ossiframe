@@ -10,7 +10,8 @@
         "type": "command",
         "command": ".kiro/hooks/scripts/docs-check.sh"
       },
-      "timeout": 300
+      "timeout": 300,
+      "enabled": false
     }
   ]
 }

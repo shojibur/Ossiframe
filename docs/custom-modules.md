@@ -1,6 +1,6 @@
 # Custom modules
 
-Write a module of your own and add it to a generated app, without changing Core.
+Write your own module for a generated app without changing Core.
 
 ## Tutorial
 

@@ -1,21 +1,21 @@
 # Design System
-A compact, desktop-style interface for developers, shared by Doctor, Deploy and generated apps. The shared components live in `@ossiframe/ui` (`packages/ui`); module pages live in each module's `ui/` folder.
+A compact desktop interface shared by Doctor, Deploy and generated apps. Shared components live in `@ossiframe/ui` (`packages/ui`); module pages live in each module's `ui/` folder.
 ## Rules
-- Layout: resizable left sidebar (server selector, quick switcher, grouped pages, theme menu), a page header with the server, connection state and actions, then the page. Pages that share a `section` appear as one sidebar entry with tabs.
-- Dense, readable tables and key-value panels. Consistent spacing (4 px scale). System font; monospace for commands, paths, host keys and output.
-- Light and dark themes from shared tokens. The default follows the OS.
-- Status always uses icon plus label, not color alone. Text meets WCAG AA contrast (see below).
-- Distinct, honest states: loading, empty, disconnected, unavailable, failed, stale (with age).
-- Never show success before the result is verified. Show the real exit code and stderr excerpt on failure.
+- Layout: resizable left sidebar (server selector, quick switcher, grouped pages, theme menu), a page header with server, connection state and actions, then the page. Pages sharing a `section` form one sidebar entry with tabs.
+- Dense tables and key-value panels, 4 px spacing scale, system font, monospace for commands, paths, host keys and output.
+- Light and dark themes from shared tokens; the default follows the OS.
+- Status uses icon plus label, never color alone. Text meets WCAG AA contrast (see below).
+- Distinct states: loading, empty, disconnected, unavailable, failed, stale (with age).
+- Never show success before the result is verified. On failure show the real exit code and a stderr excerpt.
 - Mutations show the plan before approval. Destructive actions sit in a separate danger zone and need typed confirmation.
-- Remote output is rendered as text, never as HTML.
-- Keyboard navigation and visible focus throughout. No heavy animations; transitions stay at or under 120 ms and respect reduced motion.
+- Render remote output as text, never HTML.
+- Keyboard navigation and visible focus throughout. Transitions stay at or under 120 ms and respect reduced motion.
 - Do not copy Ploi or Forge layouts, names, icons or assets.
 ## Stack
-React 19, TypeScript, Tailwind CSS 4 (a dev dependency of each app, through `@tailwindcss/vite`), Radix dialog and dropdown menu primitives, `lucide-react` icons, `class-variance-authority`, `clsx` and `tailwind-merge`. Everything except Tailwind lives in `packages/ui`; apps use `icons` re-exported from `@ossiframe/ui`. There is no shadcn/ui, no Storybook and no chart library. The terminal (`@xterm/xterm`) is a dependency of the app that includes `ssh-terminal` (Deploy).
+React 19, TypeScript, Tailwind CSS 4 (a dev dependency of each app, through `@tailwindcss/vite`), Radix dialog and dropdown menu primitives, `lucide-react` icons, `class-variance-authority`, `clsx` and `tailwind-merge`. All but Tailwind live in `packages/ui`; apps use `icons` re-exported from `@ossiframe/ui`. There is no shadcn/ui, Storybook or chart library. `@xterm/xterm` is a dependency of the app that includes `ssh-terminal` (Deploy).
 
 ## Tokens
-Defined in `packages/ui/src/theme.css` on `:root` and `[data-theme="dark"]`, mapped to Tailwind colors (`bg-surface`, `text-fg-muted`, `border-border` and so on).
+Defined in `packages/ui/src/theme.css` on `:root` and `[data-theme="dark"]`, mapped to Tailwind colors (`bg-surface`, `text-fg-muted`, `border-border`).
 
 | Token                          | Light                                      | Dark                                       | Use                     |
 | ------------------------------ | ------------------------------------------ | ------------------------------------------ | ----------------------- |
@@ -32,11 +32,11 @@ Defined in `packages/ui/src/theme.css` on `:root` and `[data-theme="dark"]`, map
 | `ok`, `warn`, `danger`, `info` | `#1a7f37`, `#9a6700`, `#c62828`, `#0b63ce` | `#3fb950`, `#d29922`, `#f26d6a`, `#5ea8ff` | Status                  |
 | `focus`                        | `#4f5bd5`                                  | `#8b93f2`                                  | Focus ring              |
 
-Type scale (Tailwind `text-*`): `label` 12 px, `body` 13 px (base), `section` 14 px, `title` 18 px, `heading` 20 px, `metric` 24 px. Radii: `sm` 4 px, `md` 6 px. `cn()` registers these text sizes with `tailwind-merge` so they are not dropped next to `text-<color>` classes.
+Type scale (Tailwind `text-*`): `label` 12 px, `body` 13 px (base), `section` 14 px, `title` 18 px, `heading` 20 px, `metric` 24 px. Radii: `sm` 4 px, `md` 6 px. `cn()` registers these sizes with `tailwind-merge` so they survive next to `text-<color>` classes.
 
-The theme setting (System, Light, Dark) is stored in `localStorage` under `ossiframe.theme` and applied as `data-theme` on `<html>`. The `dark:` variant follows that attribute.
+The theme setting (System, Light, Dark) is stored in `localStorage` as `ossiframe.theme` and applied as `data-theme` on `<html>`; the `dark:` variant follows it.
 ## Contrast
-WCAG 2 contrast ratios of the token pairs, computed from the values above. AA needs 4.5:1 for body text.
+WCAG 2 contrast ratios of the token pairs above. AA needs 4.5:1 for body text.
 
 | Pair                    | Light | Dark  |
 | ----------------------- | ----- | ----- |
@@ -53,7 +53,7 @@ WCAG 2 contrast ratios of the token pairs, computed from the values above. AA ne
 | `danger` on `surface`   | 5.62  | 6.49  |
 | `info` on `surface`     | 5.69  | 7.71  |
 
-Known gap: `border-strong` on `surface` is 1.48 (light) and 1.59 (dark), below the 3:1 WCAG 1.4.11 suggests for control boundaries. Inputs are identified by their labels and placeholders; raising the border contrast is a follow-up.
+Known gap: `border-strong` on `surface` is 1.48 (light) and 1.59 (dark), below the 3:1 that WCAG 1.4.11 suggests for control boundaries. Inputs are identified by labels and placeholders; raising the border contrast is a follow-up.
 ## Components (`@ossiframe/ui`)
 - **Primitives:** `Button`, `IconButton`, `Input`, `Select`, `Textarea`, `Checkbox`, `Field`, `Badge`, `Kbd`, `Shortcut`, `Mono`, `Code`, `Skeleton`.
 - **Layout:** `PageHeader`, `Section`, `Toolbar`, `Tabs`, `DataTable` (keyboard rows, `selectedKey`), `KeyValue`, `Metric`, `StatTile`, `IconChip`, `Meter`, `Panel`, `MetricChart` (optional `area` fill and `current` value), `ResizeHandle` and `useResizable`.
@@ -61,17 +61,17 @@ Known gap: `border-strong` on `surface` is 1.48 (light) and 1.59 (dark), below t
 - **States:** `LoadingState`, `EmptyState`, `DisconnectedState`, `UnavailableState`, `ErrorState`.
 - **Dialogs and menus:** `Dialog`, `ConfirmDialog`, `ConfirmRemoveDialog`, `HostKeyDialog`, `HostKeyChangedDialog`, `CredentialDialog`, `Menu` and its items.
 - **Operations:** `OperationHeader`, `StepList`, `StepOutput`, `VerificationTable` (passed, warning, failed, skipped, unknown), `ApprovalLayout` (ordered disclosure sections, collapsed technical details).
-- **Shell:** `ServerWorkspace` (props `title`, `pages`, `welcome`, `onConnected`, children), `ServerForm`, `useWorkspaceNav` and `PageLink` for links between pages, `AssistProvider` and `AssistButton` for the optional AI panel.
+- **Shell:** `ServerWorkspace` (props `title`, `pages`, `welcome`, `onConnected`, children), `ServerForm`, `useWorkspaceNav` and `PageLink`, and `AssistProvider` and `AssistButton` for the optional AI panel.
 
 Module pages declare `ModuleUi` with optional `group`, `section`, `icon` and `offline`. `offline: true` keeps a page reachable while disconnected, for pages that show stored data or recovery guidance (provisioning Operation and History, Applications, Doctor Reports).
 
-The component gallery opens at `#gallery` in development builds only and is removed from production bundles.
-### Status colour, bars and tiles (S15)
-- `Meter` is a usage bar (`role="meter"`). It is accent below 75%, warning from 75% and danger from 90% (`levelOf` in `@ossiframe/ui`). Filesystems use 85% and 95%. The value is always also written as text, so colour is never the only signal.
-- `StatTile` is an icon chip, a label, a large value, an optional sub-line and an optional `Meter`. Use it for the headline numbers of a page. `Panel` is a bordered block for a group or a chart.
-- `Checkbox` is drawn with tokens (`.oss-checkbox` in `theme.css`), so it looks the same in light and dark. Align it with the first line of a row by giving its cell the same vertical padding as the text cells.
-- Monitoring opens with a health summary computed by `assess` (`modules/linux-monitoring/ui/health.ts`): CPU and memory 75% warn, 90% critical; swap 50% warn; filesystems 85% warn, 95% critical. Missing values are reported as not checked, never guessed.
-- The terminal uses a complete 16-colour palette for light and for dark, read from `data-theme`.
+The component gallery opens at `#gallery` in development builds only.
+### Status colour, bars and tiles
+- `Meter` is a usage bar (`role="meter"`): accent below 75%, warning from 75%, danger from 90% (`levelOf` in `@ossiframe/ui`); filesystems use 85% and 95%. The value is also written as text.
+- `StatTile` is an icon chip, label, large value, optional sub-line and optional `Meter`, for a page's headline numbers. `Panel` is a bordered block for a group or chart.
+- `Checkbox` is drawn with tokens (`.oss-checkbox` in `theme.css`), identical in light and dark. Give its cell the same vertical padding as text cells to align it with the first line.
+- Monitoring opens with a health summary from `assess` (`modules/linux-monitoring/ui/health.ts`): CPU and memory warn at 75%, critical at 90%; swap warns at 50%; filesystems warn at 85%, critical at 95%. Missing values are reported as not checked, never guessed.
+- The terminal uses a 16-colour palette for light and dark, read from `data-theme`.
 
 ## Keyboard
 | Keys                                           | Action                                                         |
@@ -84,17 +84,17 @@ The component gallery opens at `#gallery` in development builds only and is remo
 | Arrow Left/Right, Home, End on a resize handle | Resize the sidebar or the AI panel                             |
 | Esc                                            | Close dialogs and menus                                        |
 
-Global shortcuts are ignored while typing in inputs and in the terminal.
+Global shortcuts are ignored while typing in inputs or the terminal.
 ## Navigation
-Sidebar order follows `pages` in each app's `src/modules.ts`. Apps set grouping and titles, and may override icons; each module page ships a default icon, so generated apps get the same icons as Doctor and Deploy. The page components come from the modules.
+Sidebar order follows `pages` in each app's `src/modules.ts`. Apps set grouping, titles and icon overrides.
 - **Deploy:**
   - Overview
-  - Applications (shown while disconnected; a list, then per application the tabs Overview, Deploy, Repository, Releases, Environment and Settings)
-  - Provisioning (one entry with tabs Software, Preflight, Plan, Operation and History; Operation and History stay reachable while disconnected)
+  - Applications (shown while disconnected; a list, then per application the tabs Overview, Deploy, Repository, Releases, Environment, Settings)
+  - Provisioning (tabs Software, Preflight, Plan, Operation, History; Operation and History stay reachable while disconnected)
   - Monitoring, Logs, Files, Tunnels, Terminal, Assistant
 - **Doctor:**
   - Overview (the combined inventory and assessment page)
   - Audit group: Diagnostics, Security, Network, Services, Software, Reports (Reports stays reachable while disconnected)
   - Monitoring, Logs, Assistant
   - No "apply fix" actions.
-- **Generated apps:** one entry per page of each selected module. A page that another module replaces (`replaces`) is dropped.
+- **Generated apps:** one entry per page of each selected module, except pages another module replaces (`replaces`).

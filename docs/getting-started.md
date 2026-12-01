@@ -1,6 +1,6 @@
 # Getting started
 
-Ossiframe is a framework for local-first desktop apps that manage Linux servers over SSH. This page sets up a development checkout. To use the release builds of Doctor and Deploy instead, see [Downloads](./downloads.md).
+Set up a development checkout. For the release builds of Doctor and Deploy, see [Downloads](./downloads.md).
 
 ## Prerequisites
 
@@ -20,7 +20,7 @@ Ossiframe is a framework for local-first desktop apps that manage Linux servers 
 
 ## Next steps
 
-- [Architecture](./architecture.md): layers, crates and how a request reaches the server.
-- [Modules](./modules.md): what each module does and which ones need an opt-in flag.
+- [Architecture](./architecture.md): layers, crates and request flow.
+- [Modules](./modules.md): what each module does and which need an opt-in flag.
 - [CLI reference](./cli.md): every generator command and flag.
-- [Custom modules](./custom-modules.md): write a module of your own.
+- [Custom modules](./custom-modules.md): write your own module.

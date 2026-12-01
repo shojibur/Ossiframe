@@ -1,6 +1,6 @@
 # Product Requirements
 
-Detailed acceptance criteria live in each Kiro spec. This page lists product-level requirements and the full capability roadmap. The first release delivers a working subset; the rest is built progressively.
+Acceptance criteria live in each Kiro spec. This page lists product-level requirements and the capability roadmap. The first release delivers a subset; the rest is built progressively.
 
 ## Framework (Core, modules, generator)
 
@@ -15,23 +15,23 @@ Detailed acceptance criteria live in each Kiro spec. This page lists product-lev
 
 ## Ossiframe Deploy
 
-| Capability | First release | Later |
-|---|---|---|
-| Custom VPS onboarding (host, port, user, auth) | Yes | Provider APIs (DigitalOcean, Hetzner, AWS, Vultr, Linode) |
-| Ubuntu 24.04 provisioning with preflight and plan | Yes | Ubuntu 26.04 once verified; Debian |
-| NGINX | Yes | Redirects, aliases, WebSockets |
-| PHP-FPM + Composer (distro PHP) | Yes | Multiple PHP versions and extension management |
-| MySQL | Yes | PostgreSQL, Redis |
-| Laravel, generic PHP and static apps: dedicated user, FPM pool, vhost, database, `.env` | Yes | WordPress, Node.js, Python, containers |
-| Git deployment (public and private repos with deploy keys), releases and rollback, history, lock, health check | Yes | CI/webhook triggers |
-| Migrations with explicit approval | Yes | |
-| SSL certificates, cronjobs, queue workers, scheduler | | Yes |
-| Services, firewall, SSH keys, system users | | Yes |
-| Monitoring and logs | Yes | |
-| Configuration editing, backups | | Yes |
-| Integrated terminal, SFTP files, local SSH tunnels (opt-in) | Yes | |
+| Capability                                                                                                     | First release | Later                                                     |
+| -------------------------------------------------------------------------------------------------------------- | ------------- | --------------------------------------------------------- |
+| Custom VPS onboarding (host, port, user, auth)                                                                 | Yes           | Provider APIs (DigitalOcean, Hetzner, AWS, Vultr, Linode) |
+| Ubuntu 24.04 provisioning with preflight and plan                                                              | Yes           | Ubuntu 26.04 once verified; Debian                        |
+| NGINX                                                                                                          | Yes           | Redirects, aliases, WebSockets                            |
+| PHP-FPM + Composer (distro PHP)                                                                                | Yes           | Multiple PHP versions and extension management            |
+| MySQL                                                                                                          | Yes           | PostgreSQL, Redis                                         |
+| Laravel, generic PHP and static apps: dedicated user, FPM pool, vhost, database, `.env`                        | Yes           | WordPress, Node.js, Python, containers                    |
+| Git deployment (public and private repos with deploy keys), releases and rollback, history, lock, health check | Yes           | CI/webhook triggers                                       |
+| Migrations with explicit approval                                                                              | Yes           |                                                           |
+| SSL certificates, cronjobs, queue workers, scheduler                                                           |               | Yes                                                       |
+| Services, firewall, SSH keys, system users                                                                     |               | Yes                                                       |
+| Monitoring and logs                                                                                            | Yes           |                                                           |
+| Configuration editing, backups                                                                                 |               | Yes                                                       |
+| Integrated terminal, SFTP files, local SSH tunnels (opt-in)                                                    | Yes           |                                                           |
 
-Servers are never tied to one runtime. Multiple runtime families and versions must be able to coexist.
+Servers are never tied to one runtime. Multiple runtime families and versions must coexist.
 
 ## Ossiframe Doctor
 

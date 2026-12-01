@@ -1,20 +1,16 @@
 # Modules
 
-A module is a trusted Rust crate that an app registers at compile time, with an optional UI folder. Modules depend only on Core and on the modules their manifest names. How modules fit into the layers is in [Architecture](./architecture.md#modules).
+A module is a trusted Rust crate, with an optional UI folder, that an app registers at compile time. It depends only on Core and the modules its manifest names ([Architecture](./architecture.md#modules)).
 
 ## What can you build with Ossiframe?
 
-Each recipe is a combination of existing modules. Its command generates an app with `ossiframe-cli` from an Ossiframe checkout ([Getting started](./getting-started.md) sets one up). An opt-in flag switches on a module that runs commands as root, opens a shell, moves files or forwards ports. An app generated without the flag cannot include that module ([opt-in modules](#opt-in-modules-in-generated-apps)).
-
-Each card shows two statuses. **Modules** is the status of the recipe's least verified module, taken from [Compatibility](./compatibility.md). **As generated** says whether an app generated from the recipe has run on a server. None has yet: the one generated app that ran on a real server used `linux-inventory` and the example `ports` module ([S02](./verification/s02-modules-and-generator.md)). Every command is checked against the real generator in both modes, which shows that it generates a project, not that the app works.
-
-Select a recipe to pick a generation mode, preview it with a dry run, and copy the commands. If nothing fits, follow the [custom module tutorial](./custom-modules.md).
+Each recipe combines existing modules and generates an app with `ossiframe-cli` from an Ossiframe checkout ([Getting started](./getting-started.md)). Modules that run commands as root, open a shell, move files or forward ports need an [opt-in flag](#opt-in-modules-in-generated-apps). **Modules** shows the least verified module's status from [Compatibility](./compatibility.md); **As generated** shows whether an app from the recipe has run on a server. Nothing fits? Follow the [custom module tutorial](./custom-modules.md).
 
 <RecipeGallery />
 
 ## What Ossiframe already does for you
 
-A server tool needs more than a list of commands. Most of the work is in the parts below. They are written and tested in this repository and shared by Doctor, Deploy and every generated app, so a new idea starts from them.
+Most of the work in a server tool is below the commands. Doctor, Deploy and every generated app share these parts.
 
 <div class="ossi-compare">
 <div class="ossi-compare-col">
@@ -47,7 +43,7 @@ A server tool needs more than a list of commands. Most of the work is in the par
 
 | The hard part | What Ossiframe already does | Details |
 | ------------- | --------------------------- | ------- |
-| SSH and host keys | Connects with SSH keys (password login is implemented but not verified). The first connection shows the fingerprint and sends nothing until you trust it, and a changed key blocks the connection before any credential is sent. | [Host keys](./security.md#host-keys) |
+| SSH and host keys | SSH key login (password login is implemented but not verified). The host key is checked during the key exchange: an unknown or changed key stops the connection before any credential or command is sent, until you trust it. | [Host keys](./security.md#host-keys) |
 | Credentials | Keeps passwords, key passphrases and AI keys in the OS keychain, never in the database, logs or IPC responses. The macOS login keychain is the only backend so far. The server form lists the private keys it finds in `~/.ssh` by file name. | [Credentials](./security.md#credentials) |
 | Running commands safely | A command is a program, fixed arguments, a privilege and a timeout. Core quotes every word, sends secrets over stdin and not on the command line, and returns bounded, redacted output. | [Request path](./architecture.md#request-path) |
 | Privilege | Commands run as the SSH user, as root through `sudo -n`, or as a named user. A read-only app gets an executor that refuses everything except the SSH user. | [Doctor guarantees](./security.md#doctor-guarantees) |
@@ -60,17 +56,17 @@ A server tool needs more than a list of commands. Most of the work is in the par
 
 </div>
 
-What is left to write for a new idea is small. The module that `ossiframe-cli new-module` generates is 77 lines of Rust, including its test, plus a 43-line page. It runs a fixed command, parses the output and shows it. You replace the command and the parser and shape the page. Code that runs is not the same as code that is verified: [Compatibility](./compatibility.md) says what has run on a real server.
+Code that runs is not code that is verified: [Compatibility](./compatibility.md) says what has run on a real server.
 
 ## Extend with custom modules
 
-These are ideas, not recipes. None is implemented or verified, and each needs a module you write. Each names the existing recipe it could start from. Start a module with `ossiframe-cli new-module <project> --id <id> --name "<Name>"`, and read [Custom modules](./custom-modules.md) for the contract and the safety rules. Read-only operations first; anything that changes a server needs its own opt-in flag and review.
+Ideas, not recipes: none is implemented, and each needs a module you write. Start with `ossiframe-cli new-module <project> --id <id> --name "<Name>"` and read [Custom modules](./custom-modules.md) for the contract and safety rules. Build read-only operations first; anything that changes a server needs its own opt-in flag and review.
 
 <ConceptList />
 
 ### Smaller ideas for a first module
 
-These need one or two read-only operations and a page. They are ideas too: none exists today, and whether the SSH user can read the data is a question for each server. Each was checked against the existing modules. Linux audit already reports pending security updates, how old the update data is and whether a reboot is required, so those are not ideas here, and the first idea adds only what it lacks. The `ports` example module (`examples/custom-module` in the repository) is a complete read-only module you can copy, and `--with-example-module` includes it in a generated app.
+Each needs one or two read-only operations and a page; whether the SSH user can read the data depends on the server. The `ports` example module (`examples/custom-module`) is a complete read-only module to copy, and `--with-example-module` adds it to a generated app.
 
 <ConceptList source="ideas" />
 

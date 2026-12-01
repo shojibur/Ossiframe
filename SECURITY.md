@@ -2,17 +2,17 @@
 
 ## Reporting a vulnerability
 
-Report vulnerabilities privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/shojibur/Ossiframe/security/advisories/new)). Do not open a public issue, pull request or discussion for a vulnerability.
+Report vulnerabilities privately through GitHub: open the repository's **Security** tab and choose **Report a vulnerability** ([direct link](https://github.com/shojibur/Ossiframe/security/advisories/new)). Do not open a public issue, pull request or discussion.
 
-Include the affected version or commit, the app (Doctor, Deploy, a generated app or the generator), steps to reproduce and the impact you expect. Do not include real server addresses, keys or passwords. If you need to show output, replace them first.
+Include the affected version or commit, the app (Doctor, Deploy, a generated app or the generator), steps to reproduce and the expected impact. Replace real server addresses, keys and passwords in any output.
 
-Ossiframe is maintained by volunteers. Reports are acknowledged and handled as time allows. There is no bug bounty.
+Ossiframe is maintained by volunteers. Reports are handled as time allows. There is no bug bounty.
 
 ## Supported versions
 
-| Version | Supported |
-| --- | --- |
-| 0.1.x | Yes |
+| Version         | Supported                        |
+| --------------- | -------------------------------- |
+| 0.1.x           | Yes                              |
 | Earlier commits | No. Update to the latest release |
 
 ## Scope
@@ -23,4 +23,4 @@ Out of scope: vulnerabilities in third-party dependencies (report them upstream;
 
 ## Security model
 
-What Ossiframe guarantees, and what it does not, is described in [docs/security.md](docs/security.md). Unverified behaviour is listed in [docs/known-limitations.md](docs/known-limitations.md).
+Guarantees and non-guarantees are in [docs/security.md](docs/security.md). Unverified behaviour is in [docs/known-limitations.md](docs/known-limitations.md).
