@@ -4,10 +4,12 @@ Builds are for macOS on Apple Silicon (M1 or later). Intel Macs, Linux and Windo
 - **Ossiframe Deploy**: installs base software on Ubuntu servers and deploys applications. It runs commands as root through passwordless sudo, on servers you approve.
 Both apps need no account, backend or subscription. After installing, see the [user guide](user-guide.md).
 ## 1. Download
-From the [v0.1.0 release](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0), under **Assets**, download:
-- `Ossiframe-Doctor_0.1.0_aarch64.dmg` or `Ossiframe-Doctor_0.1.0_aarch64.app.zip`
-- `Ossiframe-Deploy_0.1.0_aarch64.dmg` or `Ossiframe-Deploy_0.1.0_aarch64.app.zip`
-- `SHA256SUMS`, the SHA-256 checksum of every asset.
+| App | Disk image | Zip |
+| --- | --- | --- |
+| Ossiframe Doctor | [Ossiframe-Doctor_0.1.0_aarch64.dmg](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Doctor_0.1.0_aarch64.dmg) | [Ossiframe-Doctor_0.1.0_aarch64.app.zip](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Doctor_0.1.0_aarch64.app.zip) |
+| Ossiframe Deploy | [Ossiframe-Deploy_0.1.0_aarch64.dmg](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Deploy_0.1.0_aarch64.dmg) | [Ossiframe-Deploy_0.1.0_aarch64.app.zip](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Deploy_0.1.0_aarch64.app.zip) |
+
+Also download [`SHA256SUMS`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/SHA256SUMS), the SHA-256 checksum of every file.
 ## 2. Verify the download
 In the folder with the downloads:
 ```sh
@@ -36,7 +38,7 @@ xattr -dr com.apple.quarantine "/Applications/Ossiframe Doctor.app" "/Applicatio
 ```
 Only do this for files you verified against `SHA256SUMS`.
 
-**Not verified:** which of these two ways the maintainer used (the message above was seen; the Open Anyway steps are the standard macOS route and were not recorded step by step), the Privacy & Security wording on other macOS versions, the behaviour of a notarized build, and the keychain prompts on a downloaded build.
+**Not verified:** the Privacy & Security wording on other macOS versions, a notarized build, and the keychain prompts on a downloaded build.
 ## Keychain
 The apps store SSH key passphrases, passwords and optional AI keys only in your macOS login keychain, never in their database or logs. macOS may ask you to allow access the first time an app reads a saved secret. Choose **Always Allow** only if you trust the build you verified above.
 **Not verified:** whether an ad-hoc signed build asks again after each update.

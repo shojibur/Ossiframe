@@ -24,8 +24,6 @@ Doctor reads a server and reports on it. It cannot change the server: it registe
 
 ### Diagnostics
 
-Every check with its outcome, severity, evidence and what Doctor could not see. Select a row for the explanation and recommendation.
-
 ![Doctor Diagnostics: 13 checks, with the UFW configuration finding selected and its explanation, recommendation, evidence and limitations](./assets/screenshots/doctor-diagnostics-light.png){.ossi-shot}
 
 ### Network and services
@@ -38,7 +36,7 @@ Listening sockets and systemd services, read as the SSH user. A process is "not 
 
 ### Monitoring
 
-A health summary, then live tiles with in-memory history. Rates need two samples in a row.
+See [Monitoring](./user-guide.md#monitoring).
 
 ![Doctor Monitoring: a health summary and live CPU, load, memory, swap, disk and network tiles](./assets/screenshots/doctor-monitoring-light.png){.ossi-shot}
 
@@ -46,7 +44,7 @@ A health summary, then live tiles with in-memory history. Rates need two samples
 
 ### Logs
 
-Journal and log file reads with filters, live tail, copy and export. Lines are plain text, read with the SSH user's permissions.
+See [Logs](./user-guide.md#logs).
 
 ![Doctor Logs: journal lines for a server with source, unit, priority, time range and search filters](./assets/screenshots/doctor-logs-light.png){.ossi-shot}
 

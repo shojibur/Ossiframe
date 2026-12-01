@@ -5,8 +5,8 @@ titleTemplate: A local-first framework for Linux server apps
 
 hero:
   name: Ossiframe
-  text: Desktop apps for Linux servers, built on one framework
-  tagline: An open-source, local-first framework for desktop apps that manage Linux servers over SSH. Ossiframe Doctor and Ossiframe Deploy are built on it.
+  text: Local-first desktop apps for Ubuntu servers
+  tagline: An open-source framework for building them over SSH. Ossiframe Doctor and Ossiframe Deploy are built on it.
   image:
     src: /brand/ossiframe.png
     alt: Ossiframe
@@ -18,21 +18,15 @@ hero:
       text: Get started
       link: /getting-started
     - theme: alt
-      text: Explore App Recipes
-      link: /modules#what-can-you-build-with-ossiframe
-    - theme: alt
-      text: Architecture
-      link: /architecture
-    - theme: alt
-      text: View on GitHub
-      link: https://github.com/shojibur/Ossiframe
+      text: App recipes
+      link: /modules#recipes
 
 features:
   - icon:
       src: /brand/doctor.png
       alt: Ossiframe Doctor icon
     title: Ossiframe Doctor
-    details: Read-only discovery, audit and diagnostics for any server. It registers no mutating or privileged command.
+    details: Read-only discovery, audit and diagnostics for Ubuntu 24.04 servers. It registers no mutating or privileged command.
     link: /doctor
     linkText: Doctor guide
   - icon:
@@ -53,18 +47,6 @@ features:
 
 <div class="ossi-home vp-doc">
 
-## Download
-
-[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0) runs on macOS with Apple Silicon and manages Ubuntu 24.04 servers over SSH. No builds for Intel Macs, Windows or Linux desktops. The build is not notarized, so macOS asks you to confirm the first launch: see the [install guide](./install.md).
-
-<div class="ossi-cta-block">
-
-**Not sure what to build?** Eight recipes combine existing modules, each with a generator command and its verification status.
-
-[Explore App Recipes](./modules.md#what-can-you-build-with-ossiframe){.ossi-cta}
-
-</div>
-
 ## What the framework provides
 
 - **Pinned SSH host keys.** An unknown or changed key stops the connection before authentication, until you trust it.
@@ -84,9 +66,5 @@ cargo run -p ossiframe-cli -- list           # modules, presets and opt-in flags
 ```
 
 Next: [Getting started](./getting-started.md) or [Architecture](./architecture.md).
-
-## Status
-
-v0.1.0 is early software. [Compatibility](./compatibility.md) lists what has run on real servers; [Known limitations](./known-limitations.md) lists the rest.
 
 </div>

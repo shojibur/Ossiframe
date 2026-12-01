@@ -41,7 +41,7 @@ If it does not recover, complete the release by hand from a build that already p
 2. Run `shasum -a 256 -c SHA256SUMS` on the downloaded files.
 3. On the release page, paste `docs/release-notes.md` into the description, attach the five files, and publish.
 
-Do not create the release by hand and then re-run the tag's Release workflow: its last job runs `gh release create`, which fails when the release exists. v0.1.0 was published this way: its tag run was cancelled while the macOS job was queued, and the files were attached from the artifact of run `46459981156` (commit `eeaf661`). The tag is at `2af22d1`, which differs only in the changelog and the release notes.
+Do not create the release by hand and then re-run the tag's Release workflow: its last job runs `gh release create`, which fails when the release exists.
 
 ## After publishing
 - Move verified shipped behaviour out of known-limitations, with its record.

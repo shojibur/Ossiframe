@@ -8,36 +8,27 @@
 
 <p align="center">
   <a href="https://shojibur.github.io/Ossiframe/"><strong>Documentation</strong></a> ·
-  <a href="https://shojibur.github.io/Ossiframe/modules#what-can-you-build-with-ossiframe"><strong>Explore App Recipes</strong></a> ·
+  <a href="https://shojibur.github.io/Ossiframe/modules#recipes"><strong>Explore App Recipes</strong></a> ·
   <a href="https://shojibur.github.io/Ossiframe/getting-started">Getting started</a> ·
   <a href="#download">Download</a>
 </p>
 
-Ossiframe (MIT) gives server-management desktop apps the parts they all need: SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI.
+Ossiframe (MIT) is a framework for desktop apps that manage Ubuntu servers over SSH. It provides SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI. There is no backend, account or subscription: profiles and history stay in local SQLite and secrets in the OS keychain.
 
-- **Ossiframe Doctor** discovers, audits and diagnoses servers. It is read-only and works on any server.
+- **Ossiframe Doctor** discovers, audits and diagnoses Ubuntu 24.04 servers. It is read-only.
 - **Ossiframe Deploy** provisions Ubuntu servers and deploys applications after you approve a plan.
 - **Your own app:** generate one from the starter template, pick modules and add your own without changing Core.
 
 ## Download
 
-**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)**
+**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)** for macOS on Apple Silicon (M1 or later), managing Ubuntu 24.04 LTS servers. There are no builds for Intel Macs, Windows or Linux desktops.
 
-- **Platform:** macOS on Apple Silicon (M1 or later). No builds for Intel Macs, Windows or Linux desktops.
-- **Servers:** Ubuntu 24.04 LTS over SSH.
-- **Files:** `.dmg` and `.app.zip` for Doctor and Deploy, plus `SHA256SUMS`. Verify with `shasum -a 256 -c SHA256SUMS --ignore-missing`.
-- **First launch:** the build is ad-hoc signed and not notarized, so macOS says "Apple could not verify…". See the [install guide](docs/install.md).
+| App | Disk image | Zip |
+| --- | --- | --- |
+| Ossiframe Doctor | [`.dmg`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Doctor_0.1.0_aarch64.dmg) | [`.app.zip`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Doctor_0.1.0_aarch64.app.zip) |
+| Ossiframe Deploy | [`.dmg`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Deploy_0.1.0_aarch64.dmg) | [`.app.zip`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Deploy_0.1.0_aarch64.app.zip) |
 
-To build from source, see the [developer quick start](#developer-quick-start).
-
-## Principles
-
-- **Local-first.** No backend, account or subscription. Profiles and history stay in local SQLite, secrets in the OS keychain. Apps you host keep running if Ossiframe is closed or uninstalled.
-- **No outside services by default.** The apps connect only to your servers over SSH. The optional AI assistant sends data to the provider you choose, with your key, only when you ask and after you consent. Servers reach outside services only for work you approve: package mirrors, your Git host and Let's Encrypt.
-- **SSH and native tools.** Servers need only SSH and standard Ubuntu tools. No agent is installed.
-- **Typed, not shell strings.** The frontend calls intent-level commands; Rust builds each remote command from a program, arguments and a privilege.
-- **Explicit opt-ins.** Root access, the terminal, file transfer, tunnels and application deployment are off unless an app enables them; a generated app needs an `--enable-*` flag for each.
-- **Read-only Doctor.** Doctor registers no mutating or privileged command. See [Security](docs/security.md).
+Check the files against [`SHA256SUMS`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/SHA256SUMS) with `shasum -a 256 -c SHA256SUMS --ignore-missing`. The build is ad-hoc signed and not notarized, so macOS says "Apple could not verify…" on first launch; see the [install guide](docs/install.md). To build from source, see the [quick start](#developer-quick-start).
 
 ## Screenshots
 
@@ -61,53 +52,6 @@ Release builds against a disposable Ubuntu 24.04 server. Addresses and host keys
 More on the [Doctor](https://shojibur.github.io/Ossiframe/doctor) and [Deploy](https://shojibur.github.io/Ossiframe/deploy) pages.
 
 <!-- A generated-app screenshot: add it here when captured, in docs/assets/screenshots/. -->
-
-## Architecture
-
-```mermaid
-flowchart LR
-  subgraph PC["Your computer"]
-    direction TB
-    UI["<b>App UI</b><br/>React"]
-    subgraph RS["Rust backend (Tauri)"]
-      direction TB
-      MOD["<b>Modules</b><br/>read-only and opt-in"]
-      CORE["<b>Core</b><br/>typed commands, executor,<br/>SSH, operation engine"]
-    end
-    DB[("<b>SQLite</b><br/>profiles, host keys,<br/>operation history")]
-    KC[("<b>OS keychain</b><br/>passwords, passphrases,<br/>AI keys")]
-  end
-  SRV["<b>Ubuntu server</b><br/>over SSH, no agent"]
-  AI["<b>AI provider</b><br/>optional"]
-  UI -- "typed IPC" --> MOD
-  MOD --> CORE
-  CORE -- "SSH, pinned host key" --> SRV
-  CORE --- DB
-  CORE --- KC
-  MOD -. "assistant only,<br/>after consent" .-> AI
-
-  classDef local stroke:#4f46e5,stroke-width:1.5px
-  classDef remote stroke:#b45309,stroke-width:1.5px,stroke-dasharray:5 3
-  class UI,MOD,CORE,DB,KC local
-  class SRV,AI remote
-```
-
-Apps compose modules; modules use Core. Core never depends on a module or an app, and Doctor and Deploy never depend on each other. Layers, cargo features and the request path: [docs/architecture.md](docs/architecture.md).
-
-## Modules
-
-| Module                | What it does                                            | Opt-in flag (generated apps)            |
-| --------------------- | ------------------------------------------------------- | --------------------------------------- |
-| `linux-inventory`     | Read-only server facts, services, sockets, software     | none                                    |
-| `linux-audit`         | Read-only audit checks and reports                      | none                                    |
-| `linux-monitoring`    | Live CPU, memory, disk, network and processes           | none                                    |
-| `linux-logs`          | Journal and log reads with live tail                    | none                                    |
-| `ai-assistant`        | Optional bring-your-own-key assistant                   | none                                    |
-| `ubuntu-provisioning` | Plan and install a base stack as root through `sudo -n` | `--enable-provisioning`                 |
-| `app-deploy`          | Create, deploy, roll back and remove applications       | `--enable-app-deploy` (needs `--enable-provisioning`) |
-| `ssh-terminal`        | Interactive terminal                                    | `--enable-terminal`                     |
-| `ssh-filesystem`      | SFTP file browser and transfers                         | `--enable-files`, `--enable-file-write` |
-| `ssh-tunnel`          | Local port forwarding                                   | `--enable-tunnels`                      |
 
 ## Developer quick start
 
@@ -138,11 +82,65 @@ cargo run -p ossiframe-cli -- new-module ~/acme-ops --id uptime --name "Uptime"
 cd ~/acme-ops && pnpm install && pnpm tauri dev
 ```
 
-`--ossiframe-local` builds against your checkout; `--rev <commit>` pins a published revision. [App Recipes](https://shojibur.github.io/Ossiframe/modules#what-can-you-build-with-ossiframe) has ready module combinations. Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md) before a pull request.
+`--ossiframe-local` builds against your checkout; `--rev <commit>` pins a published revision. [App Recipes](https://shojibur.github.io/Ossiframe/modules#recipes) has ready module combinations. Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md) before a pull request.
 
 You need an Ubuntu 24.04 LTS server reachable over SSH with a key. Doctor needs no sudo, so start there ([server prerequisites](docs/user-guide.md)).
 
 Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan; use it only on servers you can rebuild.
+
+## Modules
+
+| Module                | What it does                                            | Opt-in flag (generated apps)            |
+| --------------------- | ------------------------------------------------------- | --------------------------------------- |
+| `linux-inventory`     | Read-only server facts, services, sockets, software     | none                                    |
+| `linux-audit`         | Read-only audit checks and reports                      | none                                    |
+| `linux-monitoring`    | Live CPU, memory, disk, network and processes           | none                                    |
+| `linux-logs`          | Journal and log reads with live tail                    | none                                    |
+| `ai-assistant`        | Optional bring-your-own-key assistant                   | none                                    |
+| `ubuntu-provisioning` | Plan and install a base stack as root through `sudo -n` | `--enable-provisioning`                 |
+| `app-deploy`          | Create, deploy, roll back and remove applications       | `--enable-app-deploy` (needs `--enable-provisioning`) |
+| `ssh-terminal`        | Interactive terminal                                    | `--enable-terminal`                     |
+| `ssh-filesystem`      | SFTP file browser and transfers                         | `--enable-files`, `--enable-file-write` |
+| `ssh-tunnel`          | Local port forwarding                                   | `--enable-tunnels`                      |
+
+Commands that run as root exist only in the opt-in `ubuntu-provisioning` and `app-deploy` modules, through approved plans. Doctor includes neither.
+
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph PC["Your computer"]
+    direction TB
+    UI["<b>App UI</b><br/>React"]
+    subgraph RS["Rust backend (Tauri)"]
+      direction TB
+      MOD["<b>Modules</b><br/>read-only and opt-in"]
+      CORE["<b>Shared SDK</b><br/>typed commands, executor,<br/>SSH, operation engine"]
+    end
+    DB[("<b>SQLite</b><br/>profiles, host keys,<br/>operation history")]
+    KC[("<b>OS keychain</b><br/>passwords, passphrases,<br/>AI keys")]
+  end
+  SRV["<b>Ubuntu server</b><br/>over SSH, no agent"]
+  AI["<b>AI provider</b><br/>optional"]
+  UI -- "typed IPC" --> MOD
+  MOD --> CORE
+  CORE -- "SSH, pinned host key" --> SRV
+  CORE --- DB
+  CORE --- KC
+  MOD -. "assistant only,<br/>after consent" .-> AI
+
+  classDef local stroke:#4f46e5,stroke-width:1.5px
+  classDef remote stroke:#b45309,stroke-width:1.5px,stroke-dasharray:5 3
+  class UI,MOD,CORE,DB,KC local
+  class SRV,AI remote
+```
+
+- **Apps compose modules.** Modules use the Shared SDK (`ossiframe-core`, `ossiframe-ssh`, `ossiframe-desktop`), which never depends on a module or an app. Doctor and Deploy never depend on each other.
+- **No outside services by default.** The apps connect only to your servers over SSH. The optional AI assistant sends data to the provider you choose, with your key, only when you ask and after you consent. Servers reach outside services only for work you approve: package mirrors, your Git host and Let's Encrypt.
+- **Typed, not shell strings.** The frontend calls intent-level commands; Rust builds each remote command from a program, arguments and a privilege. Servers need only SSH and standard Ubuntu tools, and no agent is installed.
+- **Explicit opt-ins.** Root access, the terminal, file transfer, tunnels and application deployment are off unless an app enables them. A generated app needs an `--enable-*` flag for each.
+
+Layers, cargo features and the request path: [docs/architecture.md](docs/architecture.md). Guarantees: [Security](docs/security.md).
 
 ## Documentation
 
