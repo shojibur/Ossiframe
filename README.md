@@ -13,7 +13,7 @@
   <a href="#download">Download</a>
 </p>
 
-Ossiframe (MIT) is a framework for desktop apps that manage Ubuntu servers over SSH. It provides SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI. There is no backend, account or subscription: profiles and history stay in local SQLite and secrets in the OS keychain.
+Ossiframe (MIT) is a framework for desktop apps that manage Linux servers over SSH. Ubuntu 24.04 is the supported server platform today. It provides SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI. There is no backend, account or subscription: profiles and history stay in local SQLite and secrets in the OS keychain.
 
 - **Ossiframe Doctor** discovers, audits and diagnoses Ubuntu 24.04 servers. It is read-only.
 - **Ossiframe Deploy** provisions Ubuntu servers and deploys applications after you approve a plan.
@@ -103,7 +103,7 @@ Only connect to servers you are authorized to access. Deploy changes servers as 
 | `ssh-filesystem`      | SFTP file browser and transfers                         | `--enable-files`, `--enable-file-write` |
 | `ssh-tunnel`          | Local port forwarding                                   | `--enable-tunnels`                      |
 
-Commands that run as root exist only in the opt-in `ubuntu-provisioning` and `app-deploy` modules, through approved plans. Doctor includes neither.
+Commands that run as root, through passwordless `sudo -n`, come only from the opt-in `ubuntu-provisioning` and `app-deploy` modules and run only from plans you approve. Doctor includes neither.
 
 ## Architecture
 
@@ -136,9 +136,9 @@ flowchart LR
 ```
 
 - **Apps compose modules.** Modules use the Shared SDK (`ossiframe-core`, `ossiframe-ssh`, `ossiframe-desktop`), which never depends on a module or an app. Doctor and Deploy never depend on each other.
-- **No outside services by default.** The apps connect only to your servers over SSH. The optional AI assistant sends data to the provider you choose, with your key, only when you ask and after you consent. Servers reach outside services only for work you approve: package mirrors, your Git host and Let's Encrypt.
+- **Outside services.** The apps themselves contact only your servers over SSH and, if you set up the optional AI assistant, the provider you choose, with your key, when you ask and after you consent. Servers you manage contact package mirrors, your Git host and Let's Encrypt only for work you approve.
 - **Typed, not shell strings.** The frontend calls intent-level commands; Rust builds each remote command from a program, arguments and a privilege. Servers need only SSH and standard Ubuntu tools, and no agent is installed.
-- **Explicit opt-ins.** Root access, the terminal, file transfer, tunnels and application deployment are off unless an app enables them. A generated app needs an `--enable-*` flag for each.
+- **Explicit opt-ins.** Root access, the terminal, file transfer, tunnels and application deployment are off unless an app enables them. A generated app needs an `--enable-*` flag for each. Modules are trusted compiled code, so "read-only" describes the code in this repository, not a sandbox.
 
 Layers, cargo features and the request path: [docs/architecture.md](docs/architecture.md). Guarantees: [Security](docs/security.md).
 

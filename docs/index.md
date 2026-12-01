@@ -1,12 +1,12 @@
 ---
 layout: home
 title: Ossiframe
-titleTemplate: A local-first framework for Linux server apps
+titleTemplate: Framework for Linux server apps
 
 hero:
   name: Ossiframe
-  text: Local-first desktop apps for Ubuntu servers
-  tagline: An open-source framework for building them over SSH. Ossiframe Doctor and Ossiframe Deploy are built on it.
+  text: A framework for Linux server apps
+  tagline: Open-source and local-first, over SSH. Ubuntu 24.04 is the supported server platform. Doctor and Deploy are built on it.
   image:
     src: /brand/ossiframe.png
     alt: Ossiframe

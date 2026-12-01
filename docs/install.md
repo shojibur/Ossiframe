@@ -20,25 +20,16 @@ Each file you downloaded must print `OK`. Do not open a file that fails.
 - `.dmg`: open it and drag the app to Applications.
 - `.app.zip`: double-click to unzip, then move the app to Applications.
 ## 4. First launch
-**v0.1.0 is ad-hoc signed and not notarized** (notarization needs a paid Apple developer account, which this release does not use). macOS therefore blocks the first launch of each app. This is expected and does not mean the app is malware.
+v0.1.0 is ad-hoc signed and not notarized, so macOS blocks the first launch of each app. This is expected and does not mean the app is malware. On macOS 26 Deploy showed: *Apple could not verify “Ossiframe Deploy” is free of malware that may harm your Mac or compromise your privacy.*
 
-On macOS 26, the maintainer saw this message when opening Ossiframe Deploy for the first time:
-> Apple could not verify “Ossiframe Deploy” is free of malware that may harm your Mac or compromise your privacy.
-
-After you have checked the download against `SHA256SUMS`:
-1. Click **Done** in the warning. Do not click Move to Trash.
+After checking the download against `SHA256SUMS`:
+1. Click **Done**, not Move to Trash.
 2. Open System Settings → Privacy & Security.
-3. In the Security section, find the message about the blocked app, click **Open Anyway**, and confirm with your password if asked.
+3. Under Security, click **Open Anyway** next to the blocked app and confirm.
 
-The app then opens normally. Do this once per app.
+Do this once per app. In Terminal, `xattr -dr com.apple.quarantine "/Applications/Ossiframe Deploy.app"` removes the download mark instead; use it only for files you verified.
 
-**Alternative in Terminal.** This removes the download mark from both apps and skips the prompt:
-```sh
-xattr -dr com.apple.quarantine "/Applications/Ossiframe Doctor.app" "/Applications/Ossiframe Deploy.app"
-```
-Only do this for files you verified against `SHA256SUMS`.
-
-**Not verified:** the Privacy & Security wording on other macOS versions, a notarized build, and the keychain prompts on a downloaded build.
+**Not verified:** other macOS versions, a notarized build, and keychain prompts on a downloaded build.
 ## Keychain
 The apps store SSH key passphrases, passwords and optional AI keys only in your macOS login keychain, never in their database or logs. macOS may ask you to allow access the first time an app reads a saved secret. Choose **Always Allow** only if you trust the build you verified above.
 **Not verified:** whether an ad-hoc signed build asks again after each update.
