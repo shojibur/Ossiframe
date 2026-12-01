@@ -150,7 +150,7 @@ Only connect to servers you are authorized to access. Deploy changes servers as 
 
 ## Download
 
-Release builds are for macOS on Apple Silicon and will be published on the [Releases page](https://github.com/shojibur/Ossiframe/releases). No release is published yet, so build from source for now, as in the quick start above. When a release exists, check each download with `shasum -a 256 -c SHA256SUMS --ignore-missing` and follow [Install](docs/install.md). An ad-hoc signed build needs **Open Anyway** on first launch.
+**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)** is published: macOS on Apple Silicon only, with a `.dmg` and an `.app.zip` for Doctor and for Deploy, and a `SHA256SUMS` file. Check each download with `shasum -a 256 -c SHA256SUMS --ignore-missing` and follow [Install](docs/install.md). The build is ad-hoc signed and not notarized, so macOS says "Apple could not verify…" on first launch; the install guide shows how to open it. To build from source instead, use the quick start above.
 
 ## Documentation
 
@@ -170,7 +170,7 @@ The documentation is published at **<https://shojibur.github.io/Ossiframe/>**. T
 
 ## Status
 
-Ossiframe is in early development and no release is published yet. Doctor (discovery, audit, monitoring and journal logs), generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers, and parts of Deploy's Files, Tunnels and Terminal ran too. Other features are not verified live. Release builds are for macOS on Apple Silicon; a Windows build check exists in CI, but Windows is not supported. See [docs/known-limitations.md](docs/known-limitations.md) and the evidence in [docs/verification/](docs/verification/).
+Ossiframe v0.1.0 is the first release, and it is early software. Doctor (discovery, audit, monitoring and journal logs), generated apps, one provisioning run and one static-site deployment ran against real Ubuntu 24.04 servers, and parts of Deploy's Files, Tunnels and Terminal ran too. Other features are not verified live. Release builds are for macOS on Apple Silicon; a Windows build check exists in CI, but Windows is not supported. See [docs/known-limitations.md](docs/known-limitations.md) and the evidence in [docs/verification/](docs/verification/).
 
 ## Project
 

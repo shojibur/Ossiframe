@@ -232,3 +232,12 @@ For the maintainer to run on a **disposable** Ubuntu 24.04 server (Doctor needs 
 - A generated-app screenshot, and the Deploy Terminal screenshot once the Terminal defect is fixed.
 - Live checks of the release blockers (runbook above).
 - The downloaded-build check on a clean macOS user.
+
+## Publication of v0.1.0 (2026-12-01)
+
+- The tag `v0.1.0` points at `2af22d1`. Its Release workflow run was cancelled while the macOS job was queued (GitHub's macOS arm64 runners were short of capacity), and so was a second run on `main`.
+- The release was created by hand on GitHub. Its description is `docs/release-notes.md`, and five files were attached from the `ossiframe-macos-aarch64` artifact of the successful dry run `46459981156` (commit `eeaf661`): the Doctor and Deploy `.dmg` and `.app.zip`, and `SHA256SUMS`.
+- `eeaf661` and `2af22d1` differ only in `CHANGELOG.md` and `docs/release-notes.md`.
+- The SHA-256 of each uploaded file, as GitHub reports it, equals the SHA-256 of the corresponding downloaded file.
+- A stale local build of Deploy in `target/release/bundle/macos` was run by mistake while checking the release, and showed the old interface. After removing it, the `/Applications` copy of the release build was used. First launch showed the "Apple could not verify" prompt.
+- Not done: a clean macOS user install, a record of the keychain prompts, and a download from the public release page in a logged-out session.

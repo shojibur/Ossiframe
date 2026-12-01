@@ -80,6 +80,6 @@ Continue with [Getting started](./getting-started.md), or read the [architecture
 
 ## Status
 
-Ossiframe is in early development and no release is published yet. Release builds target macOS on Apple Silicon. What has run on real servers is listed in [Compatibility](./compatibility.md); everything else is in [Known limitations](./known-limitations.md).
+Ossiframe is early software. [v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0) is the first release, with builds for macOS on Apple Silicon. What has run on real servers is listed in [Compatibility](./compatibility.md); everything else is in [Known limitations](./known-limitations.md).
 
 </div>

@@ -8,7 +8,7 @@ Nothing yet.
 
 ## [0.1.0] - 2026-12-01
 
-First release.
+First release. [Download](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0).
 
 ### Added
 
@@ -46,4 +46,4 @@ First release.
 What ran on a real server is listed in [docs/compatibility.md](docs/compatibility.md), with records in [docs/verification/](docs/verification/). Everything else, including the AI copilot and password authentication, is listed in [docs/known-limitations.md](docs/known-limitations.md). This section is finalized before the tag.
 
 [Unreleased]: https://github.com/shojibur/Ossiframe/commits/main
-[0.1.0]: https://github.com/shojibur/Ossiframe/commits/main
+[0.1.0]: https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0

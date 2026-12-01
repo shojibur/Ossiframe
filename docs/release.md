@@ -1,5 +1,5 @@
 # Release process
-How a maintainer releases Ossiframe Doctor and Ossiframe Deploy. The workflow is `.github/workflows/release.yml`. It builds macOS Apple Silicon apps and creates a **draft** GitHub release. A person publishes it. No release has been published and no tag exists.
+How a maintainer releases Ossiframe Doctor and Ossiframe Deploy. The workflow is `.github/workflows/release.yml`. It builds macOS Apple Silicon apps and creates a **draft** GitHub release. A person publishes it. v0.1.0 is published (2026-12-01): see "If the macOS runner is unavailable" below for how its files were attached.
 ## How the workflow behaves
 | Trigger                          | Result                                                                                                        |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------- |
@@ -33,5 +33,15 @@ Work through these in order. Do not tag before every item is done.
 9. **Tag only with explicit approval.** The maintainer decides. Create and push the tag `v0.1.0` (the version from step 1, prefixed with `v`). Nothing in this repository tags or publishes on its own.
 10. **Review the draft release.** Open the draft on GitHub. Check the assets (four app files and `SHA256SUMS`), the checksums, and the notes.
 11. **Publish.** The maintainer publishes the draft. Then check that the public download verifies against `SHA256SUMS`.
+## If the macOS runner is unavailable
+GitHub's macOS Apple Silicon runners can be short of capacity. The jobs then sit queued, or fail with "The job was not acquired by Runner of type hosted even after multiple attempts". Use **Re-run failed jobs** on the same run first. Do not create a new tag for a runner failure.
+
+If it does not recover, a release can be completed by hand from a build that already passed:
+1. Take the `ossiframe-macos-aarch64` artifact of a successful run of the same code. Confirm what differs from the tagged commit (`git diff <built-commit> <tag>`): only documentation may differ.
+2. Run `shasum -a 256 -c SHA256SUMS` on the downloaded files.
+3. On the release page, paste `docs/release-notes.md` into the description, attach the five files, and publish.
+
+Do not create the release by hand and then re-run the tag's Release workflow: its last job runs `gh release create`, which fails when the release already exists. This is how v0.1.0 was published: its tag run was cancelled while the macOS job was queued, and the files were attached from the artifact of run `46459981156` (commit `eeaf661`). The tag is at `2af22d1`, which differs only in the changelog and the release notes.
+
 ## After publishing
 - Move shipped behaviour that was verified out of known-limitations, with its record.

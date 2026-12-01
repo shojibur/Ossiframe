@@ -22,7 +22,7 @@ Shipped as **Implemented** and **Not verified** if no record is added before the
 - Release builds are ad-hoc signed unless the maintainer built them with Apple signing secrets. Ad-hoc builds are not notarized, so macOS asks for confirmation on first launch. See [install.md](install.md).
 - There is no auto-updater. Updates are a manual download.
 - Servers: Ubuntu 24.04 only. Ubuntu 26.04 is not verified ([compatibility.md](compatibility.md)).
-- No release has been published and no tag exists.
+- v0.1.0 was published on 2026-12-01. It has macOS Apple Silicon builds only, and no Windows or Linux files. Its files were built by CI from commit `eeaf661`; the tag points at `2af22d1`, which differs only in `CHANGELOG.md` and `docs/release-notes.md`.
 ## Not verified on a real server
 ### SSH and credentials
 Record: [s01](verification/s01-skeleton-foundation.md) (**Partly verified**).
