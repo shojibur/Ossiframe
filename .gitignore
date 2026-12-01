@@ -1,4 +1,4 @@
-# .kiro/ holds project steering, specs and hooks. Never ignore it or its subfolders.
+# The Kiro project folder (steering, specs, hooks, agents) is tracked. Never add it here.
 
 # Rust
 /target/
