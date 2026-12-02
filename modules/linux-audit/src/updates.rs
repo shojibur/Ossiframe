@@ -9,6 +9,9 @@ use ossiframe_core::{CancelToken, ExecError, Executor};
 pub const UPDATES_AVAILABLE: &str = "/var/lib/update-notifier/updates-available";
 pub const UPDATE_STAMP: &str = "/var/lib/apt/periodic/update-success-stamp";
 pub const REBOOT_REQUIRED: &str = "/var/run/reboot-required";
+/// The Debian package database. The reboot marker is a Debian and Ubuntu convention, so a missing
+/// marker only means "no reboot needed" where this file exists.
+pub const DPKG_STATUS: &str = "/var/lib/dpkg/status";
 
 /// Metadata older than this (strictly) is stale.
 pub const STALE_AFTER_SECS: u64 = 7 * 24 * 60 * 60;
@@ -43,6 +46,8 @@ pub struct Collected {
     pub cache_age: Result<u64, ProbeFailure>,
     /// Modification time of the reboot marker. `Missing` means no marker.
     pub reboot: Result<u64, ProbeFailure>,
+    /// Modification time of the dpkg database: whether the marker convention applies here.
+    pub dpkg_db: Result<u64, ProbeFailure>,
 }
 
 fn count(token: &str) -> Option<u32> {
@@ -159,11 +164,15 @@ pub async fn collect(exec: &dyn Executor, cancel: &CancelToken) -> Result<Collec
     let reboot = run_probe(exec, cancel, "stat", &["-c", "%Y", REBOOT_REQUIRED])
         .await?
         .and_then(|t| parse_epoch(&t));
+    let dpkg_db = run_probe(exec, cancel, "stat", &["-c", "%Y", DPKG_STATUS])
+        .await?
+        .and_then(|t| parse_epoch(&t));
     Ok(Collected {
         pending,
         age,
         cache_age,
         reboot,
+        dpkg_db,
     })
 }
 
@@ -339,9 +348,11 @@ pub fn metadata_stale(age: &Result<u64, ProbeFailure>, observed_at: &str) -> Che
     c.limitation(CACHED).limitation(note)
 }
 
-/// `upd.reboot-required`. A missing marker is a pass.
+/// `upd.reboot-required`. A missing marker is a pass only on a Debian-style system (the dpkg
+/// database exists). Elsewhere the marker is never written, so the check is not applicable.
 pub fn reboot_required(
     reboot: &Result<u64, ProbeFailure>,
+    dpkg_db: &Result<u64, ProbeFailure>,
     observed_at: &str,
 ) -> (CheckResult, Option<bool>) {
     let title = "Reboot required";
@@ -360,17 +371,35 @@ pub fn reboot_required(
             .recommendation("Reboot at a suitable time so installed updates take effect."),
             Some(true),
         ),
-        Err(ProbeFailure::Missing) => (
-            CheckResult::new(
-                rule,
-                Category::Updates,
-                Outcome::Passed,
-                title,
-                "The reboot-required marker does not exist.",
-                observed_at,
+        Err(ProbeFailure::Missing) => match dpkg_db {
+            Ok(_) => (
+                CheckResult::new(
+                    rule,
+                    Category::Updates,
+                    Outcome::Passed,
+                    title,
+                    "The reboot-required marker does not exist.",
+                    observed_at,
+                ),
+                Some(false),
             ),
-            Some(false),
-        ),
+            Err(ProbeFailure::Missing) => (
+                CheckResult::new(
+                    rule,
+                    Category::Updates,
+                    Outcome::NotApplicable,
+                    title,
+                    "Not applicable: this server does not use dpkg, and the reboot-required \
+                     marker is a Debian and Ubuntu convention.",
+                    observed_at,
+                ),
+                None,
+            ),
+            Err(f) => (
+                f.into_check(rule, Category::Updates, title, false, observed_at),
+                None,
+            ),
+        },
         Err(f) => (
             f.into_check(rule, Category::Updates, title, false, observed_at),
             None,
@@ -637,11 +666,29 @@ mod tests {
 
     #[test]
     fn reboot_marker_states() {
-        let (c, s) = reboot_required(&Ok(1), AT);
+        let dpkg = Ok(1);
+        let (c, s) = reboot_required(&Ok(1), &dpkg, AT);
         assert_eq!((c.severity, s), (Some(Severity::Info), Some(true)));
-        let (c, s) = reboot_required(&Err(ProbeFailure::Missing), AT);
+        let (c, s) = reboot_required(&Err(ProbeFailure::Missing), &dpkg, AT);
         assert_eq!((c.outcome, s), (Outcome::Passed, Some(false)));
-        let (c, s) = reboot_required(&Err(ProbeFailure::PermissionDenied), AT);
+        let (c, s) = reboot_required(&Err(ProbeFailure::PermissionDenied), &dpkg, AT);
         assert_eq!((c.outcome, s), (Outcome::Unavailable, None));
+    }
+
+    #[test]
+    fn a_missing_marker_is_not_a_pass_without_dpkg() {
+        // No dpkg database: the marker convention does not apply, so nothing is claimed.
+        let (c, s) = reboot_required(&Err(ProbeFailure::Missing), &Err(ProbeFailure::Missing), AT);
+        assert_eq!((c.outcome, s), (Outcome::NotApplicable, None));
+        // The dpkg database could not be read: not assessed, never a pass.
+        let (c, s) = reboot_required(
+            &Err(ProbeFailure::Missing),
+            &Err(ProbeFailure::PermissionDenied),
+            AT,
+        );
+        assert_eq!((c.outcome, s), (Outcome::Unavailable, None));
+        // A marker that exists is still a finding, whatever the distribution.
+        let (c, s) = reboot_required(&Ok(1), &Err(ProbeFailure::Missing), AT);
+        assert_eq!((c.severity, s), (Some(Severity::Info), Some(true)));
     }
 }

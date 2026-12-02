@@ -1,6 +1,6 @@
 # Ossiframe Doctor
 
-Doctor reads a server and reports on it. It cannot change the server: it registers no mutating or privileged command, and CI checks this. See [Security](./security.md#doctor-guarantees).
+Doctor reads a server and reports on it. It cannot change the server: it registers no mutating or privileged command, and CI checks this. See [Security](./security.md#doctor-guarantees). Verified on Ubuntu 24.04; other servers are untested ([Compatibility](./compatibility.md#server-distributions)).
 
 ![Doctor Overview: uptime, CPU, memory and disk tiles, and an assessment with three findings](./assets/screenshots/doctor-overview-light.png){.ossi-shot}
 

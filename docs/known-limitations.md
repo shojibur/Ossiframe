@@ -24,7 +24,7 @@ These shipped in v0.1.0 as implemented but not verified.
   - From an earlier code review, not repeated: the generator's managed-file hashes may use `\` separators on Windows, so a project moved between Windows and macOS could look changed.
 - Release builds are ad-hoc signed unless the maintainer used Apple signing secrets. Ad-hoc builds are not notarized, so macOS asks for confirmation on first launch ([install.md](install.md)).
 - There is no auto-updater. Updates are a manual download.
-- Servers: Ubuntu 24.04 only. Ubuntu 26.04 is not verified ([compatibility.md](compatibility.md)).
+- Servers: only Ubuntu 24.04 is verified. Provisioning and Deploy accept only Ubuntu 24.04 (26.04 is blocked as pending verification). Doctor, Monitoring, Logs, Terminal, Files and Tunnels have no OS check and are expected to work on Ubuntu 22.04 and 26.04 and possibly on other Linux servers, but that is untested. The inventory software list needs dpkg, and the audit's update, UFW and reboot checks are Debian and Ubuntu checks ([compatibility.md](compatibility.md#server-distributions)).
 - v0.1.0 has macOS Apple Silicon builds only.
 ## Not verified on a real server
 ### SSH and credentials

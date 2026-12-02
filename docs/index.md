@@ -6,7 +6,7 @@ titleTemplate: Framework for Linux server apps
 hero:
   name: Ossiframe
   text: A framework for Linux server apps
-  tagline: Open-source and local-first, over SSH. Ubuntu 24.04 is the supported server platform. Doctor and Deploy are built on it.
+  tagline: Open-source and local-first, over SSH. Verified on Ubuntu 24.04. Doctor and Deploy are built on it.
   image:
     src: /brand/ossiframe.png
     alt: Ossiframe
@@ -26,14 +26,14 @@ features:
       src: /brand/doctor.png
       alt: Ossiframe Doctor icon
     title: Ossiframe Doctor
-    details: Read-only discovery, audit and diagnostics for Ubuntu 24.04 servers. It registers no mutating or privileged command.
+    details: Read-only discovery, audit and diagnostics for Linux servers, verified on Ubuntu 24.04. It registers no mutating or privileged command.
     link: /doctor
     linkText: Doctor guide
   - icon:
       src: /brand/deploy.png
       alt: Ossiframe Deploy icon
     title: Ossiframe Deploy
-    details: Provisions Ubuntu servers and deploys Laravel, PHP and static sites from Git after you approve a plan.
+    details: Provisions Ubuntu 24.04 servers and deploys Laravel, PHP and static sites from Git after you approve a plan.
     link: /deploy
     linkText: Deploy guide
   - icon:

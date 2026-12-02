@@ -1,6 +1,6 @@
 # Ossiframe Deploy
 
-Deploy installs base software on Ubuntu servers and deploys applications, after you approve a plan. Use it only on servers you can rebuild: approved changes run as root through `sudo -n`.
+Deploy installs base software on Ubuntu 24.04 servers and deploys applications, after you approve a plan. Use it only on servers you can rebuild: approved changes run as root through `sudo -n`.
 
 ![Deploy Overview before connecting: the saved server, its pinned host key and a Connect button](./assets/screenshots/deploy-not-connected-light.png){.ossi-shot}
 

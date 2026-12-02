@@ -151,7 +151,7 @@ async fn firewall(ctx: &OperationContext<'_>) -> Result<StepResult, OperationErr
 async fn updates(ctx: &OperationContext<'_>) -> Result<StepResult, OperationError> {
     let at = ctx.observed_at.clone();
     let d = upd::collect(ctx.exec, ctx.cancel).await?;
-    let (reboot_check, reboot) = upd::reboot_required(&d.reboot, &at);
+    let (reboot_check, reboot) = upd::reboot_required(&d.reboot, &d.dpkg_db, &at);
     let checks = vec![
         upd::security_pending(&d.pending, &d.cache_age, &d.age, &at),
         upd::metadata_stale(&d.age, &at),
@@ -407,6 +407,7 @@ mod tests {
                     (0, "0 updates can be applied immediately.\n", "")
                 }
                 ("stat", crate::updates::UPDATE_STAMP) => (0, "1000\n", ""),
+                ("stat", crate::updates::DPKG_STATUS) => (0, "1000\n", ""),
                 ("date", "+%s") => (0, "1000000\n", ""),
                 ("stat", _) => (1, "", "stat: cannot statx: No such file or directory"),
                 _ => (1, "", "unexpected"),

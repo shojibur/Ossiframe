@@ -9,7 +9,8 @@ See [install.md](install.md). Builds are macOS Apple Silicon only and not notari
 <!-- #region server-prerequisites -->
 | Need                             | For                                                                                                      |
 | -------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| Ubuntu 24.04 LTS                 | Everything. Ubuntu 26.04 is not verified.                                                                |
+| A Linux server with OpenSSH      | Doctor, Monitoring, Logs, Terminal, Files and Tunnels. Verified on Ubuntu 24.04. Ubuntu 22.04 and 26.04 are expected to work but are untested ([distributions](compatibility.md#server-distributions)). |
+| Ubuntu 24.04 LTS                 | Deploy provisioning and application deployment. The preflight refuses other versions. |
 | SSH access with a key            | Connecting. Password login is not verified.                                              |
 | Passwordless sudo                | Deploy provisioning and deployment only. Doctor needs no sudo.                                           |
 | SFTP subsystem                   | Files. OpenSSH on Ubuntu enables it by default.                                                          |

@@ -19,7 +19,7 @@ flowchart LR
     DB[("<b>SQLite</b><br/>profiles, host keys,<br/>operation history")]
     KC[("<b>OS keychain</b><br/>passwords, passphrases,<br/>AI keys")]
   end
-  SRV["<b>Ubuntu server</b><br/>over SSH, no agent"]
+  SRV["<b>Linux server</b><br/>over SSH, no agent"]
   AI["<b>AI provider</b><br/>optional"]
   UI -- "typed IPC" --> MOD
   MOD --> CORE

@@ -7,7 +7,7 @@ Status words: **Verified live** (ran on a real machine or server, with a record)
 ## Not claimed
 
 - Platforms other than macOS on Apple Silicon: Intel macOS, Windows and Linux desktops. Release builds are Apple Silicon only ([install.md](install.md)). Windows is only built in CI, as the table below says.
-- Server operating systems other than Ubuntu 24.04. Ubuntu 26.04 and other distributions are untested; 26.04 comes only after verification.
+- Server operating systems other than Ubuntu 24.04. Other distributions and Ubuntu versions are untested ([Server distributions](#server-distributions)).
 - PostgreSQL. MySQL is the first database.
 - Password authentication and passphrase-protected keys (not run on a real server).
 
@@ -20,6 +20,26 @@ Status words: **Verified live** (ran on a real machine or server, with a record)
 | Windows x64 (CI only)                          | Doctor and Deploy build with `tauri build --no-bundle` and the `ossiframe-cli` tests pass on a CI runner (2026-11-30). The apps were never run, and there is no Windows keychain backend.                                                | Partly verified | [Windows build check](https://github.com/shojibur/Ossiframe/actions/runs/46360723212)                                                         |
 | CI (`macos-26`, `ubuntu-24.04` for shellcheck) | Checks and generated-project builds passed                                                                                                                                                                                               | Verified live   | [S06](verification/s06-distribution-and-verification.md)                                                                                      |
 | Toolchain                                      | rustc 1.100.0, Node 24.13.0, pnpm 11.22.0, TypeScript 6.0.3, Tauri 2.12.7, russh 0.65.4                                                                                                                                                  | Recorded        | [S01](verification/s01-skeleton-foundation.md)                                                                                                |
+
+## Server distributions
+
+| Tier | Servers | Applies to |
+| ---- | ------- | ---------- |
+| **Verified** | Ubuntu 24.04 LTS, x86_64 | Everything in the table below. The only platform with records. |
+| **Expected to work, untested** | Ubuntu 22.04 LTS and 26.04 LTS | Doctor, Monitoring, Logs, Terminal, Files and Tunnels, which have no OS check. |
+| **Possibly compatible, untested** | Other Linux servers with OpenSSH and a recent systemd | The same modules, with the limits below. |
+| **Ubuntu 24.04 only, enforced** | Ubuntu 24.04 LTS | Provisioning and Deploy. The preflight blocks other versions, and blocks 26.04 as pending verification. |
+
+"Untested" means no run on a real server and no record. Nothing here claims support for it.
+
+| Module | Needs on the server | On other distributions |
+| ------ | ------------------- | ---------------------- |
+| Terminal, Files, Tunnels | OpenSSH; the sftp subsystem for Files; `AllowTcpForwarding` for Tunnels | Not tied to a distribution. Old SSH algorithms are untested. |
+| Monitoring | `/proc` | Any Linux. |
+| Logs | systemd journal, readable log files | The journal needs systemd. File sources use Debian and Ubuntu paths (`/var/log/mysql/error.log`, `/var/log/php8.3-fpm.log`). |
+| Inventory | systemd with `systemctl --output=json` (tested on systemd 255), `ss`, `/etc/os-release` | The software list uses `dpkg-query`, so it is unavailable on RPM-based servers. |
+| Audit | OpenSSH configuration, accounts, sockets | The update status (update-notifier), UFW configuration and reboot-required marker are Debian and Ubuntu checks. Elsewhere they report not assessed or not applicable, never a pass. |
+| Provisioning, Deploy | Ubuntu 24.04: apt, PHP 8.3, the NGINX layout | Not supported. |
 
 ## Server
 

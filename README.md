@@ -13,15 +13,15 @@
   <a href="#download">Download</a>
 </p>
 
-Ossiframe (MIT) is a framework for desktop apps that manage Linux servers over SSH. Ubuntu 24.04 is the supported server platform today. It provides SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI. There is no backend, account or subscription: profiles and history stay in local SQLite and secrets in the OS keychain.
+Ossiframe (MIT) is a framework for desktop apps that manage Linux servers over SSH. Ubuntu 24.04 is the verified server platform ([Compatibility](docs/compatibility.md#server-distributions)). It provides SSH with host key pinning, credentials in the OS keychain, typed remote commands, an operation model that handles unknown outcomes, compile-time modules and a shared UI. There is no backend, account or subscription: profiles and history stay in local SQLite and secrets in the OS keychain.
 
-- **Ossiframe Doctor** discovers, audits and diagnoses Ubuntu 24.04 servers. It is read-only.
-- **Ossiframe Deploy** provisions Ubuntu servers and deploys applications after you approve a plan.
+- **Ossiframe Doctor** discovers, audits and diagnoses Linux servers. It is read-only, and verified on Ubuntu 24.04.
+- **Ossiframe Deploy** provisions Ubuntu 24.04 servers and deploys applications after you approve a plan.
 - **Your own app:** generate one from the starter template, pick modules and add your own without changing Core.
 
 ## Download
 
-**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)** for macOS on Apple Silicon (M1 or later), managing Ubuntu 24.04 LTS servers. There are no builds for Intel Macs, Windows or Linux desktops.
+**[Ossiframe v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0)** for macOS on Apple Silicon (M1 or later), managing Linux servers over SSH. There are no builds for Intel Macs, Windows or Linux desktops.
 
 | App | Disk image | Zip |
 | --- | --- | --- |
@@ -29,6 +29,15 @@ Ossiframe (MIT) is a framework for desktop apps that manage Linux servers over S
 | Ossiframe Deploy | [`.dmg`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Deploy_0.1.0_aarch64.dmg) | [`.app.zip`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/Ossiframe-Deploy_0.1.0_aarch64.app.zip) |
 
 Check the files against [`SHA256SUMS`](https://github.com/shojibur/Ossiframe/releases/download/v0.1.0/SHA256SUMS) with `shasum -a 256 -c SHA256SUMS --ignore-missing`. The build is ad-hoc signed and not notarized, so macOS says "Apple could not verify…" on first launch; see the [install guide](docs/install.md). To build from source, see the [quick start](#developer-quick-start).
+
+## Server platforms
+
+| | Servers |
+| --- | --- |
+| **Verified** | Ubuntu 24.04 LTS |
+| **Expected to work, untested** | Ubuntu 22.04 and 26.04 LTS, for Doctor, Monitoring, Logs, Terminal, Files and Tunnels |
+| **Possibly compatible, untested** | Other Linux servers with OpenSSH and a recent systemd, with [module limits](docs/compatibility.md#server-distributions) |
+| **Ubuntu 24.04 only** | Provisioning and Deploy, enforced by their preflight |
 
 ## Screenshots
 
@@ -84,7 +93,7 @@ cd ~/acme-ops && pnpm install && pnpm tauri dev
 
 `--ossiframe-local` builds against your checkout; `--rev <commit>` pins a published revision. [App Recipes](https://shojibur.github.io/Ossiframe/modules#recipes) has ready module combinations. Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md) before a pull request.
 
-You need an Ubuntu 24.04 LTS server reachable over SSH with a key. Doctor needs no sudo, so start there ([server prerequisites](docs/user-guide.md)).
+You need a Linux server reachable over SSH with a key; Deploy needs Ubuntu 24.04 LTS. Doctor needs no sudo, so start there ([server prerequisites](docs/user-guide.md)).
 
 Only connect to servers you are authorized to access. Deploy changes servers as root after you approve a plan; use it only on servers you can rebuild.
 
@@ -120,7 +129,7 @@ flowchart LR
     DB[("<b>SQLite</b><br/>profiles, host keys,<br/>operation history")]
     KC[("<b>OS keychain</b><br/>passwords, passphrases,<br/>AI keys")]
   end
-  SRV["<b>Ubuntu server</b><br/>over SSH, no agent"]
+  SRV["<b>Linux server</b><br/>over SSH, no agent"]
   AI["<b>AI provider</b><br/>optional"]
   UI -- "typed IPC" --> MOD
   MOD --> CORE
@@ -137,7 +146,7 @@ flowchart LR
 
 - **Apps compose modules.** Modules use the Shared SDK (`ossiframe-core`, `ossiframe-ssh`, `ossiframe-desktop`), which never depends on a module or an app. Doctor and Deploy never depend on each other.
 - **Outside services.** The apps themselves contact only your servers over SSH and, if you set up the optional AI assistant, the provider you choose, with your key, when you ask and after you consent. Servers you manage contact package mirrors, your Git host and Let's Encrypt only for work you approve.
-- **Typed, not shell strings.** The frontend calls intent-level commands; Rust builds each remote command from a program, arguments and a privilege. Servers need only SSH and standard Ubuntu tools, and no agent is installed.
+- **Typed, not shell strings.** The frontend calls intent-level commands; Rust builds each remote command from a program, arguments and a privilege. Servers need only SSH and standard Linux tools, and no agent is installed.
 - **Explicit opt-ins.** Root access, the terminal, file transfer, tunnels and application deployment are off unless an app enables them. A generated app needs an `--enable-*` flag for each. Modules are trusted compiled code, so "read-only" describes the code in this repository, not a sandbox.
 
 Layers, cargo features and the request path: [docs/architecture.md](docs/architecture.md). Guarantees: [Security](docs/security.md).

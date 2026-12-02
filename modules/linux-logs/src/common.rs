@@ -9,7 +9,7 @@ pub const COMMAND_TIMEOUT: Duration = Duration::from_secs(10);
 /// Shown when a log cannot be read. The login user is never escalated.
 pub const NOT_READABLE: &str = "not readable by the SSH user";
 /// Added to [`NOT_READABLE`] results.
-pub const ADM_HINT: &str = "On Ubuntu the `adm` group can read files in /var/log, and the `adm` or `systemd-journal` group can read the journal. Ossiframe does not use sudo here.";
+pub const ADM_HINT: &str = "On Debian and Ubuntu the `adm` group can read files in /var/log, and the `adm` or `systemd-journal` group can read the journal. Ossiframe does not use sudo here.";
 
 /// Outcome of one command. Cancel, lost connection and refused privilege
 /// are returned as errors by [`run`].

@@ -2,7 +2,7 @@ Ossiframe v0.1.0 is the first release of an open-source framework for local-firs
 
 ## Read this first
 
-- **Apple Silicon Macs only.** Servers: Ubuntu 24.04.
+- **Apple Silicon Macs only.** Servers: verified on Ubuntu 24.04, which Deploy requires. Other Linux servers are untested for Doctor ([Compatibility](https://github.com/shojibur/Ossiframe/blob/main/docs/compatibility.md#server-distributions)).
 - **Ad-hoc signed, not notarized.** macOS asks for confirmation the first time you open each app. See the install guide.
 - **Early software.** Doctor's discovery and audit ran on a real server. Much of Deploy ran only in part, and some features have not run on a real server at all; the lists below say which. Try Deploy on disposable servers: it changes a server as root after you approve a plan.
 

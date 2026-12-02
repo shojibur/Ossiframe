@@ -1,7 +1,7 @@
 # Install Ossiframe Doctor and Ossiframe Deploy
 Builds are for macOS on Apple Silicon (M1 or later). Intel Macs, Linux and Windows are not built. The first release is [v0.1.0](https://github.com/shojibur/Ossiframe/releases/tag/v0.1.0).
-- **Ossiframe Doctor**: read-only discovery and audit of Ubuntu servers.
-- **Ossiframe Deploy**: installs base software on Ubuntu servers and deploys applications. It runs commands as root through passwordless sudo, on servers you approve.
+- **Ossiframe Doctor**: read-only discovery and audit of Linux servers, verified on Ubuntu 24.04.
+- **Ossiframe Deploy**: installs base software on Ubuntu 24.04 servers and deploys applications. It runs commands as root through passwordless sudo, on servers you approve.
 Both apps need no account, backend or subscription. After installing, see the [user guide](user-guide.md).
 ## 1. Download
 | App | Disk image | Zip |

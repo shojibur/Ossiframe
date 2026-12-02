@@ -4,7 +4,14 @@ Notable changes are recorded here. The format follows [Keep a Changelog](https:/
 
 ## [Unreleased]
 
-Nothing yet.
+### Fixed
+
+- Audit: the reboot-required check reports "not applicable" instead of a pass on servers without dpkg, where the Debian marker file is never written.
+- The assistant's prompt and the logs permission hint no longer describe Ossiframe as Ubuntu-only.
+
+### Changed
+
+- Documentation separates verified (Ubuntu 24.04), expected-to-work-but-untested (Ubuntu 22.04 and 26.04 for the non-provisioning modules), possibly compatible and Ubuntu-24.04-only (Provisioning and Deploy) server platforms, with per-module requirements.
 
 ## [0.1.0] - 2026-12-01
 
