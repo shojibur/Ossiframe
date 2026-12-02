@@ -75,7 +75,7 @@ pnpm run doctor                              # run Doctor in development mode
 pnpm --filter @ossiframe/deploy tauri dev    # run Deploy in development mode
 ```
 
-Generate your own app, from the `Ossiframe` folder:
+Generate your own app, from the `Ossiframe` folder (the generator is not installed; it creates the app in a new folder, here `~/acme-ops`):
 
 ```bash
 cargo run -p ossiframe-cli -- list           # modules, presets and opt-in flags
@@ -91,7 +91,7 @@ cargo run -p ossiframe-cli -- new-module ~/acme-ops --id uptime --name "Uptime"
 cd ~/acme-ops && pnpm install && pnpm tauri dev
 ```
 
-`--ossiframe-local` builds against your checkout; `--rev <commit>` pins a published revision. [App Recipes](https://shojibur.github.io/Ossiframe/modules#recipes) has ready module combinations. Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md) before a pull request.
+`--ossiframe-local` builds against your checkout; `--rev <commit>` pins a published revision. Full workflow: [Build your own app](https://shojibur.github.io/Ossiframe/build-your-app). [App Recipes](https://shojibur.github.io/Ossiframe/modules#recipes) has ready module combinations. Run the checks in [CONTRIBUTING.md](CONTRIBUTING.md) before a pull request.
 
 You need a Linux server reachable over SSH with a key; Deploy needs Ubuntu 24.04 LTS. Doctor needs no sudo, so start there ([server prerequisites](docs/user-guide.md)).
 

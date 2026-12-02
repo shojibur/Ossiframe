@@ -21,7 +21,7 @@ pnpm tauri build    # build a release bundle
 Other checks: `pnpm typecheck`, `pnpm lint`, and `cargo test` in `src-tauri`.
 
 ## Modules
-`ossiframe.json` records the modules, the pinned Ossiframe source and the opt-ins. Change modules with `ossiframe-cli` from an Ossiframe checkout (it is not installed separately):
+`ossiframe.json` records the modules, the pinned Ossiframe source and the opt-ins. Change modules with `ossiframe-cli`, run from an Ossiframe checkout, not from this folder (it is not installed separately). Replace `<this-project>` with the path of this folder:
 ```sh
 cargo run -p ossiframe-cli -- add <this-project> linux-monitoring
 cargo run -p ossiframe-cli -- remove <this-project> linux-monitoring
