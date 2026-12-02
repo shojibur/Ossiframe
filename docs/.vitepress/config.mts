@@ -132,7 +132,7 @@ export default defineConfig({
     nav: [
       { text: "Guide", link: "/getting-started", activeMatch: "^/(getting-started|downloads|install|architecture)" },
       { text: "Apps", link: "/doctor", activeMatch: "^/(doctor|deploy|user-guide)" },
-      { text: "Build", link: "/modules", activeMatch: "^/(modules|cli|custom-modules|developer-guide|design-system)" },
+      { text: "Build", link: "/modules", activeMatch: "^/(build-your-app|modules|cli|custom-modules|developer-guide|design-system)" },
       { text: "Security", link: "/security", activeMatch: "^/(security|known-limitations|compatibility)" },
       { text: "Downloads", link: "/downloads" },
     ],
@@ -156,6 +156,7 @@ export default defineConfig({
       {
         text: "Build with Ossiframe",
         items: [
+          { text: "Build your own app", link: "/build-your-app" },
           { text: "Modules", link: "/modules" },
           { text: "CLI reference", link: "/cli" },
           { text: "Custom modules", link: "/custom-modules" },

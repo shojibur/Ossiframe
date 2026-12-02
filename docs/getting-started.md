@@ -20,6 +20,7 @@ Set up a development checkout. For the release builds of Doctor and Deploy, see 
 
 ## Next steps
 
+- [Build your own app](./build-your-app.md): generate an app, add modules, keep developing and share it.
 - [Architecture](./architecture.md): layers, crates and request flow.
 - [Modules](./modules.md): what each module does and which need an opt-in flag.
 - [CLI reference](./cli.md): every generator command and flag.

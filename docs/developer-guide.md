@@ -264,25 +264,41 @@ The CLI never rewrites local modules (from `new-module`) or the copied `ports` e
 ## Custom module tutorial
 <!-- #region custom-module-tutorial -->
 
-Build `acme-disk`, a module with one read-only operation that reports root filesystem use. You need the [prerequisites](#prerequisites) and a checkout (`$OSSIFRAME`).
+Build `acme-disk`, a module with one read-only operation that reports root filesystem use. You need the [prerequisites](#prerequisites) and the app from step 1 (it defines `$OSSIFRAME`).
 
 ### 1. Generate an app
 <!-- #region _1-generate-an-app -->
 
+Generate from the `Ossiframe` folder you cloned. Run these commands in one terminal; each `cd` is shown.
+
 ```sh
-cd $OSSIFRAME
-cargo run -q -p ossiframe-cli -- new /tmp/acme --name "Acme Ops" \
-  --identifier dev.example.acme --preset observe --ossiframe-local $OSSIFRAME
+cd Ossiframe                                  # your clone
+export OSSIFRAME="$PWD"                       # $OSSIFRAME = the path of this clone
+
+cargo run -q -p ossiframe-cli -- new ~/acme --name "Acme Ops" \
+  --identifier dev.example.acme --preset observe --ossiframe-local "$OSSIFRAME"
 ```
 
-`--ossiframe-local` is for development only (see [Local mode and standalone mode](#local-mode-and-standalone-mode)).
+- `$OSSIFRAME` is only a shell variable that holds the path of your checkout. Nothing defines it for you. A new terminal window needs the `export` again.
+- `~/acme` is where the new app is written. It must be outside the clone and empty or missing.
+- `--ossiframe-local` points the generated app at your clone. It is for development only (see [Local mode and standalone mode](#local-mode-and-standalone-mode)).
+
+Then run the generated app from its own folder:
+
+```sh
+cd ~/acme
+pnpm install
+pnpm tauri dev
+```
+
+The first build takes several minutes. To keep developing the app, add modules and share it, see [Build your own app](build-your-app.md).
 <!-- #endregion _1-generate-an-app -->
 
 ### 2. Create the module
 
 ```sh
 cargo run -q --manifest-path $OSSIFRAME/Cargo.toml -p ossiframe-cli -- \
-  new-module /tmp/acme --id acme-disk --name "Acme Disk"
+  new-module ~/acme --id acme-disk --name "Acme Disk"
 ```
 
 The CLI writes and registers:
@@ -311,7 +327,7 @@ In `src/modules/acme-disk/AcmeDiskPage.tsx`, change the result interface to `{ o
 ### 5. Check it
 
 ```sh
-cd /tmp/acme
+cd ~/acme
 pnpm install
 pnpm exec tsc --noEmit
 pnpm exec vite build
@@ -326,7 +342,7 @@ The tutorial did not run the app against a server. Before calling the module don
 ### 6. Remove the module
 
 ```sh
-cargo run -q --manifest-path $OSSIFRAME/Cargo.toml -p ossiframe-cli -- remove /tmp/acme acme-disk
+cargo run -q --manifest-path $OSSIFRAME/Cargo.toml -p ossiframe-cli -- remove ~/acme acme-disk
 ```
 
 The CLI unregisters the module (dependency, registration, UI import) and keeps `modules/acme-disk/` and `src/modules/acme-disk/`. Delete them to remove the module for good.
